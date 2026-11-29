@@ -325,6 +325,15 @@ describe("ManagedAdmission", () => {
       expect(reported).toHaveBeenCalledTimes(2);
     });
 
+    it("reports a revoked device token a legacy answer names (TRL-507)", async () => {
+      const reported = jest.fn();
+      getAdmission.mockResolvedValue({ outcome: "temporarily_unavailable", deviceRejection: "device_revoked", diagnostics: { status: 400 } });
+
+      await createReporting(reported).checkLicense();
+
+      expect(reported).toHaveBeenCalledTimes(1);
+    });
+
     it("leaves an explicit check to apply its own answer", async () => {
       const reported = jest.fn();
       getAdmission.mockResolvedValue(rejectedKey);

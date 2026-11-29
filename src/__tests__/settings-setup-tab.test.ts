@@ -4,7 +4,7 @@ import { renderAccountSection } from "../settings/setup/SetupTabAccountSection";
 import { renderSupportSection } from "../settings/setup/SetupTabSupportSection";
 import { SystemSculptSettingTab } from "../settings/SystemSculptSettingTab";
 import { App, Notice } from "obsidian";
-import { LICENSE_SIGNED_OUT_LINE, SIGNED_OUT_LICENSE_SETTINGS } from "../utils/licenseUtils";
+import { DEVICE_SIGNED_OUT_LINE, LICENSE_SIGNED_OUT_LINE, SIGNED_OUT_LICENSE_SETTINGS } from "../utils/licenseUtils";
 
 jest.mock("obsidian", () => {
   const actual = jest.requireActual("obsidian");
@@ -603,6 +603,20 @@ describe("Setup tab SystemSculpt-only layout", () => {
     const labels = Array.from(container.querySelectorAll("button")).map((button) => button.textContent);
     expect(labels).toEqual(expect.arrayContaining(["Sign in", "Sign up"]));
     expect(labels).not.toContain("Deactivate");
+    expect(labels).not.toContain("Retry");
+  });
+
+  it("says this device was signed out, next to Sign in (TRL-507)", () => {
+    const plugin = createPluginStub();
+    plugin.settings.licenseSignOutReason = "device";
+    const tab = new SystemSculptSettingTab(app, plugin);
+    const container = document.createElement("div");
+    renderAccountSection(container, tab, false);
+
+    expect(container.textContent).toContain(DEVICE_SIGNED_OUT_LINE);
+    expect(container.textContent).not.toContain(LICENSE_SIGNED_OUT_LINE);
+    const labels = Array.from(container.querySelectorAll("button")).map((button) => button.textContent);
+    expect(labels).toEqual(expect.arrayContaining(["Sign in", "Sign up"]));
     expect(labels).not.toContain("Retry");
   });
 

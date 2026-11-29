@@ -3,7 +3,7 @@
  */
 import { App, Notice } from "obsidian";
 import { LicenseManager } from "../LicenseManager";
-import { LICENSE_SIGNED_OUT_NOTICE } from "../../../utils/licenseUtils";
+import { DEVICE_SIGNED_OUT_NOTICE, LICENSE_SIGNED_OUT_NOTICE } from "../../../utils/licenseUtils";
 
 jest.mock("obsidian", () => {
   const actual = jest.requireActual("obsidian");
@@ -288,6 +288,19 @@ describe("LicenseManager", () => {
 
       expect(mockedNotice.mock.calls).toEqual([[LICENSE_SIGNED_OUT_NOTICE, 10_000]]);
       expect(mockPlugin.settingsTab.refreshAccountSection).toHaveBeenCalledTimes(1);
+    });
+
+    it("says this device was signed out when its token was revoked (TRL-507)", async () => {
+      mockPlugin.settings.licenseValid = true;
+      mockPlugin.aiService.validateLicenseDetailed.mockImplementation(async () => {
+        Object.assign(mockPlugin.settings, { licenseKey: "", licenseValid: false, licenseSignOutReason: "device" });
+        return { outcome: "rejected", isValid: false, reason: "revoked", signedOut: true };
+      });
+
+      await manager.initializeLicense();
+      await jest.runAllTimersAsync();
+
+      expect(mockedNotice.mock.calls).toEqual([[DEVICE_SIGNED_OUT_NOTICE, 10_000]]);
     });
   });
 

@@ -74,6 +74,10 @@ export const SIGNED_OUT_LICENSE_SETTINGS: Readonly<Partial<SystemSculptSettings>
 export const LICENSE_SIGNED_OUT_LINE = "Your license key was replaced or removed, so you were signed out. Sign in again.";
 export const LICENSE_SIGNED_OUT_NOTICE = "Your SystemSculpt license key was replaced or removed, so you were signed out. Sign in again in Account settings.";
 
+/** Said after this device's sign-in was revoked, or is not recognized (TRL-507). */
+export const DEVICE_SIGNED_OUT_LINE = "This device was signed out of SystemSculpt. Sign in again.";
+export const DEVICE_SIGNED_OUT_NOTICE = "This device was signed out of SystemSculpt. Sign in again in Account settings.";
+
 const DEVICE_TOKEN = /^sst_[0-9a-f]{64}$/;
 
 /**

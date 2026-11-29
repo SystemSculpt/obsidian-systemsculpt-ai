@@ -2,7 +2,7 @@ import type { App } from "obsidian";
 import { Notice } from "obsidian";
 import SystemSculptPlugin from "../../main";
 import type { LicenseValidationOptions, LicenseValidationResult } from "../../services/LicenseService";
-import { LICENSE_SIGNED_OUT_NOTICE } from "../../utils/licenseUtils";
+import { DEVICE_SIGNED_OUT_NOTICE, LICENSE_SIGNED_OUT_NOTICE } from "../../utils/licenseUtils";
 
 export class LicenseManager {
   private plugin: SystemSculptPlugin;
@@ -90,7 +90,8 @@ export class LicenseManager {
   /** A sign-out found in the background is told once, and an open Account tab shows it. */
   private announceSignOut(result: LicenseValidationResult): void {
     if (result.outcome !== "rejected" || !result.signedOut) return;
-    new Notice(LICENSE_SIGNED_OUT_NOTICE, 10_000);
+    const device = this.plugin.settings.licenseSignOutReason === "device";
+    new Notice(device ? DEVICE_SIGNED_OUT_NOTICE : LICENSE_SIGNED_OUT_NOTICE, 10_000);
     const tab = this.plugin.settingsTab;
     if (!tab?.containerEl?.isConnected) return;
     void Promise.resolve().then(() => tab.refreshAccountSection()).catch(() => undefined);
