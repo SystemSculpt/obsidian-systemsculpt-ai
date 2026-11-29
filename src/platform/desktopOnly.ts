@@ -88,6 +88,15 @@ export const desktopHost = {
     return loadDesktopModule<DesktopChildProcess>("node:child_process", "CLI execution");
   },
 
+  /** This computer's network name, or "" where the host gives none (mobile, or a failed read). */
+  hostname(): string {
+    try {
+      return loadDesktopModule<DesktopOs>("node:os", "Computer name").hostname();
+    } catch {
+      return "";
+    }
+  },
+
   supportsProcessGroups(): boolean {
     const runtime = getDesktopProcess();
     return hasNodeRuntime() && runtime?.platform !== "win32" && typeof runtime?.kill === "function";

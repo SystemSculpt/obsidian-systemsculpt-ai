@@ -6,6 +6,7 @@ import { SYSTEMSCULPT_LEGAL_URLS, SYSTEMSCULPT_WEBSITE, withPluginAttribution } 
 import {
   activeAccountLine,
   checkPremiumUserStatus,
+  isDeviceToken,
   isStarterBalance,
   LICENSE_SIGNED_OUT_LINE,
   MONTHLY_OFFER_LINE,
@@ -46,7 +47,9 @@ export function renderAccountSection(
   const connectService = plugin.getAccountConnectService();
   const pendingSignIn = !isProActive && connectService.hasPendingRequest();
   const signedInEmail = (plugin.settings.userEmail || "").trim();
-  const signedInWithoutPlan = !isProActive && !hasSavedLicense && signedInEmail.length > 0;
+  // A device sign-in to an account without a plan keeps its token (TRL-507).
+  const signedInWithoutPlan = !isProActive && signedInEmail.length > 0
+    && (!hasSavedLicense || isDeviceToken(plugin.settings.licenseKey));
   // The plugin signed itself out of a key the server no longer knows.
   const signedOutOfReplacedKey = !isProActive && !hasSavedLicense && !signedInEmail
     && plugin.settings.licenseSignOutReason === "invalid";
@@ -168,12 +171,8 @@ export function renderAccountSection(
         try {
           button.setDisabled(true).setButtonText("Working...");
           connectService.cancelPending();
-          await plugin.getSettingsManager().updateSettings({
-            userEmail: "",
-            userName: "",
-            displayName: "",
-            subscriptionStatus: "",
-          });
+          // Also drops a device token kept without a plan.
+          await plugin.getSettingsManager().updateSettings({ ...SIGNED_OUT_LICENSE_SETTINGS });
           tabInstance.refreshAccountSection();
         } finally {
           button.setDisabled(false).setButtonText("Sign out");

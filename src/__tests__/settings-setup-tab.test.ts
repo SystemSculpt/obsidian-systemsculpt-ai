@@ -4,7 +4,7 @@ import { renderAccountSection } from "../settings/setup/SetupTabAccountSection";
 import { renderSupportSection } from "../settings/setup/SetupTabSupportSection";
 import { SystemSculptSettingTab } from "../settings/SystemSculptSettingTab";
 import { App, Notice } from "obsidian";
-import { LICENSE_SIGNED_OUT_LINE } from "../utils/licenseUtils";
+import { LICENSE_SIGNED_OUT_LINE, SIGNED_OUT_LICENSE_SETTINGS } from "../utils/licenseUtils";
 
 jest.mock("obsidian", () => {
   const actual = jest.requireActual("obsidian");
@@ -680,12 +680,42 @@ describe("Setup tab SystemSculpt-only layout", () => {
     renderAccountSection(container, tab, false);
     [...container.querySelectorAll("button")].find((button) => button.textContent === "Sign out")!.click();
     await flushSetupSectionRender();
-    expect(plugin.getSettingsManager().updateSettings).toHaveBeenCalledWith({
-      userEmail: "", userName: "", displayName: "", subscriptionStatus: "",
-    });
+    expect(plugin.getSettingsManager().updateSettings).toHaveBeenCalledWith({ ...SIGNED_OUT_LICENSE_SETTINGS });
     expect(plugin.accountConnectService.cancelPending).toHaveBeenCalledTimes(1);
     expect(plugin.getLicenseManager().validateLicenseKeyDetailed).not.toHaveBeenCalled();
     expect(anchorHrefs).toEqual([]);
+  });
+
+  it("shows a device sign-in without a plan as signed in, and Sign out drops its token (TRL-507)", async () => {
+    const plugin = createPluginStub();
+    const deviceToken = `sst_${"a".repeat(64)}`;
+    Object.assign(plugin.settings, { userEmail: "account@example.com", licenseKey: deviceToken });
+    const tab = new SystemSculptSettingTab(app, plugin);
+    tab.refreshAccountSection = jest.fn();
+    const container = document.createElement("div");
+    renderAccountSection(container, tab, false);
+
+    expect(container.textContent).toContain("Signed in as account@example.com.");
+    const labels = [...container.querySelectorAll("button")].map((button) => button.textContent);
+    expect(labels).toEqual(expect.arrayContaining(["Choose a plan", "Sync license", "Sign out"]));
+    expect(labels).not.toContain("Sign in");
+    expect(container.innerHTML).not.toContain(deviceToken);
+
+    [...container.querySelectorAll("button")].find((button) => button.textContent === "Sign out")!.click();
+    await flushSetupSectionRender();
+    expect(plugin.getSettingsManager().updateSettings).toHaveBeenCalledWith({ ...SIGNED_OUT_LICENSE_SETTINGS });
+  });
+
+  it("keeps a saved license key whose plan lapsed on the Sign in row with Retry", () => {
+    const plugin = createPluginStub();
+    Object.assign(plugin.settings, { userEmail: "account@example.com", licenseKey: "license_old" });
+    const tab = new SystemSculptSettingTab(app, plugin);
+    const container = document.createElement("div");
+    renderAccountSection(container, tab, false);
+
+    const labels = [...container.querySelectorAll("button")].map((button) => button.textContent);
+    expect(labels).toEqual(expect.arrayContaining(["Sign in", "Retry"]));
+    expect(labels).not.toContain("Sign out");
   });
 
   it("clears an annual offer when a credit refresh fails without resuming unfunded work", async () => {
