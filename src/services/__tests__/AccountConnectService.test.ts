@@ -1,6 +1,6 @@
 import { createHash } from "crypto";
 import { deriveConnectUserCode, formatConnectUserCode } from "../connectUserCode";
-import { requestUrl, requireApiVersion } from "obsidian";
+import { Platform, requestUrl, requireApiVersion } from "obsidian";
 import { API_BASE_URL } from "../../constants/api";
 import { AccountConnectService, type ConnectOutcome } from "../AccountConnectService";
 import { PlatformRequestClient } from "../PlatformRequestClient";
@@ -1298,5 +1298,199 @@ describe("AccountConnectService abandoned sign-in", () => {
 
     expect(service.hasPendingRequest()).toBe(false);
     expect(request).not.toHaveBeenCalled();
+  });
+});
+
+describe("AccountConnectService device sign-in (TRL-507)", () => {
+  const deviceToken = `sst_${"0123456789abcdef".repeat(4)}`;
+  const device = { mode: "token", label: "Obsidian on macOS (Work-MacBook)", platform: "macos" };
+  const account = { id: "account-1", email: "user@example.com", name: "User" };
+  const deviceRecord = {
+    id: "1b4e28ba-2fa1-41d2-883f-0016d3cca427",
+    label: device.label,
+    platform: device.platform,
+    created_at: "2026-11-29T22:00:00.000Z",
+  };
+  const deviceSuccess = {
+    status: "ok",
+    device_token: deviceToken,
+    device: deviceRecord,
+    account,
+    license: { type: "monthly", expires_at: "2026-12-29T00:00:00.000Z" },
+  };
+  const platform = Platform as unknown as Record<string, unknown>;
+  const host = window as unknown as Record<string, unknown>;
+  let saved: Record<string, unknown>;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    request.mockReset();
+    jest.mocked(requireApiVersion).mockReturnValue(true);
+    jest.useFakeTimers({ doNotFake: ["nextTick", "queueMicrotask"] });
+    saved = {
+      isMacOS: platform.isMacOS,
+      require: host.require,
+      addEventListener: host.addEventListener,
+      removeEventListener: host.removeEventListener,
+    };
+    platform.isMacOS = true;
+    host.require = jest.fn(() => ({ hostname: () => "Work-MacBook.local" }));
+    // A restored sign-in polls whenever Obsidian regains focus.
+    host.addEventListener = jest.fn();
+    host.removeEventListener = jest.fn();
+  });
+
+  afterEach(() => {
+    createdServices.splice(0).forEach((service) => service.cancelPending());
+    platform.isMacOS = saved.isMacOS;
+    Object.assign(host, {
+      require: saved.require,
+      addEventListener: saved.addEventListener,
+      removeEventListener: saved.removeEventListener,
+    });
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
+  it("asks for a device token with the same device on every poll and exchange of one sign-in", async () => {
+    const { service, openedUrls } = createService();
+    request
+      .mockResolvedValueOnce(jsonResponse(200, { status: "pending" }))
+      .mockResolvedValueOnce(jsonResponse(503, { error: "unavailable" }))
+      .mockResolvedValueOnce(jsonResponse(200, deviceSuccess));
+
+    await service.begin("sign-in");
+    await jest.advanceTimersByTimeAsync(2 * 3_500);
+    const { state } = parseConnectUrl(openedUrls[0]);
+    await expect(service.handleProtocolCallback({ code: "code-1", state })).resolves.toMatchObject({ kind: "signed-in" });
+
+    const calls = request.mock.calls.map(([input]) => input);
+    expect(calls.map((input) => input.url)).toEqual([
+      `${API_BASE_URL}/auth/poll`,
+      `${API_BASE_URL}/auth/poll`,
+      `${API_BASE_URL}/auth/exchange`,
+    ]);
+    const verifier = calls[0].body.verifier;
+    expect(calls[0].body).toEqual({ verifier, device });
+    expect(calls[1].body).toEqual({ verifier, device });
+    expect(calls[2].body).toEqual({ code: "code-1", verifier, device });
+  });
+
+  it("stores the device token where the license key goes", async () => {
+    const { service, plugin, openedUrls } = createService();
+    request.mockResolvedValue(jsonResponse(200, deviceSuccess));
+    await service.begin("sign-in");
+
+    const outcome = await service.handleProtocolCallback({ code: "code-1", state: parseConnectUrl(openedUrls[0]).state });
+
+    expect(plugin.updateSettings).toHaveBeenCalledWith({
+      licenseKey: deviceToken,
+      userEmail: "user@example.com",
+      userName: "User",
+      displayName: "User",
+    });
+    expect(plugin.validateLicenseKeyDetailed).toHaveBeenCalledTimes(1);
+    expect(outcome).toEqual({ kind: "signed-in", name: "User", email: "user@example.com", licenseValid: true });
+  });
+
+  it("keeps the account's license key from a server that predates device tokens", async () => {
+    const { service, plugin } = createService();
+    request.mockResolvedValueOnce(jsonResponse(200, successPayload));
+
+    await service.begin("sign-in");
+    await jest.advanceTimersByTimeAsync(3_500);
+
+    expect(request.mock.calls[0][0].body.device).toEqual(device);
+    expect(plugin.updateSettings).toHaveBeenCalledWith(expect.objectContaining({ licenseKey: "skss-connected" }));
+    expect(service.hasPendingRequest()).toBe(false);
+  });
+
+  it("keeps the device token of an account without a plan", async () => {
+    const { service, plugin } = createService();
+    request.mockResolvedValueOnce(jsonResponse(200, {
+      status: "no_license", device_token: deviceToken, device: deviceRecord, account,
+    }));
+    await service.begin("sign-in");
+
+    await expect(service.submitManualCode("code-1"))
+      .resolves.toEqual({ kind: "no-license", name: "User", email: "user@example.com" });
+    expect(plugin.updateSettings).toHaveBeenCalledWith({
+      licenseKey: deviceToken,
+      licenseValid: false,
+      userEmail: "user@example.com",
+      userName: "User",
+      displayName: "User",
+      subscriptionStatus: "",
+    });
+    expect(plugin.validateLicenseKeyDetailed).not.toHaveBeenCalled();
+  });
+
+  it("ends a sign-in whose device was revoked, and the next one has a new verifier", async () => {
+    const { service, plugin } = createService();
+    const outcomes: ConnectOutcome[] = [];
+    service.setOutcomeHandler((outcome) => outcomes.push(outcome));
+    request.mockResolvedValueOnce(jsonResponse(401, { error: "device_revoked" }));
+
+    await service.begin("sign-in");
+    await jest.advanceTimersByTimeAsync(3_500);
+    expect(outcomes).toEqual([{ kind: "error", reason: "device-revoked" }]);
+    expect(service.hasPendingRequest()).toBe(false);
+    await jest.advanceTimersByTimeAsync(5 * 3_500);
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(plugin.updateSettings).not.toHaveBeenCalled();
+
+    request.mockResolvedValueOnce(jsonResponse(200, { status: "pending" }));
+    await service.begin("sign-in");
+    await jest.advanceTimersByTimeAsync(3_500);
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(request.mock.calls[1][0].body.verifier).not.toBe(request.mock.calls[0][0].body.verifier);
+  });
+
+  it("ends the sign-in when a pasted code's device was revoked", async () => {
+    const { service, plugin } = createService();
+    request.mockResolvedValueOnce(jsonResponse(401, { error: "device_revoked" }));
+    await service.begin("sign-in");
+
+    await expect(service.submitManualCode("code-1")).resolves.toEqual({ kind: "error", reason: "device-revoked" });
+    expect(service.hasPendingRequest()).toBe(false);
+    expect(plugin.updateSettings).not.toHaveBeenCalled();
+  });
+
+  it("resumes a pending sign-in after a restart with the device it began with", async () => {
+    const values = new Map<string, unknown>();
+    const app = {
+      loadLocalStorage: (key: string) => values.get(key),
+      saveLocalStorage: (key: string, value: unknown) => values.set(key, value),
+    };
+    const firstPlugin = createPlugin();
+    firstPlugin.app = app;
+    const first = createService(firstPlugin);
+    await first.service.begin("sign-in");
+    expect([...values.values()]).toEqual([expect.objectContaining({ device })]);
+    firstPlugin.register.mock.calls[0][0]();
+
+    // The computer was renamed before the restart; this sign-in keeps its device.
+    host.require = jest.fn(() => ({ hostname: () => "Renamed.local" }));
+    const nextPlugin = createPlugin();
+    nextPlugin.app = app;
+    const next = createService(nextPlugin);
+    request.mockResolvedValueOnce(jsonResponse(200, deviceSuccess));
+
+    await expect(next.service.submitManualCode("code-1")).resolves.toMatchObject({ kind: "signed-in" });
+    expect(request.mock.calls[0][0].body.device).toEqual(device);
+  });
+
+  it("describes this device for a pending sign-in saved before device sign-in", async () => {
+    const plugin = createPlugin();
+    const verifier = "b".repeat(43);
+    plugin.app = {
+      loadLocalStorage: () => ({ state: "a".repeat(43), verifier, mode: "sign-in", createdAt: Date.now() }),
+      saveLocalStorage: jest.fn(),
+    };
+    const { service } = createService(plugin);
+    request.mockResolvedValueOnce(jsonResponse(401, { error: "invalid_code" }));
+
+    await service.submitManualCode("code-1");
+    expect(request.mock.calls[0][0].body).toEqual({ code: "code-1", verifier, device });
   });
 });

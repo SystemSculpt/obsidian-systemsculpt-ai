@@ -485,3 +485,113 @@ describe("LicenseService website-owned validation", () => {
     expect(plugin.updateSettings).not.toHaveBeenCalledWith({ licenseValid: false });
   });
 });
+
+describe("LicenseService device tokens (TRL-507)", () => {
+  const deviceToken = `sst_${"0123456789abcdef".repeat(4)}`;
+  const signedInDevice = {
+    licenseKey: deviceToken,
+    licenseValid: true,
+    userEmail: "user@example.com",
+    userName: "User",
+    displayName: "User",
+    subscriptionStatus: "active",
+    lastValidated: 1,
+  };
+  const deviceSignedOut = {
+    licenseKey: "",
+    licenseValid: false,
+    userEmail: "",
+    userName: "",
+    displayName: "",
+    subscriptionStatus: "",
+    lastValidated: 0,
+    licenseSignOutReason: "device",
+  };
+
+  function answer(status: number, payload: unknown, errorCode?: string): Response {
+    return new Response(JSON.stringify(payload), {
+      status,
+      headers: {
+        "content-type": "application/json",
+        ...(errorCode ? { "x-systemsculpt-error-code": errorCode } : {}),
+      },
+    });
+  }
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    request.mockReset();
+  });
+
+  it("sends the stored device token as the license key", async () => {
+    const plugin = createPlugin(signedInDevice);
+    request.mockResolvedValue(answer(200, admission("allowed")));
+
+    await expect(createLicenseService(plugin).validateLicenseDetailed()).resolves.toEqual({ outcome: "valid", isValid: true });
+    expect(request.mock.calls[0][0]).toMatchObject({
+      url: `${new URL(API_BASE_URL).origin}/api/plugin/license/validate`,
+      licenseKey: deviceToken,
+    });
+  });
+
+  it.each([
+    ["an admission-v1 revoked device", 403, admission("license_rejected", { reason: "revoked" }), "device_revoked", "revoked"],
+    ["an admission-v1 unknown device", 403, admission("license_rejected", { reason: "invalid" }), "device_invalid", "invalid"],
+    ["a legacy 400 revoked device", 400, { error: "Invalid license key" }, "device_revoked", "invalid"],
+    ["a legacy 404 unknown device", 404, { error: "License not found" }, "device_invalid", "invalid"],
+  ])("discards the token and signs out for %s", async (_case, status, payload, errorCode, reason) => {
+    const plugin = createPlugin(signedInDevice);
+    request.mockResolvedValue(answer(status as number, payload, errorCode as string));
+
+    await expect(createLicenseService(plugin).validateLicenseDetailed()).resolves.toEqual({
+      outcome: "rejected", isValid: false, reason, signedOut: true,
+    });
+    expect(plugin.persistedUpdates.mock.calls).toEqual([[deviceSignedOut]]);
+  });
+
+  it("signs out a revoked device when a refused request asks", async () => {
+    const plugin = createPlugin(signedInDevice);
+    request.mockResolvedValue(answer(403, admission("license_rejected", { reason: "revoked" }), "device_revoked"));
+
+    await expect(createLicenseService(plugin).validateLicenseDetailed({ afterRefusal: true })).resolves.toEqual({
+      outcome: "rejected", isValid: false, reason: "revoked", signedOut: true,
+    });
+    expect(plugin.settings).toMatchObject(deviceSignedOut);
+  });
+
+  it.each(["expired", "revoked"] as const)("keeps the token when the plan is %s", async (reason) => {
+    const plugin = createPlugin(signedInDevice);
+    const service = createLicenseService(plugin);
+    request.mockResolvedValue(answer(403, admission("license_rejected", { reason })));
+
+    await expect(service.validateLicenseDetailed({ afterRefusal: true })).resolves.toEqual({ outcome: "rejected", isValid: false, reason });
+    expect(plugin.updateSettings).not.toHaveBeenCalled();
+    await expect(service.validateLicenseDetailed()).resolves.toEqual({ outcome: "rejected", isValid: false, reason });
+    expect(plugin.persistedUpdates.mock.calls).toEqual([[{ licenseValid: false }]]);
+    expect(plugin.settings).toMatchObject({ licenseKey: deviceToken, userEmail: "user@example.com" });
+    expect(plugin.settings).not.toHaveProperty("licenseSignOutReason");
+  });
+
+  it("only reports a revoked device token the user just entered", async () => {
+    const plugin = createPlugin(signedInDevice);
+    request.mockResolvedValue(answer(403, admission("license_rejected", { reason: "revoked" }), "device_revoked"));
+
+    await expect(createLicenseService(plugin).validateLicenseDetailed({ enteredKey: true })).resolves.toEqual({
+      outcome: "rejected", isValid: false, reason: "revoked",
+    });
+    expect(plugin.persistedUpdates.mock.calls).toEqual([[{ licenseValid: false }]]);
+    expect(plugin.settings).toMatchObject({ licenseKey: deviceToken, userEmail: "user@example.com" });
+  });
+
+  it.each([
+    [429, admission("rate_limited")],
+    [503, admission("temporarily_unavailable", { retryable: true, grace_eligible: true })],
+    [500, { error: "internal" }],
+  ])("ignores the device header on an answer that is not a refusal (%s)", async (status, payload) => {
+    const plugin = createPlugin(signedInDevice);
+    request.mockResolvedValue(answer(status, payload, "device_revoked"));
+
+    await expect(createLicenseService(plugin).validateLicenseDetailed()).resolves.toEqual({ outcome: "unavailable", isValid: true });
+    expect(plugin.updateSettings).not.toHaveBeenCalled();
+  });
+});

@@ -11,6 +11,7 @@ export const CONNECT_ERROR_COPY: Record<ConnectErrorReason, string> = {
   "rate-limited": "Too many tries. Wait a moment.",
   unavailable: "Sign-in is down. Try again soon.",
   unconfirmed: "Sign-in didn't finish. Try again.",
+  "device-revoked": "This device was signed out. Sign in again.",
 };
 
 /** Error reasons a fresh browser sign-in can recover from in one tap. */
@@ -20,6 +21,7 @@ export const RETRYABLE_CONNECT_REASONS: ReadonlySet<ConnectErrorReason> = new Se
   "invalid-code",
   "unconfirmed",
   "unavailable",
+  "device-revoked",
 ]);
 
 export const LICENSE_CONFIRMING_COPY =

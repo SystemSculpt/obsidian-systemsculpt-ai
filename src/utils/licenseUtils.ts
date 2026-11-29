@@ -74,6 +74,20 @@ export const SIGNED_OUT_LICENSE_SETTINGS: Readonly<Partial<SystemSculptSettings>
 export const LICENSE_SIGNED_OUT_LINE = "Your license key was replaced or removed, so you were signed out. Sign in again.";
 export const LICENSE_SIGNED_OUT_NOTICE = "Your SystemSculpt license key was replaced or removed, so you were signed out. Sign in again in Account settings.";
 
+/** Said after this device's sign-in was revoked, or is not recognized (TRL-507). */
+export const DEVICE_SIGNED_OUT_LINE = "This device was signed out of SystemSculpt. Sign in again.";
+export const DEVICE_SIGNED_OUT_NOTICE = "This device was signed out of SystemSculpt. Sign in again in Account settings.";
+
+const DEVICE_TOKEN = /^sst_[0-9a-f]{64}$/;
+
+/**
+ * A per-device sign-in token (TRL-507) rather than an account's license key.
+ * Both are stored and sent the same way; only Account settings tell them apart.
+ */
+export function isDeviceToken(credential: string | undefined): boolean {
+  return DEVICE_TOKEN.test((credential ?? "").trim());
+}
+
 /** Under this many available credits, a starter account is told it is running low (T-4520). */
 const LOW_CREDITS_OFFER_THRESHOLD = 100;
 /**

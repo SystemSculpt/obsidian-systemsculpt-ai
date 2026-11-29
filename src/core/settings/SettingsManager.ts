@@ -560,7 +560,8 @@ export class SettingsManager {
       validatedSettings.licenseValid = defaultSettings.licenseValid;
     }
 
-    if ("licenseSignOutReason" in validatedSettings && validatedSettings.licenseSignOutReason !== "invalid") {
+    if ("licenseSignOutReason" in validatedSettings
+      && validatedSettings.licenseSignOutReason !== "invalid" && validatedSettings.licenseSignOutReason !== "device") {
       delete validatedSettings.licenseSignOutReason;
     }
 

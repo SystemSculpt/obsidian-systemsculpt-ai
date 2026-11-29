@@ -333,6 +333,13 @@ describe("SettingsManager managed settings contract", () => {
     expect(manager.settings.licenseSignOutReason).toBeUndefined();
   });
 
+  it("keeps why a revoked device signed out (TRL-507)", async () => {
+    const plugin = createPlugin({ licenseKey: "", licenseSignOutReason: "device" });
+    const manager = new SettingsManager(plugin);
+    await manager.loadSettings();
+    expect(manager.settings.licenseSignOutReason).toBe("device");
+  });
+
   it.each(["expired", 1, null])("drops an unknown sign-out reason (%j)", async (reason) => {
     const plugin = createPlugin({ licenseSignOutReason: reason });
     const manager = new SettingsManager(plugin);

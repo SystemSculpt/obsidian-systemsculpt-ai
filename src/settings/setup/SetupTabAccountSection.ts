@@ -6,6 +6,8 @@ import { SYSTEMSCULPT_LEGAL_URLS, SYSTEMSCULPT_WEBSITE, withPluginAttribution } 
 import {
   activeAccountLine,
   checkPremiumUserStatus,
+  DEVICE_SIGNED_OUT_LINE,
+  isDeviceToken,
   isStarterBalance,
   LICENSE_SIGNED_OUT_LINE,
   MONTHLY_OFFER_LINE,
@@ -46,10 +48,13 @@ export function renderAccountSection(
   const connectService = plugin.getAccountConnectService();
   const pendingSignIn = !isProActive && connectService.hasPendingRequest();
   const signedInEmail = (plugin.settings.userEmail || "").trim();
-  const signedInWithoutPlan = !isProActive && !hasSavedLicense && signedInEmail.length > 0;
-  // The plugin signed itself out of a key the server no longer knows.
-  const signedOutOfReplacedKey = !isProActive && !hasSavedLicense && !signedInEmail
-    && plugin.settings.licenseSignOutReason === "invalid";
+  // A device sign-in to an account without a plan keeps its token (TRL-507).
+  const signedInWithoutPlan = !isProActive && signedInEmail.length > 0
+    && (!hasSavedLicense || isDeviceToken(plugin.settings.licenseKey));
+  // The plugin signed itself out of a key the server no longer knows, or of a revoked device.
+  const signOutReason = !isProActive && !hasSavedLicense && !signedInEmail
+    ? plugin.settings.licenseSignOutReason
+    : undefined;
 
   const beginConnect = async (
     button: { setDisabled(disabled: boolean): unknown },
@@ -108,9 +113,11 @@ export function renderAccountSection(
         : userStatus.greeting || "Pro features enabled."
       : signedInWithoutPlan
         ? `Signed in as ${signedInEmail}.`
-        : signedOutOfReplacedKey
-          ? LICENSE_SIGNED_OUT_LINE
-          : "Use your own AI. Subscribe for image and video generation, smart search and Studio.";
+        : signOutReason === "device"
+          ? DEVICE_SIGNED_OUT_LINE
+          : signOutReason === "invalid"
+            ? LICENSE_SIGNED_OUT_LINE
+            : "Use your own AI. Subscribe for image and video generation, smart search and Studio.";
     statusSetting.setDesc(`${accountDesc}${hasHostCapability("local-cli", root) ? " Claude Code and Codex stay free on desktop." : ""}${pendingSignIn ? " Waiting for browser sign-in…" : ""}`);
     renderConnectOutcome(statusSetting.descEl, tabInstance.accountConnectOutcome);
   };
@@ -168,12 +175,8 @@ export function renderAccountSection(
         try {
           button.setDisabled(true).setButtonText("Working...");
           connectService.cancelPending();
-          await plugin.getSettingsManager().updateSettings({
-            userEmail: "",
-            userName: "",
-            displayName: "",
-            subscriptionStatus: "",
-          });
+          // Also drops a device token kept without a plan.
+          await plugin.getSettingsManager().updateSettings({ ...SIGNED_OUT_LICENSE_SETTINGS });
           tabInstance.refreshAccountSection();
         } finally {
           button.setDisabled(false).setButtonText("Sign out");

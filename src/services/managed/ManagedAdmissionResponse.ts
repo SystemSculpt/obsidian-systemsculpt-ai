@@ -93,6 +93,26 @@ export function decodeManagedAdmissionResponse(
   return { outcome: outcome as ManagedServerOutcome };
 }
 
+/** Why a device token stopped working, named by a refused license read (TRL-507). */
+export type DeviceTokenRejection = "device_revoked" | "device_invalid";
+
+export const ERROR_CODE_HEADER = "x-systemsculpt-error-code";
+
+/** The refusals that carry it: admission-v1 license_rejected, and the legacy 400/404 bodies. */
+const DEVICE_REJECTION_STATUSES: ReadonlySet<number> = new Set([400, 401, 403, 404]);
+
+/**
+ * A license read refused for a revoked or unknown device token names it in
+ * the x-systemsculpt-error-code header, with or without admission-v1. The
+ * header tells a revoked device, whose token can never work again, from a
+ * revoked license, which renewal makes work again.
+ */
+export function decodeDeviceTokenRejection(status: number, errorCode: string | null): DeviceTokenRejection | null {
+  if (!DEVICE_REJECTION_STATUSES.has(status)) return null;
+  const code = errorCode?.trim().toLowerCase();
+  return code === "device_revoked" || code === "device_invalid" ? code : null;
+}
+
 export type LegacyLicenseProfile = Readonly<{
   email: string;
   userName: string;

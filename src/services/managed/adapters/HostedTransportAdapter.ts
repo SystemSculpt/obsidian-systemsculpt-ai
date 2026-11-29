@@ -5,8 +5,11 @@ import {
 } from "../ManagedTypes";
 import { ManagedCapabilityCatalog } from "../ManagedCapabilityCatalog";
 import {
+  decodeDeviceTokenRejection,
   decodeLegacyLicenseProfile,
   decodeManagedAdmissionResponse,
+  ERROR_CODE_HEADER,
+  type DeviceTokenRejection,
   type LegacyLicenseProfile,
   type ManagedLicenseRejectReason,
 } from "../ManagedAdmissionResponse";
@@ -28,6 +31,8 @@ export type HostedLicenseAdmission = Readonly<{
   reason?: ManagedLicenseRejectReason;
   /** Only from pre-admission-v1 servers; never makes the outcome `allowed`. */
   legacyProfile?: LegacyLicenseProfile;
+  /** The saved credential is a device token that was revoked or is unknown (TRL-507). */
+  deviceRejection?: DeviceTokenRejection;
   diagnostics: ManagedTransportResult["diagnostics"];
 }>;
 
@@ -122,10 +127,12 @@ export class HostedTransportAdapter {
       }
       const decoded = decodeManagedAdmissionResponse(result.response.status, body);
       const legacyProfile = decoded.outcome === "allowed" ? null : decodeLegacyLicenseProfile(result.response.status, body);
+      const deviceRejection = decodeDeviceTokenRejection(result.response.status, result.response.headers.get(ERROR_CODE_HEADER));
       return {
         outcome: decoded.outcome,
         ...(decoded.reason ? { reason: decoded.reason } : {}),
         ...(legacyProfile ? { legacyProfile } : {}),
+        ...(deviceRejection ? { deviceRejection } : {}),
         diagnostics: result.diagnostics,
       };
     }, signal);

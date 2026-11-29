@@ -129,9 +129,10 @@ export interface SystemSculptSettings {
   /**
    * Why the plugin signed itself out, shown on the Account row until another
    * key or account is saved: "invalid" when the server no longer knows the
-   * stored key, such as one replaced from the dashboard.
+   * stored key, such as one replaced from the dashboard; "device" when this
+   * device's sign-in token was revoked or is not recognized (TRL-507).
    */
-  licenseSignOutReason?: "invalid";
+  licenseSignOutReason?: "invalid" | "device";
   chatsDirectory: string;
   /**
    * Every chats folder that has held transcripts: the folder configured when

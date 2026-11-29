@@ -8,7 +8,7 @@ type Options = {
   transport: Pick<HostedTransportAdapter, "getCatalog" | "getAdmission"> & Partial<Pick<HostedTransportAdapter, "onAuthorizationRejected">>;
   licenseKey: () => string;
   now?: () => number;
-  /** A license check for managed work answered license_rejected for the current key. */
+  /** A license check for managed work refused the current key: license_rejected, or a revoked or unknown device token. */
   onLicenseRejected?: () => void;
 };
 type Cache = { catalog: ManagedCapabilityCatalogContract; licenseKey: string; fetchedAt: number };
@@ -97,7 +97,7 @@ export class ManagedAdmission {
         ? { admission, licenseKey, checkedAt: (this.options.now ?? Date.now)() }
         : null;
       // An explicit (fresh) validation applies its own answer.
-      if (admission.outcome === "license_rejected" && !options.fresh) this.reportLicenseRejected();
+      if ((admission.outcome === "license_rejected" || admission.deviceRejection) && !options.fresh) this.reportLicenseRejected();
     }
     return admission;
   }

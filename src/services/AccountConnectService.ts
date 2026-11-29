@@ -8,6 +8,7 @@ import { isStarterBalance } from "../utils/licenseUtils";
 import { requireApiVersion } from "obsidian";
 import { withExperimentArm, type CopyExperimentArm } from "./CopyExperiments";
 import { deriveConnectUserCode, formatConnectUserCode } from "./connectUserCode";
+import { currentConnectDevice, readConnectDevice, type ConnectDevice } from "./connectDevice";
 
 export type AccountConnectMode = "sign-in" | "sign-up";
 
@@ -19,6 +20,8 @@ type PendingConnectRequest = {
   readonly verifier: string;
   readonly mode: AccountConnectMode;
   readonly createdAt: number;
+  /** Sent with every poll and exchange of this sign-in, unchanged, to ask for a device token. */
+  readonly device: ConnectDevice;
   /** The copy-test arm whose prompt started this sign-in; its page link carries it. */
   readonly arm?: CopyExperimentArm;
   /** Aborts this sign-in's requests still in flight once it ends. */
@@ -36,7 +39,7 @@ type PendingConnectRequest = {
 type ExchangeAccount = Readonly<{ email: string | null; name: string | null }>;
 type ExchangeSuccess =
   | Readonly<{ status: "ok"; licenseKey: string; account: ExchangeAccount }>
-  | Readonly<{ status: "no_license"; account: ExchangeAccount }>;
+  | Readonly<{ status: "no_license"; account: ExchangeAccount; deviceToken?: string }>;
 
 export type ConnectErrorReason =
   | "expired"
@@ -46,7 +49,8 @@ export type ConnectErrorReason =
   | "invalid-code"
   | "rate-limited"
   | "unavailable"
-  | "unconfirmed";
+  | "unconfirmed"
+  | "device-revoked";
 
 /**
  * Result of a sign-in, however it finished. Presentation (the account surface
@@ -114,8 +118,9 @@ function base64UrlEncode(bytes: Uint8Array): string {
  *
  * Owns the PKCE-style pending request (state + verifier), opens the
  * website sign-in flow, receives the obsidian://systemsculpt-connect deep link
- * (or a manually pasted code), and exchanges the one-time code for the
- * account's license key. The pending request survives a host restart for at
+ * (or a manually pasted code), and exchanges the one-time code for a token
+ * for this device (TRL-507), or the account's license key from a server that
+ * predates device tokens. Either is stored as the license key. The pending request survives a host restart for at
  * most ten minutes in Obsidian's vault-scoped device-local storage. It is
  * never written to synced settings or data.json.
  *
@@ -240,6 +245,7 @@ export class AccountConnectService {
       verifier,
       mode,
       createdAt: Date.now(),
+      device: currentConnectDevice(),
       ...(arm ? { arm } : {}),
       controller: new AbortController(),
       unsettled: new Set(),
@@ -332,10 +338,10 @@ export class AccountConnectService {
 
   private savePending(): void {
     if (!this.pending) return;
-    const { state, verifier, mode, createdAt } = this.pending;
+    const { state, verifier, mode, createdAt, device } = this.pending;
     try {
       if (requireApiVersion("1.8.7")) {
-        this.plugin.app?.saveLocalStorage?.(PENDING_CONNECT_STORAGE_KEY, { state, verifier, mode, createdAt });
+        this.plugin.app?.saveLocalStorage?.(PENDING_CONNECT_STORAGE_KEY, { state, verifier, mode, createdAt, device });
       }
     } catch {
       // Hosts without device storage keep the current in-memory flow.
@@ -358,7 +364,7 @@ export class AccountConnectService {
       return;
     }
     if (stored == null) return;
-    const value = stored as Partial<Pick<PendingConnectRequest, "state" | "verifier" | "mode" | "createdAt">>;
+    const value = stored as Partial<Pick<PendingConnectRequest, "state" | "verifier" | "mode" | "createdAt">> & { device?: unknown };
     if (typeof value !== "object"
       || typeof value.state !== "string" || !PKCE_TOKEN.test(value.state)
       || typeof value.verifier !== "string" || !PKCE_TOKEN.test(value.verifier)
@@ -373,6 +379,8 @@ export class AccountConnectService {
       verifier: value.verifier,
       mode: value.mode,
       createdAt: value.createdAt,
+      // A request saved before device sign-in has no device: describe this one now.
+      device: readConnectDevice(value.device) ?? currentConnectDevice(),
       controller: new AbortController(),
       unsettled: new Set(),
       // The previous host may have sent a request that consumed the code
@@ -391,7 +399,7 @@ export class AccountConnectService {
     }
     // An exchange owns the single-use code while it runs; never race it.
     if (this.pollSlot || this.exchangeInProgress) return;
-    const answer = this.send(pending, "/auth/poll", { verifier: pending.verifier });
+    const answer = this.send(pending, "/auth/poll", { verifier: pending.verifier, device: pending.device });
     const slot = this.waitFor(answer, CONNECT_POLL_TIMEOUT_MS).then(() => undefined);
     this.pollSlot = slot;
     await slot;
@@ -408,7 +416,7 @@ export class AccountConnectService {
   private send(
     pending: PendingConnectRequest,
     path: "/auth/poll" | "/auth/exchange",
-    body: Record<string, string>,
+    body: Readonly<Record<string, unknown>>,
   ): Promise<SignInAnswer | null> {
     const answer = (async (): Promise<SignInAnswer | null> => {
       let received: SignInAnswer;
@@ -428,6 +436,10 @@ export class AccountConnectService {
       }
       // A server failure can come after the code was already burned.
       if (received.status >= 500) pending.unanswered = true;
+      if (received.status === 401 && this.readError(received.payload) === "device_revoked") {
+        this.deviceRevoked(pending);
+        return received;
+      }
       // A completion that fails reaches the exchange adopting it, if any.
       await this.acceptSuccess(pending, received).catch(() => undefined);
       return received;
@@ -449,6 +461,20 @@ export class AccountConnectService {
     if (!success || this.pending !== pending) return;
     const outcome = await this.complete(pending.state, success);
     if (!this.exchangeInProgress) this.present(outcome);
+  }
+
+  /**
+   * The device this sign-in created was revoked before a retry fetched its
+   * token. Every retry of this verifier is refused now, so the sign-in ends;
+   * signing in again starts a new one with a new verifier.
+   */
+  private deviceRevoked(pending: PendingConnectRequest): void {
+    if (this.pending !== pending) return;
+    const outcome: ConnectOutcome = { kind: "error", reason: "device-revoked" };
+    this.endPending();
+    // An exchange waiting on this sign-in adopts and presents it.
+    this.completion = { state: pending.state, outcome: Promise.resolve(outcome) };
+    if (!this.exchangeInProgress) this.present(outcome, pending);
   }
 
   /** Waits up to `ms` for `promise`; null when it has not settled by then. */
@@ -509,7 +535,7 @@ export class AccountConnectService {
       if (this.pollSlot) await this.pollSlot;
       if (this.pending !== pending) return await this.adoptCompletion();
 
-      const request = this.send(pending, "/auth/exchange", { code, verifier: pending.verifier });
+      const request = this.send(pending, "/auth/exchange", { code, verifier: pending.verifier, device: pending.device });
       const answer = await this.waitFor(request, CONNECT_EXCHANGE_TIMEOUT_MS);
       // This exchange's own success, or a late poll's, completed the sign-in.
       if (this.pending !== pending) return await this.adoptCompletion();
@@ -564,7 +590,7 @@ export class AccountConnectService {
     this.endPending();
     const outcome = (success.status === "ok"
       ? this.completeSignIn(success.licenseKey, success.account)
-      : this.completeWithoutLicense(success.account))
+      : this.completeWithoutLicense(success.account, success.deviceToken))
       // The code is consumed and polling has stopped. A local save or license
       // check failure must reach the UI even when no exchange is awaiting it.
       .catch((): ConnectOutcome => ({ kind: "error", reason: "unavailable" }));
@@ -611,9 +637,13 @@ export class AccountConnectService {
     }
   }
 
-  private async completeWithoutLicense(account: ExchangeAccount): Promise<ConnectOutcome> {
+  /**
+   * Signed in to an account with no plan. A device token is kept: it starts
+   * working as soon as the account has a plan, with no new sign-in.
+   */
+  private async completeWithoutLicense(account: ExchangeAccount, deviceToken = ""): Promise<ConnectOutcome> {
     const saved = await this.plugin.getSettingsManager().updateSettings({
-      licenseKey: "",
+      licenseKey: deviceToken,
       licenseValid: false,
       userEmail: account.email ?? "",
       userName: account.name ?? account.email ?? "",
@@ -654,15 +684,28 @@ export class AccountConnectService {
     if (!value || typeof value !== "object" || Array.isArray(value)) return null;
     const envelope = value as Record<string, unknown>;
     const account = this.readAccount(envelope.account);
+    // A server with device tokens answers this device's token and never the
+    // license key; one that predates them ignores the request for it.
+    const deviceToken = this.readCredential(envelope.device_token);
     if (envelope.status === "ok") {
-      const licenseKey = typeof envelope.license_key === "string" ? envelope.license_key.trim() : "";
+      const licenseKey = deviceToken || this.readCredential(envelope.license_key);
       if (!licenseKey) return null;
       return { status: "ok", licenseKey, account };
     }
     if (envelope.status === "no_license") {
-      return { status: "no_license", account };
+      return deviceToken ? { status: "no_license", account, deviceToken } : { status: "no_license", account };
     }
     return null;
+  }
+
+  private readCredential(value: unknown): string {
+    return typeof value === "string" ? value.trim() : "";
+  }
+
+  private readError(value: unknown): string | null {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+    const { error } = value as Record<string, unknown>;
+    return typeof error === "string" ? error : null;
   }
 
   private readAccount(value: unknown): ExchangeAccount {

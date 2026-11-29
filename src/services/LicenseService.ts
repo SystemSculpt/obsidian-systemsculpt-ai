@@ -34,6 +34,12 @@ const SIGNED_OUT: Readonly<Partial<SystemSculptSettings>> = Object.freeze({
   licenseSignOutReason: "invalid",
 });
 
+/** A device token revoked from the dashboard, or one the server does not know (TRL-507). */
+const DEVICE_SIGNED_OUT: Readonly<Partial<SystemSculptSettings>> = Object.freeze({
+  ...SIGNED_OUT_LICENSE_SETTINGS,
+  licenseSignOutReason: "device",
+});
+
 type LicenseAdmission = Pick<ManagedAdmission, "checkLicense">;
 
 /**
@@ -85,21 +91,26 @@ export class LicenseService {
         })) return this.unavailableResult();
         return { outcome: "valid", isValid: true };
       }
-      // Only the exact negotiated 403/license_rejected envelope may downgrade
-      // cached validity. Status codes and HTML error pages alone are not proof
-      // that a paid license is invalid.
-      if (admission.outcome === "license_rejected" && admission.reason) {
-        // An unknown key, such as one replaced from the dashboard, signs out
-        // unless the user just typed it. Expired and revoked keys stay:
-        // renewing the plan or fixing payment makes the same key work again.
-        const signOut = admission.reason === "invalid" && !options.enteredKey;
-        if (!signOut && options.afterRefusal) return { outcome: "rejected", isValid: false, reason: admission.reason };
-        if (!await this.applyValidationSettings(licenseKey, sequence, signOut ? SIGNED_OUT : { licenseValid: false })) {
+      // Only the exact negotiated 403/license_rejected envelope, or the
+      // device-token error header on a refusal, may downgrade cached
+      // validity. Status codes and HTML error pages alone are not proof that
+      // a paid license is invalid.
+      const reason = admission.reason ?? (admission.deviceRejection ? "invalid" : undefined);
+      if ((admission.outcome === "license_rejected" || admission.deviceRejection) && reason) {
+        // A revoked or unknown device token, and an unknown key such as one
+        // replaced from the dashboard, sign out unless the user just typed
+        // it. Expired and revoked licenses stay: renewing the plan or fixing
+        // payment makes the same key or token work again.
+        const signedOut = options.enteredKey
+          ? null
+          : admission.deviceRejection ? DEVICE_SIGNED_OUT : reason === "invalid" ? SIGNED_OUT : null;
+        if (!signedOut && options.afterRefusal) return { outcome: "rejected", isValid: false, reason };
+        if (!await this.applyValidationSettings(licenseKey, sequence, signedOut ?? { licenseValid: false })) {
           return this.unavailableResult();
         }
-        return signOut
-          ? { outcome: "rejected", isValid: false, reason: admission.reason, signedOut: true }
-          : { outcome: "rejected", isValid: false, reason: admission.reason };
+        return signedOut
+          ? { outcome: "rejected", isValid: false, reason, signedOut: true }
+          : { outcome: "rejected", isValid: false, reason };
       }
 
       // Compatibility for servers that predate admission-v1 but return the
