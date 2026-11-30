@@ -41,12 +41,19 @@ describe("sign-in device (TRL-507)", () => {
     });
 
     afterEach(() => {
+      // Drop flags a test added (Platform starts without some of them), then put the rest back.
+      for (const key of Object.keys(platform) as (keyof HostPlatform)[]) {
+        if (!Object.hasOwn(saved.platform, key)) delete platform[key];
+      }
       Object.assign(platform, saved.platform);
       host.require = saved.require;
     });
 
+    // Each test names the whole host, so the random order can't leave another test's OS behind.
+    const desktop = { isDesktop: true, isDesktopApp: true, isMacOS: false, isWin: false, isLinux: false, isIosApp: false, isAndroidApp: false };
+
     it("reads the operating system and the desktop computer's name", () => {
-      platform.isMacOS = true;
+      Object.assign(platform, desktop, { isMacOS: true });
       host.require = jest.fn(() => ({ hostname: () => "Studio.local" }));
 
       expect(currentConnectDevice()).toEqual({ mode: "token", label: "Obsidian on macOS (Studio)", platform: "macos" });
@@ -54,7 +61,7 @@ describe("sign-in device (TRL-507)", () => {
     });
 
     it("names only the operating system on mobile, without loading Node", () => {
-      Object.assign(platform, { isDesktop: false, isDesktopApp: false, isIosApp: true });
+      Object.assign(platform, desktop, { isDesktop: false, isDesktopApp: false, isIosApp: true });
       host.require = jest.fn();
 
       expect(currentConnectDevice()).toEqual({ mode: "token", label: "Obsidian on iOS", platform: "ios" });
