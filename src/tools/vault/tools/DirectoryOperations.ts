@@ -349,6 +349,7 @@ export class DirectoryOperations {
                       (content.length > 150 ? content.substring(0, 150) + '...' : content);
                     previewsGenerated++;
                   } catch {
+                    // empty
                   }
                 }
                 
@@ -507,6 +508,7 @@ export class DirectoryOperations {
     try {
       if (ok > 0 && failed > 0) new Notice(`Moved ${ok} item${ok === 1 ? '' : 's'} (${failed} failed).`);
     } catch {
+      // empty
     }
 
     return { results };

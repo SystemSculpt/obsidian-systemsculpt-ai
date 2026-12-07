@@ -769,7 +769,7 @@ export class EmbeddingsManager {
     this.clearWorkTimer();
     this.clearLifecycleRefresh();
     for (const ref of this.fileWatchers) {
-      try { this.app.vault.offref(ref); } catch {}
+      try { this.app.vault.offref(ref); } catch { /* empty */ }
     }
     this.fileWatchers = [];
     window.removeEventListener?.("online", this.onHostOnline);
@@ -1688,7 +1688,7 @@ export class EmbeddingsManager {
   }
 
   private async flushPortableIndex(): Promise<void> {
-    try { await this.getPortableCheckpoint()?.flush(); } catch {}
+    try { await this.getPortableCheckpoint()?.flush(); } catch { /* empty */ }
   }
 
   private markPortableIndexDestructive(): void {
@@ -1696,7 +1696,7 @@ export class EmbeddingsManager {
   }
 
   private async reconcilePortableIndexFormat(): Promise<void> {
-    try { await this.getPortableCheckpoint()?.reconcileFormat(); } catch {}
+    try { await this.getPortableCheckpoint()?.reconcileFormat(); } catch { /* empty */ }
   }
 
   private hydrateFailuresFromWorkQueue(): void {

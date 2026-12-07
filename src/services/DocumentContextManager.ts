@@ -220,7 +220,7 @@ export class DocumentContextManager {
       } catch {
         try {
           if (await adapter.exists(tempPath)) await adapter.remove(tempPath);
-        } catch {}
+        } catch { /* empty */ }
         throw replaceError;
       }
     }

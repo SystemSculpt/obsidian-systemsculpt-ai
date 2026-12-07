@@ -251,6 +251,7 @@ export function parseStructuredPromptInput(value: StudioJsonValue | undefined): 
         return parseStructuredPromptInput(parsed as StudioJsonValue);
       }
     } catch {
+      // empty
     }
   }
 

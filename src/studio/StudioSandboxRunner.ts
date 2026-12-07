@@ -80,9 +80,9 @@ export class StudioSandboxRunner {
       const child = childProcess.spawn(command, args, { cwd, env: mergedEnv, shell: false, detached: processGroup });
       const kill = (): void => {
         if (processGroup && child.pid) {
-          try { desktopHost.killProcessGroup(child.pid); return; } catch {}
+          try { desktopHost.killProcessGroup(child.pid); return; } catch { /* empty */ }
         }
-        try { child.kill("SIGKILL"); } catch {}
+        try { child.kill("SIGKILL"); } catch { /* empty */ }
       };
       const onAbort = (): void => { cancelled = true; kill(); };
       const timeout = window.setTimeout(() => { timedOut = true; kill(); }, timeoutMs);

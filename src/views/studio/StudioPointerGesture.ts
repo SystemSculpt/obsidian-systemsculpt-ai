@@ -59,7 +59,7 @@ export function startStudioPointerGesture(options: {
     ownerWindow.removeEventListener("keydown", key);
     ownerWindow.removeEventListener("keyup", key);
     if (activeGestures.get(ownerWindow) === cancel) activeGestures.delete(ownerWindow);
-    try { element.releasePointerCapture?.(pointerId); } catch {}
+    try { element.releasePointerCapture?.(pointerId); } catch { /* empty */ }
   };
   const finish = (next: PointerEvent): void => {
     if (next.pointerId === pointerId) end(next);
@@ -84,7 +84,7 @@ export function startStudioPointerGesture(options: {
     if (next.pointerId === pointerId) cancel("pointercancel");
   };
   activeGestures.set(ownerWindow, cancel);
-  try { element.setPointerCapture?.(pointerId); } catch {}
+  try { element.setPointerCapture?.(pointerId); } catch { /* empty */ }
   ownerWindow.addEventListener("pointermove", move);
   ownerWindow.addEventListener("pointerup", finish);
   ownerWindow.addEventListener("pointercancel", interrupt);

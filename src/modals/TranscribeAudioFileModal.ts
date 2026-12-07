@@ -349,6 +349,7 @@ export class TranscribeAudioFileModal extends StandardModal {
     try {
       await this.app.fileManager.trashFile(file);
     } catch {
+      // empty
     }
   }
 

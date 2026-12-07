@@ -344,7 +344,7 @@ export class ManagedImageGenerationAdapter {
             status: status.job.status,
             ...(status.typical_duration_ms === undefined ? {} : { typicalDurationMs: status.typical_duration_ms }),
           });
-        } catch {}
+        } catch { /* empty */ }
         if (status.job.status === "queued" || status.job.status === "processing") continue;
         if (status.job.status !== "succeeded" || status.outputs.length < 1) {
           throw new Error("Managed image generation completed without verified outputs.");

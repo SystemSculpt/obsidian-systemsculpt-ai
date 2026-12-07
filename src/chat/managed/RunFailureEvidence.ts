@@ -266,7 +266,9 @@ export function captureFailedRun(
     try {
       callback(capture);
     } catch {
+      // empty
     }
   } catch {
+    // empty
   }
 }

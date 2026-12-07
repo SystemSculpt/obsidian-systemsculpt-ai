@@ -408,6 +408,7 @@ export class AudioTranscriptionPanel {
     try {
       task?.cancel();
     } catch {
+      // empty
     }
   }
 

@@ -315,7 +315,7 @@ export class PortableCheckpointCoordinator {
             await file.removeShard(shard);
             delete records.shards[String(shard)];
             this.pendingShards.delete(shard);
-          } catch {}
+          } catch { /* empty */ }
         }
       }
       throw error;
@@ -423,6 +423,7 @@ export async function readPortableSnapshot(file: PortableIndexFile): Promise<Por
         mtime: (await file.shardStat(shard))?.mtime ?? null,
       });
     } catch {
+      // empty
     }
   }
   return {

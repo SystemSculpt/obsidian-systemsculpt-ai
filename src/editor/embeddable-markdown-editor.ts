@@ -162,6 +162,7 @@ function resolveInternalMarkdownEmbedClass(
     try {
       widget?.unload?.();
     } catch {
+      // empty
     }
   }
 

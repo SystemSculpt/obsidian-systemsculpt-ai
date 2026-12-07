@@ -409,6 +409,7 @@ function renderInlineConfigJsonObjectField(options: InlineConfigFieldOptions): v
       }
       setValue(parsed as Record<string, StudioJsonValue>, { mode: "discrete" });
     } catch {
+      // empty
     }
   };
 

@@ -619,11 +619,13 @@ export class AgentSession<
       try {
         this.options.onQueueSnapshot?.(parsed);
       } catch {
+        // empty
       }
     } else if (parsed.kind === "command_ack") {
       try {
         this.options.onCommandAck?.(parsed);
       } catch {
+        // empty
       }
     }
   }
@@ -905,6 +907,7 @@ export class AgentSession<
     try {
       this.options.onProtocolError?.(error);
     } catch {
+      // empty
     }
     this.publish();
   }
@@ -941,6 +944,7 @@ export class AgentSession<
         try {
           this.options.onCommandError?.(errorValue(error));
         } catch {
+          // empty
         }
       });
   }
@@ -1101,6 +1105,7 @@ export class AgentSession<
       try {
         listener(snapshot);
       } catch {
+        // empty
       }
     }
   }

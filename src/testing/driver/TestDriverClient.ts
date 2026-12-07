@@ -165,6 +165,7 @@ export class TestDriverClient {
       try {
         socket.close(1000, "driver stopped");
       } catch {
+        // empty
       }
     }
   }

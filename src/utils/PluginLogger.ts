@@ -399,6 +399,7 @@ export class PluginLogger {
         .join("\n");
       await adapter.write(path, `${recent}\n`);
     } catch {
+      // empty
     }
   }
 

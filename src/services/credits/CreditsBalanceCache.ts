@@ -106,6 +106,7 @@ export class CreditsBalanceCache {
       try {
         listener(balance);
       } catch {
+        // empty
       }
     }
   }

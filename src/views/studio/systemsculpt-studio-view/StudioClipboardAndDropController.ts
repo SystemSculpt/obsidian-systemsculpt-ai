@@ -575,6 +575,7 @@ export class StudioClipboardAndDropController {
         await this.dependencies.copyText(JSON.stringify(payload));
       }
     } catch {
+      // empty
     }
   }
 

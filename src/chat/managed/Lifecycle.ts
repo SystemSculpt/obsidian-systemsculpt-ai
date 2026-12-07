@@ -84,6 +84,7 @@ export class AgentLifecycle {
     try {
       this.persist(record);
     } catch {
+      // empty
     }
     return record;
   }

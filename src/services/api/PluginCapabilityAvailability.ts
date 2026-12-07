@@ -72,6 +72,7 @@ export async function getPluginCapabilityAvailability(
         capabilities = await configTransport(plugin, options, baseUrl, licenseKey, pluginVersion)
           .getPluginConfigCapabilities(signal);
       } catch {
+        // empty
       }
     }
     if (!signal?.aborted && latestProbe.get(plugin) === probe) {

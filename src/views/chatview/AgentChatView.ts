@@ -486,6 +486,7 @@ export class AgentChatView extends ItemView {
           const event = this.plugin.getLogger().lifecycle(record);
           if (event) this.plugin.getAgentIncidentCoordinator()?.recordLifecycle(event);
         } catch {
+          // empty
         }
       },
       onIncidentCapture: (event) => {
@@ -499,12 +500,14 @@ export class AgentChatView extends ItemView {
             this.turns.recordFailureReport(event.requestId, receipt.reportId);
           }
         } catch {
+          // empty
         }
       },
       onTransportSegmentSummary: (event) => {
         try {
           this.plugin.getAgentIncidentCoordinator()?.recordTransport(event);
         } catch {
+          // empty
         }
       },
       monotonicNow: () => this.clientMonotonicNow(),
@@ -1342,6 +1345,7 @@ export class AgentChatView extends ItemView {
         this.agent?.recordLifecycle?.(record);
       }
     } catch {
+      // empty
     }
   }
 
@@ -1947,6 +1951,7 @@ export class AgentChatView extends ItemView {
       this.usedInVault = new Set([...conversations].filter(([, ids]) => ids.size > 0).map(([agent]) => agent));
       this.syncChrome();
     } catch {
+      // empty
     }
   }
 
@@ -2503,6 +2508,7 @@ export class AgentChatView extends ItemView {
       void this.handleError(error).catch(() => {
       });
     } catch {
+      // empty
     }
   }
 
@@ -2572,6 +2578,7 @@ export class AgentChatView extends ItemView {
                   workspace.captureIncidentRenderingSnapshot(),
                 );
               } catch {
+                // empty
               }
             });
           }
@@ -2686,6 +2693,7 @@ export class AgentChatView extends ItemView {
         rendering,
       });
     } catch {
+      // empty
     }
   }
 
@@ -2729,6 +2737,7 @@ export class AgentChatView extends ItemView {
         },
       });
     } catch {
+      // empty
     }
   }
 }

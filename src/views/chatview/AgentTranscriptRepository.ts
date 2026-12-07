@@ -703,7 +703,7 @@ export class AgentTranscriptRepository {
   private emitCommit(commit: AgentTranscriptCommit): void {
     for (const listener of this.commitListeners) {
       try { listener(commit); }
-      catch {}
+      catch { /* empty */ }
     }
   }
 

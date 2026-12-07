@@ -135,6 +135,7 @@ export async function* observeManagedJob<T>(
         try {
           options.onRetrying?.({ consecutiveFailures: transientFailures, retryInMs, error });
         } catch {
+          // empty
         }
         await wait(retryInMs, options.signal);
         continue;

@@ -344,6 +344,7 @@ export class ManagedTranscriptionAdapter {
         const abandoned = await this.dependencies.recovery.abandon(CAPABILITY, operationId, record.revision);
         await this.dependencies.recovery.delete(CAPABILITY, operationId, abandoned.revision);
       } catch {
+        // empty
       }
       return new ManagedTranscriptionInterruptedError(operationId, false, record.phase);
     }
@@ -352,6 +353,7 @@ export class ManagedTranscriptionAdapter {
       try {
         await this.dependencies.recovery.delete(CAPABILITY, operationId, record.revision);
       } catch {
+        // empty
       }
       return new ManagedTranscriptionInterruptedError(operationId, false, record.phase);
     }
@@ -372,6 +374,7 @@ export class ManagedTranscriptionAdapter {
         try {
           await this.dependencies.recovery.delete(CAPABILITY, operationId, aborted.revision);
         } catch {
+          // empty
         }
         return new ManagedTranscriptionInterruptedError(operationId, false, aborted.phase);
       } catch {
@@ -379,6 +382,7 @@ export class ManagedTranscriptionAdapter {
         try {
           preserved = await this.dependencies.recovery.read(CAPABILITY, operationId);
         } catch {
+          // empty
         }
         const retryDisposition: ManagedTranscriptionRetryDisposition = [
           "complete_dispatching",
@@ -419,6 +423,7 @@ export class ManagedTranscriptionAdapter {
       try {
         current = await this.dependencies.recovery.read(CAPABILITY, operationId);
       } catch {
+        // empty
       }
     }
     if (!current) return error instanceof Error ? error : new Error(String(error));
@@ -431,6 +436,7 @@ export class ManagedTranscriptionAdapter {
       try {
         await this.dependencies.recovery.delete(CAPABILITY, operationId, current.revision);
       } catch {
+        // empty
       }
       return new ManagedTranscriptionRetryError(operationId, "restart", current.phase, error);
     }
@@ -443,6 +449,7 @@ export class ManagedTranscriptionAdapter {
         );
         await this.dependencies.recovery.delete(CAPABILITY, operationId, abandoned.revision);
       } catch {
+        // empty
       }
       return new ManagedTranscriptionRetryError(
         operationId,
@@ -467,6 +474,7 @@ export class ManagedTranscriptionAdapter {
       try {
         current = await this.dependencies.recovery.read(CAPABILITY, operationId);
       } catch {
+        // empty
       }
     }
 
@@ -557,6 +565,7 @@ export class ManagedTranscriptionAdapter {
                 completed.revision,
               );
             } catch {
+              // empty
             }
             throw new ManagedTranscriptionRetryError(
               record.operationId,
@@ -847,6 +856,7 @@ export class ManagedTranscriptionAdapter {
     try {
       source.release?.();
     } catch {
+      // empty
     }
   }
 
@@ -867,6 +877,7 @@ export class ManagedTranscriptionAdapter {
       try {
         await this.dependencies.recovery.delete(CAPABILITY, record.operationId, aborted.revision);
       } catch {
+        // empty
       }
       return true;
     } catch {

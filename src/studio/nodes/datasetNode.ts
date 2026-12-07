@@ -637,6 +637,7 @@ export const datasetNode: StudioNodeDefinition = {
         }
       }
     } catch {
+      // empty
     }
 
     if (context.signal.aborted) {

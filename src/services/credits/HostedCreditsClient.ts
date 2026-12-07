@@ -338,6 +338,7 @@ export class HostedCreditsClient {
     try {
       observer?.(observation);
     } catch {
+      // empty
     }
   }
 

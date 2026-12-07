@@ -49,7 +49,7 @@ export class LocalAgentChatSession implements ChatSession {
     const elapsedMs = this.runStartedAt === null ? undefined : Math.max(0, Math.round(performance.now() - this.runStartedAt));
     this.localSnapshot = { ...this.localSnapshot, ...(elapsedMs === undefined ? {} : { elapsedMs }), ...patch };
     if (patch.status === 'completed' || patch.status === 'failed' || patch.status === 'cancelled') this.runStartedAt = null;
-    for (const listener of this.localListeners) { try { listener(this.localSnapshot); } catch {} }
+    for (const listener of this.localListeners) { try { listener(this.localSnapshot); } catch { /* empty */ } }
   }
   private publishParts(parts: readonly AgentPart[]) {
     this.publish({ parts, messages: this.localSnapshot.messages.map(message => ({ ...message, partIds: parts.filter(part => 'messageId' in part && part.messageId === message.id).map(part => part.id) })) });
@@ -212,13 +212,13 @@ export class LocalAgentChatSession implements ChatSession {
     } catch (cause) {
       const cancelled = controller.signal.aborted;
       finishParts(cancelled ? 'cancelled' : 'failed');
-      try { await this.closeTransport(); } catch {}
+      try { await this.closeTransport(); } catch { /* empty */ }
       const usageLimit = cause instanceof LocalAgentUsageLimitError;
       const error = { code: `local_${this.agent}_${usageLimit ? 'usage_limit' : 'failed'}`, message: cause instanceof Error ? cause.message : `${name} could not complete this response.`, retryable: !usageLimit };
       if (!persisted && (!cancelled || this.localSnapshot.parts.length)) {
         const assistant = message(receivedText, cancelled ? 'cancelled' : 'failed');
         if (!cancelled) Object.assign(assistant, { terminalFailureCode: error.code, terminalFailureMessage: error.message, terminalRetryable: error.retryable });
-        try { await this.localOptions.persistAssistant(assistant); } catch {}
+        try { await this.localOptions.persistAssistant(assistant); } catch { /* empty */ }
       }
       if (cancelled) { this.publish({ status: 'cancelled', phase: 'complete', waitingReason: undefined, statusLabel: `${name} stopped` }); return { kind: 'cancelled', snapshot: this.localSnapshot }; }
       this.publish({ status: 'failed', phase: 'complete', waitingReason: undefined, terminalError: error, parts: [...this.localSnapshot.parts, { id: `${messageId}_error`, order: this.localSnapshot.parts.length, kind: 'error', error, retryable: error.retryable }] });

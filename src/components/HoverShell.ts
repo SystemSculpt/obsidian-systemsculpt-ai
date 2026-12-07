@@ -91,6 +91,7 @@ const writePositionMap = (map: Record<string, StoredHoverPosition>, storage?: St
   try {
     storage.setItem(HOVER_POSITION_STORAGE_KEY, JSON.stringify(map));
   } catch {
+    // empty
   }
 };
 
@@ -336,6 +337,7 @@ export function createHoverShell(options: HoverShellOptions): HoverShellHandle {
         try {
           dragHandleEl.releasePointerCapture(pointerId);
         } catch {
+          // empty
         }
       }
       persistCurrentPosition();

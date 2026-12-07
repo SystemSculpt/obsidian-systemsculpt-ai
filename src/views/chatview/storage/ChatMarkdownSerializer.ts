@@ -421,7 +421,7 @@ export class ChatMarkdownSerializer {
       let terminalFailureMessage: unknown;
       if (encodedFailureMessage !== undefined) {
         try { terminalFailureMessage = this.decodeBase64Json(encodedFailureMessage); }
-        catch {}
+        catch { /* empty */ }
       }
       const failedReceipt = normalizeFailedTerminalReceipt({
         terminalOutcome,
@@ -828,7 +828,7 @@ export class ChatMarkdownSerializer {
     let request = tool.request;
     if (request?.function?.arguments) {
       let input: unknown;
-      try { input = JSON.parse(request.function.arguments); } catch {}
+      try { input = JSON.parse(request.function.arguments); } catch { /* empty */ }
       const argumentsText = input === undefined ? portableText(request.function.arguments) : JSON.stringify(portableInput(input));
       request = { ...request, function: { ...request.function, arguments: argumentsText } };
     }

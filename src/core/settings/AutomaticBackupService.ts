@@ -17,6 +17,7 @@ export class AutomaticBackupService {
             enabled = this.plugin.isPluginUnloading?.() !== true
                 && this.plugin.getSettingsManager().getSettings().automaticBackupsEnabled === true;
         } catch {
+          // empty
         }
         if (!enabled) {
             this.stop();
@@ -57,6 +58,7 @@ export class AutomaticBackupService {
                 await this.createAutomaticBackup();
             }
         } catch {
+          // empty
         }
     }
 
@@ -126,6 +128,7 @@ export class AutomaticBackupService {
         try {
             await this.plugin.app.vault.createFolder(backupDir);
         } catch {
+          // empty
         }
         await this.plugin.app.vault.adapter.write(
             `${backupDir}/${fileName}`, JSON.stringify(backupData, null, 2),
@@ -143,6 +146,7 @@ export class AutomaticBackupService {
             await this.cleanupVaultStorageBackups(cutoffTime);
 
         } catch {
+          // empty
         }
     }
 
@@ -166,9 +170,11 @@ export class AutomaticBackupService {
                         await this.plugin.app.vault.adapter.remove(filePath);
                     }
                 } catch {
+                  // empty
                 }
             }
         } catch {
+          // empty
         }
     }
 
@@ -198,9 +204,11 @@ export class AutomaticBackupService {
                         }
                     }
                 } catch {
+                  // empty
                 }
             }
         } catch {
+          // empty
         }
     }
 

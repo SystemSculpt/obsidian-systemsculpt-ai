@@ -2485,6 +2485,7 @@ export class SystemSculptStudioView extends ItemView {
         await Promise.resolve(adapter.revealInFolder(revealTarget));
         return;
       } catch {
+        // empty
       }
     }
 
@@ -2510,6 +2511,7 @@ export class SystemSculptStudioView extends ItemView {
         return;
       }
     } catch {
+      // empty
     }
     try {
       if (typeof shell?.openPath === "function") {
@@ -2517,6 +2519,7 @@ export class SystemSculptStudioView extends ItemView {
         return;
       }
     } catch {
+      // empty
     }
     try {
       if (typeof shell?.openExternal === "function") {
@@ -2710,6 +2713,7 @@ export class SystemSculptStudioView extends ItemView {
         state: this.getState(),
       }).catch(() => undefined);
     } catch {
+      // empty
     }
   }
 

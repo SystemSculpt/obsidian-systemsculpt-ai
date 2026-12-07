@@ -79,6 +79,7 @@ export async function ensureAdapterFolder(adapter: VaultDataAdapter, folderPath:
         try {
           await adapter.mkdir(current);
         } catch {
+          // empty
         }
       }
     }

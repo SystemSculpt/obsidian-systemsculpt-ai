@@ -167,7 +167,7 @@ async function runClaudeAttempt(input: ClaudeRequest, signal: AbortSignal, callb
           closing = true;
           if (owner) { if (owner.connection === connection) owner.connection = undefined; owner.closing = closed; }
           killTimer = window.setTimeout(() => child.kill('SIGKILL'), 5000);
-          try { child.stdin.end(); } catch {}
+          try { child.stdin.end(); } catch { /* empty */ }
         }
         return closed;
       };
@@ -308,7 +308,7 @@ async function runClaudeAttempt(input: ClaudeRequest, signal: AbortSignal, callb
             const block = toolBlocks.get(Number(streamed.index));
             if (block) {
               let parsed: unknown;
-              try { parsed = JSON.parse(block.inputText); } catch {}
+              try { parsed = JSON.parse(block.inputText); } catch { /* empty */ }
               callbacks.tool?.({ id: block.id, name: block.name, ...(parsed === undefined ? {} : { input: parsed }), state: 'running' });
               toolBlocks.delete(Number(streamed.index));
             }

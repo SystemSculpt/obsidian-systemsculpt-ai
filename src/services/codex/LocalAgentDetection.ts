@@ -160,7 +160,7 @@ export function detectLocalAgents(options: { force?: boolean; workingDirectory?:
 
 function notify(workingDirectory: string | undefined, detection: LocalAgentDetection): void {
   for (const listener of listeners.get(workingDirectory) ?? []) {
-    try { listener(detection); } catch {}
+    try { listener(detection); } catch { /* empty */ }
   }
 }
 

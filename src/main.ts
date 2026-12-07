@@ -340,6 +340,7 @@ export default class SystemSculptPlugin extends Plugin {
         15000
       );
     } catch {
+      // empty
     }
   }
 
@@ -361,6 +362,7 @@ export default class SystemSculptPlugin extends Plugin {
         },
       });
     } catch {
+      // empty
     }
     try {
       this.showErrorNotice(
@@ -368,6 +370,7 @@ export default class SystemSculptPlugin extends Plugin {
           `"Show load diagnostics (safe mode)" from the command palette for details.`
       );
     } catch {
+      // empty
     }
   }
 
@@ -1001,7 +1004,7 @@ export default class SystemSculptPlugin extends Plugin {
   onunload(): void {
     if (!this.unloadPromise) {
       try { captureStudioReloadState(this.app); }
-      catch {}
+      catch { /* empty */ }
     }
     this.unloadPromise ??= this.unloadAsync();
     setStudioReloadBarrier(this.app, this.unloadPromise);
@@ -1016,21 +1019,25 @@ export default class SystemSculptPlugin extends Plugin {
     try {
       recorder?.unload();
     } catch {
+      // empty
     }
     try {
       this.pluginUpdateService?.stop();
     } catch {
+      // empty
     } finally {
       this.pluginUpdateService = null;
     }
     try {
       this.diagnosticsSessionLifecycle?.close();
     } catch {
+      // empty
     }
 
     try {
       this.resourceMonitor?.stop();
     } catch {
+      // empty
     }
 
     const nativeDisposal = nativeChatSessions(this).dispose();
@@ -1042,29 +1049,35 @@ export default class SystemSculptPlugin extends Plugin {
         Promise.resolve().then(() => viewManager?.quiesceChatViewProducers()),
       ]));
     } catch {
+      // empty
     }
     try {
       viewManager?.unloadViews();
     } catch {
+      // empty
     }
 
     try {
       await this.closeAndDrainAgentIncidentCoordinatorBeforeUnload();
     } catch {
+      // empty
     } finally {
       this.agentIncidentCoordinator = null;
     }
     try {
       await this.pluginLogger?.flushBeforeUnload();
     } catch {
+      // empty
     }
     try {
       await this.resourceMonitor?.flushPending();
     } catch {
+      // empty
     }
     try {
       this.pluginLogger?.dispose();
     } catch {
+      // empty
     } finally {
       this.isUnloading = true;
     }
@@ -1072,16 +1085,19 @@ export default class SystemSculptPlugin extends Plugin {
     try {
       AudioTranscriptionPanel.disposeOwnedBy(this);
     } catch {
+      // empty
     }
 
     try {
       disposeMobileHostLayoutStates();
     } catch {
+      // empty
     }
 
     try {
       PostProcessingService.clearInstance(this);
     } catch {
+      // empty
     }
 
     const tracer = this.getInitializationTracer();
@@ -1104,6 +1120,7 @@ export default class SystemSculptPlugin extends Plugin {
             method: "onunload",
           });
         } catch {
+          // empty
         }
       }
     };
@@ -1458,12 +1475,12 @@ export default class SystemSculptPlugin extends Plugin {
       let instanceId = "";
       try {
         if (requireApiVersion("1.8.7")) instanceId = String(this.app.loadLocalStorage("systemsculpt-handoff-instance") ?? "");
-      } catch {}
+      } catch { /* empty */ }
       if (!/^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i.test(instanceId)) {
         instanceId = crypto.randomUUID();
         try {
           if (requireApiVersion("1.8.7")) this.app.saveLocalStorage("systemsculpt-handoff-instance", instanceId);
-        } catch {}
+        } catch { /* empty */ }
       }
       this.phoneHandoffInbox = new PhoneHandoffInbox({
         app: this.app, pluginVersion: this.manifest.version, instanceId,

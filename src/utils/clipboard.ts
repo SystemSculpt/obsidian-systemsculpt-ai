@@ -116,6 +116,7 @@ export async function tryCopyToClipboard(text: string, host?: Node): Promise<boo
       await ownerNavigator.clipboard.writeText(text);
       return true;
     } catch {
+      // empty
     }
   }
 

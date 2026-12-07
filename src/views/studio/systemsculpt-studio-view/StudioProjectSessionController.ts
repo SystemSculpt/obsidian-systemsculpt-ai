@@ -549,7 +549,7 @@ export class StudioProjectSessionController {
       try {
         const resolved = await resolveStudioEntry(this.host.app.vault.adapter, this.currentProjectPath);
         if (resolved.path === modifiedPath) modifiedPath = this.currentProjectPath;
-      } catch {}
+      } catch { /* empty */ }
     }
     if (modifiedPath === this.currentProjectPath) {
       const bindingEpoch = this.projectBindingEpoch;

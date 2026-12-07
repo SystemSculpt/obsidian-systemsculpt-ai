@@ -176,6 +176,7 @@ export class ResourceMonitorService {
     try {
       this.enqueueWrite(sample);
     } catch {
+      // empty
     }
     return projectIncidentResourceSample(sample) ?? Object.freeze({ captured_at: sample.iso });
   }
@@ -338,6 +339,7 @@ export class ResourceMonitorService {
     try {
       this.recordSample(note);
     } catch {
+      // empty
     }
   }
 
@@ -351,12 +353,14 @@ export class ResourceMonitorService {
       try {
         memoryUsage = { ...this.readMemoryUsage() };
       } catch {
+        // empty
       }
 
       let cpuPercent: number | undefined;
       try {
         cpuPercent = this.captureCpuPercent(timestamp);
       } catch {
+        // empty
       }
 
       const sample: ResourceSample = {
@@ -371,9 +375,11 @@ export class ResourceMonitorService {
       try {
         this.bufferAndCheckSample(sample);
       } catch {
+        // empty
       }
       this.enqueueWrite(sample);
     } catch {
+      // empty
     }
   }
 
@@ -558,6 +564,7 @@ export class ResourceMonitorService {
         source: "ResourceMonitor",
       });
     } catch {
+      // empty
     }
   }
 

@@ -234,6 +234,7 @@ export class SystemSculptSettingTab extends PluginSettingTab {
       try {
         cleanup();
       } catch {
+        // empty
       }
     }
   }
@@ -871,6 +872,7 @@ export class SystemSculptSettingTab extends PluginSettingTab {
         element.addClass("ss-search-highlight");
         ownerWindow.setTimeout(() => element.removeClass("ss-search-highlight"), 1200);
       } catch {
+        // empty
       }
     }, 50);
   }

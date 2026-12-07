@@ -50,6 +50,7 @@ function readCachedBuildId(app: App, path: string, stat: BundleStat): string | n
       ) return cached.digest;
     }
   } catch {
+    // empty
   }
   return null;
 }
@@ -58,6 +59,7 @@ function writeCachedBuildId(app: App, value: CachedBuildId): void {
   try {
     if (requireApiVersion("1.8.7")) app.saveLocalStorage(BUILD_ID_CACHE_KEY, value);
   } catch {
+    // empty
   }
 }
 

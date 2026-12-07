@@ -125,6 +125,7 @@ export class RibbonManager {
         ribbon.remove();
       }
     } catch {
+      // empty
     }
   }
 

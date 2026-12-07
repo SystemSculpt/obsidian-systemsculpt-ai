@@ -2172,6 +2172,7 @@ export class AgentChatSession implements ChatSession {
         pendingApprovalDeliveryCount: this.continuations.approvals.size,
       }, this.options.onIncidentCapture);
     } catch {
+      // empty
     }
   }
 
@@ -2254,6 +2255,7 @@ export class AgentChatSession implements ChatSession {
       try {
         callback(capture);
       } catch {
+        // empty
       }
       this.recordLifecycle({
         code: "run_finished_failed",
@@ -2267,6 +2269,7 @@ export class AgentChatSession implements ChatSession {
         ...this.clientLatency.fields(requestId),
       });
     } catch {
+      // empty
     }
   }
 
@@ -2304,6 +2307,7 @@ export class AgentChatSession implements ChatSession {
         },
       );
     } catch {
+      // empty
     }
   }
 
@@ -2754,6 +2758,6 @@ export class AgentChatSession implements ChatSession {
 
   private reportLocalIssue(error: unknown): void {
     try { this.options.reportError?.(error); }
-    catch {}
+    catch { /* empty */ }
   }
 }

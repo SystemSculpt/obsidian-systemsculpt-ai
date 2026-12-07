@@ -96,6 +96,7 @@ export async function encodeStudioImageBoard(
         if (candidate.mimeType === PNG) return { bytes: candidate.bytes, mimeType: PNG };
       }
     } catch {
+      // empty
     }
   }
   const png = await encodeCanvas(context.canvas, PNG);

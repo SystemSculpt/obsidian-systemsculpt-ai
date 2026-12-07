@@ -101,6 +101,7 @@ export class HostedTransportAdapter {
       const result = await this.send({ path: ADMISSION_PATH, method: "GET", signal: shared }, { "x-systemsculpt-admission-contract": MANAGED_ADMISSION_CONTRACT });
       let body: unknown;
       try { body = await result.response.clone().json(); } catch {
+        // empty
       }
       const decoded = decodeManagedAdmissionResponse(result.response.status, body);
       const legacyProfile = decoded.outcome === "allowed" ? null : decodeLegacyLicenseProfile(result.response.status, body);
@@ -258,7 +259,7 @@ export class HostedTransportAdapter {
   private notifyAuthorizationRejected(status: number, licenseKey: string | undefined): void {
     if ((status !== 401 && status !== 403) || licenseKey !== this.key()) return;
     for (const listener of [...this.authorizationRejectedListeners]) {
-      try { listener(); } catch {}
+      try { listener(); } catch { /* empty */ }
     }
   }
 

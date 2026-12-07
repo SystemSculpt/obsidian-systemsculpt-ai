@@ -311,6 +311,7 @@ export class AgentIncidentStore {
         await this.ensureDirectory();
         return;
       } catch {
+        // empty
       }
     }
     throw new AgentIncidentStoreError("persistence_unavailable", "The local incident directory is unavailable.");
@@ -731,6 +732,7 @@ export class AgentIncidentStore {
         await this.adapter.rename(path, corruptPath);
         return artifactFromStat(corruptPath, stat, this.limits.maxTotalBytes, reportCreatedAtMs);
       } catch {
+        // empty
       }
     }
     await this.removePath(path);
@@ -772,6 +774,7 @@ export class AgentIncidentStore {
     try {
       if (await this.adapter.exists(path)) await this.adapter.remove(path);
     } catch {
+      // empty
     }
   }
 

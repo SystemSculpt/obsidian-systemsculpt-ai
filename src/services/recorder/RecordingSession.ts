@@ -364,6 +364,7 @@ export class RecordingSession {
       try {
         if (recorder.state !== "inactive") recorder.stop();
       } catch {
+        // empty
       }
     }
 
@@ -396,6 +397,7 @@ export class RecordingSession {
         try {
           recorder.requestData?.();
         } catch {
+          // empty
         }
         this.armStopWatchdog();
         recorder.stop();
@@ -838,6 +840,7 @@ export class RecordingSession {
         if (this.wakeLockSentinel === sentinel) this.wakeLockSentinel = null;
       }, { once: true });
     } catch {
+      // empty
     } finally {
       this.wakeLockRequestPending = false;
     }
@@ -869,9 +872,11 @@ export class RecordingSession {
         try {
           track.stop();
         } catch {
+          // empty
         }
       }
     } catch {
+      // empty
     }
   }
 

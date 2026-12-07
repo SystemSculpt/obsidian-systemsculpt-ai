@@ -160,7 +160,7 @@ export class ManagedMediaJobClient {
         && typeof value.message === "string" && SERVER_MESSAGE_PATTERN.test(value.message)
         && value.request_id === requestId
       ) envelope = { code: value.code, message: value.message };
-    } catch {}
+    } catch { /* empty */ }
     const code = envelope?.code ?? classification.code ?? "managed_media_error";
     const message = envelope?.message ?? HTTP_FALLBACK_MESSAGES[status]
       ?? (classification.code === "temporarily_unavailable" ? "SystemSculpt processing is temporarily unavailable." : `Managed media request failed (${status}).`);

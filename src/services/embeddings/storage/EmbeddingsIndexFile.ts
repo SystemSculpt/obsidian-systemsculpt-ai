@@ -100,11 +100,11 @@ export class EmbeddingsIndexFile {
             if (!(await this.adapter.exists(this.filePath))) {
               await this.adapter.rename(backupPath, this.filePath);
             }
-          } catch {}
+          } catch { /* empty */ }
         }
         try {
           if (await this.adapter.exists(tempPath)) await this.adapter.remove(tempPath);
-        } catch {}
+        } catch { /* empty */ }
         throw replaceError;
       }
     }
@@ -128,6 +128,7 @@ export class EmbeddingsIndexFile {
         if (match) shards.add(Number(match[1]));
       }
     } catch {
+      // empty
     }
     return shards;
   }
@@ -169,7 +170,7 @@ export class EmbeddingsIndexFile {
     } catch (error) {
       try {
         if (await this.adapter.exists(tempPath)) await this.adapter.remove(tempPath);
-      } catch {}
+      } catch { /* empty */ }
       throw error;
     }
   }

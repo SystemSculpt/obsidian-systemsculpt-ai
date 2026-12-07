@@ -103,7 +103,7 @@ export class StudioNodeContextMenuOverlay {
     this.lifecycle?.show(() => {
       if (this.searchInputEl && !isMobileLayout(this.rootEl)) {
         try { this.searchInputEl.focus({ preventScroll: true }); }
-        catch { try { this.searchInputEl.focus(); } catch {} }
+        catch { try { this.searchInputEl.focus(); } catch { /* empty */ } }
       }
       this.applyLayout();
     });

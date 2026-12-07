@@ -835,6 +835,7 @@ export async function decodeStudioImageBoardImage(
           try {
             bitmap.close();
           } catch {
+            // empty
           }
         },
       };

@@ -214,6 +214,7 @@ async function cancelReaderSafely(
   try {
     await reader.cancel();
   } catch {
+    // empty
   }
 }
 
@@ -440,6 +441,7 @@ implements AgentConnectionPort {
         `${this.options.baseUrl}${THIN_AGENT_CONNECTIVITY_PATH}`,
       );
     } catch {
+      // empty
     }
   }
 
@@ -971,6 +973,7 @@ implements AgentConnectionPort {
     try {
       this.options.onTiming?.(Object.freeze(event));
     } catch {
+      // empty
     }
   }
 
@@ -1009,6 +1012,7 @@ implements AgentConnectionPort {
     try {
       this.options.onSegmentSummary?.(event);
     } catch {
+      // empty
     }
   }
 }

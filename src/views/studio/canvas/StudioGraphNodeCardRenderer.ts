@@ -77,7 +77,7 @@ export function renderStudioGraphNodeCard(options: RenderStudioGraphNodeCardOpti
     if (disposed) return;
     disposed = true;
     for (const teardown of teardowns) {
-      try { teardown(); } catch {}
+      try { teardown(); } catch { /* empty */ }
     }
   };
   const handle: StudioGraphNodeCardHandle = {

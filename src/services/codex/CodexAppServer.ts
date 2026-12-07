@@ -93,7 +93,7 @@ class CodexAppServerSession {
     const lifetime = new AbortController();
     const reject = (error: Error) => {
       endingError = error; lifetime.abort();
-      try { callbacks.error(error); } catch {}
+      try { callbacks.error(error); } catch { /* empty */ }
     };
     let transport: AppServerConnection | undefined;
     const mutations = new Set<Promise<CodexJson>>(), turns = new Map<string, string>(), interrupted = new Set<string>();
@@ -194,8 +194,8 @@ async function startCodex(launch: CodexLaunch, signal: AbortSignal, callbacks: C
   const processGroup = desktopHost.supportsProcessGroups?.() ?? false;
   const child = childProcess.spawn(command.binary, command.args, { cwd: launch.home, env: launch.environment, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, shell: false, detached: processGroup });
   const forceStop = () => {
-    if (processGroup && child.pid) { try { desktopHost.killProcessGroup(child.pid); return; } catch {} }
-    try { child.kill('SIGKILL'); } catch {}
+    if (processGroup && child.pid) { try { desktopHost.killProcessGroup(child.pid); return; } catch { /* empty */ } }
+    try { child.kill('SIGKILL'); } catch { /* empty */ }
   };
   let killTimer: number | undefined;
   let release!: () => void;
@@ -231,7 +231,7 @@ async function startCodex(launch: CodexLaunch, signal: AbortSignal, callbacks: C
   child.on('exit', () => stop(new Error(`Codex connection closed before completion.${stderr ? ` ${stderr.slice(-2000)}` : ''}`)));
   child.on('close', () => {
     stop(new Error('Codex connection closed.')); window.clearTimeout(killTimer);
-    if (processGroup && child.pid) { try { desktopHost.killProcessGroup(child.pid); } catch {} }
+    if (processGroup && child.pid) { try { desktopHost.killProcessGroup(child.pid); } catch { /* empty */ } }
     release();
   });
   child.stdin.on('error', error => stop(error));

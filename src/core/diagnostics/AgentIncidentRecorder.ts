@@ -2048,6 +2048,7 @@ function safeNowIso(now: () => number): { iso: string; usedProvidedClock: boolea
     const iso = timestampToIso(value);
     if (iso) return { iso, usedProvidedClock: true };
   } catch {
+    // empty
   }
   return { iso: new Date().toISOString(), usedProvidedClock: false };
 }

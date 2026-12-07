@@ -33,6 +33,7 @@ export function getCurrentHostPreferredMicrophoneId(
     const stored = ownerWindow.localStorage.getItem(key);
     if (stored !== null) return normalizePreferredMicrophoneId(stored);
   } catch {
+    // empty
   }
   return normalizePreferredMicrophoneId(memoryPreferences.get(key));
 }
@@ -50,6 +51,7 @@ export function setCurrentHostPreferredMicrophoneId(
   try {
     ownerWindow.localStorage.setItem(key, value);
   } catch {
+    // empty
   }
 }
 
@@ -74,6 +76,7 @@ export function seedCurrentHostPreferredMicrophoneId(
   try {
     ownerWindow.localStorage.setItem(key, value);
   } catch {
+    // empty
   }
   return true;
 }

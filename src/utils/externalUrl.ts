@@ -25,6 +25,7 @@ export async function openExternalUrl(url: string, ownerWindow?: Window): Promis
       return true;
     }
   } catch {
+    // empty
   }
   const doc = targetWindow?.document;
   if (doc?.body && typeof doc.body.createEl === "function") {

@@ -261,6 +261,7 @@ export class SystemSculptSearchEngine {
       semMs = performance.now() - semStart;
       usedEmbeddings = semanticHits.length > 0;
     } else if (mode === "semantic" && (!embeddingsIndicator.enabled || !embeddingsIndicator.available)) {
+      // empty
     }
 
     const results = this.mergeResults(lexicalHits, semanticHits, limit, sort);
@@ -342,6 +343,7 @@ export class SystemSculptSearchEngine {
           this.recentPreviewCache.set(file.path, { key: cacheKey, preview });
         }
       } catch {
+        // empty
       }
     });
 
@@ -618,6 +620,7 @@ export class SystemSculptSearchEngine {
         if (!doc || generation !== this.indexGeneration) return;
         index.upsert(doc.note, doc.tokens);
       } catch {
+        // empty
       }
     });
 
@@ -716,6 +719,7 @@ export class SystemSculptSearchEngine {
         if (target instanceof TFile) source = target;
         text = extractStudioText(resolved.raw, { maxChars: this.MAX_INDEX_CHARS });
       } catch {
+        // empty
       }
       if (generation !== this.studioGeneration) return;
       this.studioDocuments.set(file.path, {
@@ -1466,6 +1470,7 @@ export class SystemSculptSearchEngine {
     try {
       plugin.getOrCreateEmbeddingsManager();
     } catch {
+      // empty
     }
   }
 

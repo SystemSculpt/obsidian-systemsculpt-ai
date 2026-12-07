@@ -160,6 +160,7 @@ export class SystemSculptHistoryModal extends StandardModal {
               this.scheduleContentRefresh();
             }
           } catch {
+            // empty
           }
         }
       },

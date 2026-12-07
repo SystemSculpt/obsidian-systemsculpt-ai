@@ -9,6 +9,7 @@ export async function openBillingPortal(
   try {
     url = await service.createBillingPortalLink();
   } catch {
+    // empty
   }
   await openExternalUrl(url, ownerWindow);
 }

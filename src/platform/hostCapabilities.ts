@@ -54,6 +54,7 @@ async function tryOpenLocalFolder(
       return true;
     }
   } catch {
+    // empty
   }
   try {
     if (typeof shell?.showItemInFolder === "function") {
@@ -61,6 +62,7 @@ async function tryOpenLocalFolder(
       return true;
     }
   } catch {
+    // empty
   }
   try {
     if (typeof shell?.openExternal === "function") {
@@ -68,6 +70,7 @@ async function tryOpenLocalFolder(
       return true;
     }
   } catch {
+    // empty
   }
   return false;
 }
@@ -126,6 +129,7 @@ export function resolveElectronModule<T = unknown>(owner?: HostCapabilityOwner):
         return module;
       }
     } catch {
+      // empty
     }
   }
   return null;

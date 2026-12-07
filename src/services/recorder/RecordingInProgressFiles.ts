@@ -77,6 +77,7 @@ export async function moveRecordingIntoVault(
     try {
       await adapter.remove(fromPath);
     } catch {
+      // empty
     }
   }
   await waitForVaultFile(app, target, hostWindow);

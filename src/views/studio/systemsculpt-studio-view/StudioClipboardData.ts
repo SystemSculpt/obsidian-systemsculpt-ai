@@ -257,6 +257,7 @@ export async function collectStudioDroppedItems(
     try {
       pushPayload(dataTransfer.getData(preferredType));
     } catch {
+      // empty
     }
   }
   for (const type of Array.from(dataTransfer.types || [])) {
@@ -271,6 +272,7 @@ export async function collectStudioDroppedItems(
     try {
       pushPayload(dataTransfer.getData(type));
     } catch {
+      // empty
     }
   }
   for (const item of Array.from(dataTransfer.items || [])) {

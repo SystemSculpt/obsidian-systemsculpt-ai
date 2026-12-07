@@ -63,6 +63,7 @@ export class SettingsNavigator {
           try {
             settingsApi.openTabById(this.options.pluginId);
           } catch {
+            // empty
           }
         }
         if (isPluginTabReady()) {

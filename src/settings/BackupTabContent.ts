@@ -79,6 +79,7 @@ ${details}`
             try {
               await plugin.app.vault.createFolder(backupDir);
             } catch {
+              // empty
             }
             const adapter = plugin.app.vault.adapter;
             const opened = adapter instanceof FileSystemAdapter

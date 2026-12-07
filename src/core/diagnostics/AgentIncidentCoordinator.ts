@@ -246,6 +246,7 @@ export class AgentIncidentCoordinator {
       this.armTerminalSegmentWait(state);
       void this.scheduleFinalize(state);
     } catch {
+      // empty
     }
   }
 
@@ -285,6 +286,7 @@ export class AgentIncidentCoordinator {
         const candidate = this.recorder.reserveReportId(projected.correlation);
         if (isReportId(candidate)) reservedReportId = candidate;
       } catch {
+        // empty
       }
       state.capture = {
         context,
@@ -334,6 +336,7 @@ export class AgentIncidentCoordinator {
       }
       void this.scheduleFinalize(state);
     } catch {
+      // empty
     }
   }
 
@@ -368,6 +371,7 @@ export class AgentIncidentCoordinator {
       this.clearSatisfiedTerminalSegmentWait(state);
       void this.scheduleFinalize(state);
     } catch {
+      // empty
     }
   }
 
@@ -386,6 +390,7 @@ export class AgentIncidentCoordinator {
       }
       await this.waitForStableWork();
     } catch {
+      // empty
     } finally {
       for (const [key, state] of [...this.pendingRuns.entries()]) {
         if (state.processing) continue;
@@ -405,6 +410,7 @@ export class AgentIncidentCoordinator {
       const environment = copyEnvironmentInput(this.environmentProvider());
       if (environment) return environment;
     } catch {
+      // empty
     }
     pushFailure(failures, "environment_unavailable");
     return undefined;
@@ -419,6 +425,7 @@ export class AgentIncidentCoordinator {
       const samples = copyResourceSamplesInput(this.resourceSamplesProvider(event));
       if (samples) return samples;
     } catch {
+      // empty
     }
     pushFailure(failures, "resource_sample_unavailable");
     return undefined;
@@ -494,6 +501,7 @@ export class AgentIncidentCoordinator {
         const reserved = this.recorder.reserveReportId(state.correlation);
         if (isReportId(reserved)) capture.reportId = reserved;
       } catch {
+        // empty
       }
     }
     if (!capture.evidenceAttached) {

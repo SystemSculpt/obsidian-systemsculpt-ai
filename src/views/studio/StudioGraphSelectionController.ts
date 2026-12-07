@@ -1280,6 +1280,7 @@ export class StudioGraphSelectionController {
         this.geometry.getNodeRects(), this.geometry.getShapeRects(), this.geometry.getArrowLabelRects(), moving ? [moving] : [],
       ], viewport);
     } catch {
+      // empty
     }
   }
 
@@ -1301,6 +1302,7 @@ export class StudioGraphSelectionController {
     try {
       this.onSelectionChange?.();
     } catch {
+      // empty
     }
   }
 

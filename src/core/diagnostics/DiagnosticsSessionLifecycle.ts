@@ -60,6 +60,7 @@ function warnDiagnostics(message: string): void {
   try {
     console.warn(`[SystemSculpt][Diagnostics] ${message}`);
   } catch {
+    // empty
   }
 }
 

@@ -224,6 +224,7 @@ export class AccountConnectService {
         this.plugin.app?.saveLocalStorage?.(PENDING_CONNECT_STORAGE_KEY, { state, verifier, mode, createdAt });
       }
     } catch {
+      // empty
     }
   }
 
@@ -231,6 +232,7 @@ export class AccountConnectService {
     try {
       if (requireApiVersion("1.8.7")) this.plugin.app?.saveLocalStorage?.(PENDING_CONNECT_STORAGE_KEY, null);
     } catch {
+      // empty
     }
   }
 

@@ -77,6 +77,7 @@ export class FreezeMonitor {
     try {
       observer?.disconnect();
     } catch {
+      // empty
     }
   }
 
@@ -98,6 +99,7 @@ export class FreezeMonitor {
       this.lastReportAt = now;
       this.onFreeze({ durationMs: Number(longestMs.toFixed(1)), entryType });
     } catch {
+      // empty
     }
   }
 }

@@ -539,6 +539,7 @@ export class ClientLatency {
       });
       this.options.onTransportSegmentSummary?.(safeEvent);
     } catch {
+      // empty
     }
   }
 

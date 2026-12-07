@@ -86,7 +86,7 @@ export class StudioProjectDocument {
     const queues = paths;
     const run = async (): Promise<T> => {
       let key = this.path;
-      try { key = (await this.entry()).path; } catch {}
+      try { key = (await this.entry()).path; } catch { /* empty */ }
       const task = (queues.get(key) || Promise.resolve()).catch(() => undefined).then(async () => {
         for (let attempt = 0; ; attempt++) {
           try { return await operation(); } catch (error) { if (!(error instanceof StudioWriteRace) || attempt >= 7) throw error; }

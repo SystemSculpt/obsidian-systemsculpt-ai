@@ -44,6 +44,7 @@ export class StorageManager {
     try {
       await this.diagnosticsWriteGate();
     } catch {
+      // empty
     }
   }
 

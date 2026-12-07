@@ -51,6 +51,6 @@ export class StudioAssetPreviewController {
       if (!available || this.disposed || this.previews.get(preview.path) !== preview) return;
       preview.src = resolveStudioAssetPreviewSrc(this.app, preview.path);
       if (preview.src) this.changed();
-    } catch {}
+    } catch { /* empty */ }
   }
 }

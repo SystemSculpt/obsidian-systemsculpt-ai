@@ -204,7 +204,7 @@ export function syncToolMediaWithReply(turnBody: Element | null): void {
   try {
     const shown: unknown = JSON.parse(turnBody.getAttribute("data-reply-media") ?? "[]");
     if (Array.isArray(shown)) for (const path of shown) if (typeof path === "string") below.add(path);
-  } catch {}
+  } catch { /* empty */ }
   for (const media of Array.from(turnBody.querySelectorAll<HTMLElement>(".ss-tool-media"))) {
     const paths = Array.from(media.querySelectorAll("[data-media-path]"), tile => tile.getAttribute("data-media-path"));
     media.classList.toggle("is-shown-in-reply", paths.length > 0 && paths.every(path => below.has(path)));

@@ -14,5 +14,6 @@ export function emitLogToConsole(level: LogConsoleLevel, ...args: unknown[]): vo
   try {
     method.apply(console, args);
   } catch {
+    // empty
   }
 }

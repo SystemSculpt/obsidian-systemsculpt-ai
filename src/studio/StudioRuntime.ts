@@ -270,7 +270,7 @@ export class StudioRuntime {
         if (!["run.started", "run.failed", "run.completed", "node.started", "node.progress", "node.cache_hit", "node.output", "node.failed"].includes(event.type)) continue;
         if (event.type.startsWith("node.") && !("nodeId" in event && typeof event.nodeId === "string")) continue;
         events.push(event);
-      } catch {}
+      } catch { /* empty */ }
     }
     return events;
   }
@@ -821,6 +821,7 @@ export class StudioRuntime {
               try {
                 await desktop.fs.unlink(normalized);
               } catch {
+                // empty
               }
             },
             runCli: (request) => sandbox.runCli({ ...request, signal: request.signal || abortController.signal }),
@@ -958,6 +959,7 @@ export class StudioRuntime {
         try {
           await desktop!.fs.rm(tempRootDir, { recursive: true, force: true });
         } catch {
+          // empty
         }
       }
     }

@@ -193,7 +193,7 @@ export class SystemSculptToolService {
     try {
       await this.host.images.beginLocalCommit(operationId);
       await this.host.images.completeLocalCommit(operationId);
-    } catch {}
+    } catch { /* empty */ }
     return {
       ok: true,
       message: `Saved ${media.length === 1 ? "1 image" : `${media.length} images`} to the vault: ${media.map(item => item.path).join(", ")}. ${SHOWN_IN_CHAT}`,
@@ -248,7 +248,7 @@ export class SystemSculptToolService {
       await this.host.videos.markDisplayed(operationId);
       await this.host.videos.markVaultWriteCompleted(operationId);
       await this.host.videos.completeLocalCommit(operationId);
-    } catch {}
+    } catch { /* empty */ }
     return {
       ok: true,
       message: `Saved the video${seconds ? ` (${seconds} s)` : ""} to the vault: ${media.map(item => item.path).join(", ")}. ${SHOWN_IN_CHAT}`,
@@ -305,7 +305,7 @@ export class SystemSculptToolService {
   }
 
   private async agentReference(): Promise<string> {
-    try { await this.host.studio().ensureAgentReference(); } catch {}
+    try { await this.host.studio().ensureAgentReference(); } catch { /* empty */ }
     return STUDIO_AGENT_DOCS_PATH;
   }
 
@@ -317,7 +317,7 @@ export class SystemSculptToolService {
         const title = record(value).title;
         if (id.startsWith("node:") && typeof title === "string" && title.trim()) titles.set(id.slice(5), title.trim());
       }
-    } catch {}
+    } catch { /* empty */ }
     return titles;
   }
 

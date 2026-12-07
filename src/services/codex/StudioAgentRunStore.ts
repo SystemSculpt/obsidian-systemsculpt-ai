@@ -164,7 +164,7 @@ export class StudioAgentRunStore {
           for (const [id, value] of Object.entries(saved.runs)) { const entry = readIndexEntry(value); if (entry) entries.set(id, entry); }
           complete = saved.complete === true;
         }
-      } catch {}
+      } catch { /* empty */ }
       return { entries, complete, seeding: null, dirty: false, timer: null };
     })());
     return this.indexes.get(projectPath)!;
@@ -200,7 +200,7 @@ export class StudioAgentRunStore {
             const path = `${folder}/${id}.json`, stat = await adapter.stat(path);
             if (!stat || stat.size > AGENT_RUN_MAX_FILE_BYTES) return;
             index.entries.set(id, indexEntry(parseRunRecord(await adapter.read(path), projectPath, projectId)));
-          } catch {}
+          } catch { /* empty */ }
         }));
       }
       index.complete = true;

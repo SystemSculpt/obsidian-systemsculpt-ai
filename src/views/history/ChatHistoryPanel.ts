@@ -514,6 +514,7 @@ export class ChatHistoryPanel extends Component {
             search.matches.add(row.chatId);
           }
         } catch {
+          // empty
         }
       }
     }));

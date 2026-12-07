@@ -1409,6 +1409,7 @@ export class RecorderService {
       try {
         listener(recording);
       } catch {
+        // empty
       }
     }
   }

@@ -176,6 +176,7 @@ export class ViewManager {
         })
       );
     } catch {
+      // empty
     } finally {
       this.isInitializing = false;
     }

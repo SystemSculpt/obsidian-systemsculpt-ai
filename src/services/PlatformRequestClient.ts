@@ -395,6 +395,7 @@ export class PlatformRequestClient {
     try {
       input.onTransportSelected?.(transport);
     } catch {
+      // empty
     }
   }
 

@@ -159,6 +159,7 @@ export class DiagnosticsFacade {
     try {
       await storage.ensureLocation("diagnostics");
     } catch {
+      // empty
     }
     const relativePath = storage.getPath("diagnostics");
     const adapter = this.options.getAdapter();

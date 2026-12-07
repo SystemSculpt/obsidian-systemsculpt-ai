@@ -45,7 +45,7 @@ export class AgentConversationSessionBinding<
     const unsubscribe = binding.unsubscribe;
     binding.unsubscribe = null;
     try { unsubscribe?.(); }
-    catch {}
+    catch { /* empty */ }
   }
 
   private attach(session: TSession): void {

@@ -240,6 +240,7 @@ export class SettingsManager {
         if (date) dated.push({ date, read: () => readVaultBackup(path) });
       }
     } catch {
+      // empty
     }
     const storage = this.plugin.storage;
     if (storage) {
@@ -249,6 +250,7 @@ export class SettingsManager {
           if (date) dated.push({ date, read: () => readBackup(() => storage.readFile("settings", `backups/${name}`, true)) });
         }
       } catch {
+        // empty
       }
     }
     dated.sort((left, right) => right.date.localeCompare(left.date));
@@ -307,6 +309,7 @@ export class SettingsManager {
         { source: "SettingsManager", method: "loadSettings" },
       );
     } catch {
+      // empty
     }
   }
 
@@ -406,9 +409,11 @@ export class SettingsManager {
       try {
         await this.plugin.app.vault.createFolder(dir);
       } catch {
+        // empty
       }
       await this.plugin.app.vault.adapter.write(`${dir}/${fileName}`, JSON.stringify(payload, null, 2));
     } catch {
+      // empty
     }
   }
 
@@ -704,6 +709,7 @@ export class SettingsManager {
           method: "backupSettings",
         });
       } catch {
+        // empty
       }
       return false;
     }
@@ -716,6 +722,7 @@ export class SettingsManager {
         method: "saveSettings",
       });
     } catch {
+      // empty
     }
 
     const now = Date.now();
@@ -729,6 +736,7 @@ export class SettingsManager {
         8000,
       );
     } catch {
+      // empty
     }
   }
 

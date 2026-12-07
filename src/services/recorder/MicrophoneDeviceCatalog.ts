@@ -162,9 +162,11 @@ export class MicrophoneDeviceCatalog {
         try {
           track.stop();
         } catch {
+          // empty
         }
       }
     } catch {
+      // empty
     }
   }
 }

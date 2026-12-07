@@ -159,7 +159,7 @@ export class SemanticIndexLifecycle {
     this.cancelPendingNotify();
     this.lastNotifiedAt = Date.now();
     for (const listener of [...this.listeners]) {
-      try { listener(this.snapshot); } catch {}
+      try { listener(this.snapshot); } catch { /* empty */ }
     }
   }
 

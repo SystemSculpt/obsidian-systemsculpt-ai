@@ -509,6 +509,7 @@ export class StudioProjectSession {
       try {
         listener(change);
       } catch {
+        // empty
       }
     }
   }
