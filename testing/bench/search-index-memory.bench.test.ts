@@ -1,19 +1,3 @@
-/**
- * Search modal index memory benchmark. Not part of the check gates; run
- * manually to compare the index's retained heap before/after index changes:
- *
- *   node scripts/jest.mjs --config jest.integration.config.cjs \
- *     --roots '<rootDir>/testing/bench' \
- *     --runTestsByPath testing/bench/search-index-memory.bench.test.ts
- *
- * Builds the modal's content index over a generated vault of NOTE_COUNT notes
- * whose text is generated again on every read, so the vault mock keeps no note
- * text alive and the memory difference (V8 heap plus typed-array buffers) is
- * what the index itself retains. Obsidian's own per-file read cache is outside
- * this number. Query timings are taken afterwards with note text served from
- * memory, as Obsidian's read cache serves notes it has read. Reports retained
- * memory, build time and per-query timings as JSON on stdout.
- */
 import { setFlagsFromString } from "node:v8";
 import { runInNewContext } from "node:vm";
 import { App, TFile } from "obsidian";
@@ -45,8 +29,6 @@ describe("search index memory benchmark", () => {
     let totalChars = 0;
     for (const file of vault.files) totalChars += vault.read(file).length;
 
-    // Plain functions, not jest.fn: a mock records every returned value, which
-    // would keep all note text alive and count it against the index.
     const app = new App();
     const byPath = new Map(vault.files.map((file) => [file.path, file]));
     let readCache: Map<TFile, string> | null = null;
@@ -94,8 +76,6 @@ describe("search index memory benchmark", () => {
       const response = await engine.search(query, { mode: "lexical", limit: 30 });
       queries[query] = { ms: Math.round((performance.now() - start) * 10) / 10, results: response.results.length };
     }
-    // One note edited between searches: the next search re-reads it and
-    // applies the change to the index before ranking.
     const edited = vault.files[vault.files.length >> 1];
     readCache.delete(edited);
     vaultListeners.get("modify")?.(edited);

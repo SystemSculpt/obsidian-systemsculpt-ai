@@ -1,13 +1,3 @@
-/**
- * Guarded current-run stress: one approved seed write followed by exactly
- * thirty sequential read calls in a single assistant run.
- *
- * The declared action waits total 276 seconds and emit stall evidence after
- * 30 seconds without visible progress. The scenario runner does not enforce a
- * single wall-clock deadline or a provider/credit budget; the invocation must
- * separately pin the loaded artifact to the intended loopback API. Cleanup can
- * trash only the exact approved seed file beneath this run's unique marker.
- */
 
 import {
   LATEST_DURABLE_ASSISTANT_TEXT,

@@ -1,15 +1,3 @@
-/**
- * Real-disk device staging latency, without network or model calls. Run manually:
- *
- * PATH=/opt/homebrew/opt/node@22/bin:$PATH node scripts/jest.mjs \
- *   --config jest.integration.config.cjs --roots '<rootDir>/testing/bench' \
- *   --runTestsByPath testing/bench/audio-staging.bench.test.ts --reporters=default --verbose
- *
- * AUDIO_STAGING_BENCH_BYTES overrides the default 129 MiB + 7 byte fixture.
- * Fixture creation and restart verification are outside the timed upload path.
- * Staging uses real disk; settings checkpoints remain in memory. The upload sink
- * hashes bytes immediately; its duration is not network latency.
- */
 import { createHash } from "node:crypto";
 import { openAsBlob } from "node:fs";
 import * as fs from "node:fs/promises";
@@ -34,7 +22,6 @@ it("measures serial staging before the first upload against real disk and SHA-25
   const root = await fs.mkdtemp(join(tmpdir(), "systemsculpt-audio-staging-bench-"));
   let source: ReturnType<typeof createDeviceAudioSource> | undefined;
   try {
-    // A non-sparse fixture, generated incrementally rather than retained in RAM.
     const fixture = join(root, "recording.m4a");
     const expected = createHash("sha256");
     const block = Buffer.alloc(1024 * 1024);
@@ -50,7 +37,6 @@ it("measures serial staging before the first upload against real disk and SHA-25
       await writer.close();
     }
     const expectedSha256 = expected.digest("hex");
-    // Same Blob.slice().arrayBuffer() path used by the real device picker.
     source = createDeviceAudioSource(new File([await openAsBlob(fixture)], "recording.m4a"));
     const settings = { pendingAudioProcessorUploads: [] as PendingAudioProcessorUpload[] };
     let binaryWrites = 0;
@@ -123,7 +109,6 @@ it("measures serial staging before the first upload against real disk and SHA-25
       uploadPart: async (part: AudioProcessorSignedPart, bytes: ArrayBuffer) => {
         if (!firstPartSend) {
           firstPartSend = performance.now();
-          // Checkpoint already names the complete ready manifest, before part 1.
           expect(settings.pendingAudioProcessorUploads[0]).toMatchObject({
             source: { kind: "staged" }, uploadedParts: [],
           });
@@ -147,7 +132,6 @@ it("measures serial staging before the first upload against real disk and SHA-25
     expect(received.digest("hex")).toBe(expectedSha256);
     expect(settings.pendingAudioProcessorUploads[0].uploadedParts).toHaveLength(sentParts);
     const uploadReadCount = binaryReads;
-    // Original device File is no longer needed. A new owner can read every byte.
     source.release();
     const descriptor = settings.pendingAudioProcessorUploads[0].source;
     if (descriptor.kind !== "staged") throw new Error("Expected a staged recovery descriptor.");
@@ -180,7 +164,6 @@ it("measures serial staging before the first upload against real disk and SHA-25
     })}\n`);
   } finally {
     source?.release();
-    // Only this test's mkdtemp fixture and staging tree; never a user's vault.
     await fs.rm(root, { recursive: true, force: true });
   }
 }, 600_000);

@@ -1,12 +1,3 @@
-/**
- * Reproduces the reported contradiction: an empty chat that shows a queued
- * message and refuses a tool-access change because it believes a previous
- * chat's run is still working.
- *
- * Start a run in chat A, immediately open chat B while A is still live, then
- * assert B is genuinely fresh: no queued item, tool access changeable, and a
- * submission that actually starts rather than queueing behind A.
- */
 
 export default [
   { label: "open chat", action: "chat.open" },
@@ -30,7 +21,6 @@ export default [
     action: "waitFor",
     params: { target: "chat.composer.stop", state: "visible", timeoutMs: 25000 },
   },
-  // Switch away mid-run. Chat B must inherit nothing from A.
   { label: "chat B while A runs", action: "click", params: { target: "chat.header.new" } },
   {
     label: "B composer ready",

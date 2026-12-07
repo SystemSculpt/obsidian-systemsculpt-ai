@@ -44,7 +44,6 @@ describe("built managed capability composition", () => {
       };
     }));
 
-    // Exercise the shipped artifact, including its composition and host transport.
     const bundle = require(path.resolve(__dirname, "../../main.js"));
     const PluginClass = bundle.default ?? bundle;
     const first = new PluginClass(new App(), manifest);

@@ -1,17 +1,3 @@
-/**
- * Visible diagnostics-export attribution round trip.
- *
- * Proves the canonical support export is drivable and privacy-safe end to
- * end: the harness baselines the diagnostics directory, clicks the real
- * "Copy diagnostics snapshot" button in Settings → Advanced, attributes
- * exactly one new collision-proof snapshot file, validates the allowlisted
- * content-free schema and privacy canaries internally, and reports only
- * basename/bytes/SHA/count metadata. Cleanup recoverably trashes only that
- * exact attributed file through Obsidian-local trash — never a permanent
- * delete — so the run leaves no trace.
- *
- *   npm run e2e -- script testing/e2e/scenarios/diagnostics-export-roundtrip.mjs
- */
 
 export default {
   steps: [
