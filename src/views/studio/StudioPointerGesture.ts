@@ -3,19 +3,12 @@ import { getStudioOwnerWindow } from "./StudioDomContext";
 type GestureCancelReason = "dispose" | "pointercancel" | "escape" | "superseded";
 const activeGestures = new WeakMap<Window, (reason?: GestureCancelReason) => void>();
 
-/** The latest sample in a coalesced pointer event, retaining the original when unsupported. */
 export function latestStudioPointerEvent(event: PointerEvent): PointerEvent {
   if (typeof event.getCoalescedEvents !== "function") return event;
   const samples = event.getCoalescedEvents();
   return Array.isArray(samples) && samples.length > 0 ? samples[samples.length - 1] : event;
 }
 
-/**
- * One captured pointer and one pending frame. Finishing flushes the last move;
- * disposal drops it. Both release every listener before notifying the owner.
- * The window losing focus finishes the gesture, since its pointerup may never
- * arrive.
- */
 export function startStudioPointerGesture(options: {
   element: HTMLElement;
   event: PointerEvent;
@@ -66,7 +59,7 @@ export function startStudioPointerGesture(options: {
     ownerWindow.removeEventListener("keydown", key);
     ownerWindow.removeEventListener("keyup", key);
     if (activeGestures.get(ownerWindow) === cancel) activeGestures.delete(ownerWindow);
-    try { element.releasePointerCapture?.(pointerId); } catch { /* Detached pointer. */ }
+    try { element.releasePointerCapture?.(pointerId); } catch {}
   };
   const finish = (next: PointerEvent): void => {
     if (next.pointerId === pointerId) end(next);
@@ -91,7 +84,7 @@ export function startStudioPointerGesture(options: {
     if (next.pointerId === pointerId) cancel("pointercancel");
   };
   activeGestures.set(ownerWindow, cancel);
-  try { element.setPointerCapture?.(pointerId); } catch { /* Window listeners are the fallback. */ }
+  try { element.setPointerCapture?.(pointerId); } catch {}
   ownerWindow.addEventListener("pointermove", move);
   ownerWindow.addEventListener("pointerup", finish);
   ownerWindow.addEventListener("pointercancel", interrupt);

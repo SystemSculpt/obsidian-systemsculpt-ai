@@ -1,19 +1,9 @@
-/**
- * Yield execution to the next macrotask to let pending timers and UI work run.
- * This helps avoid long-running synchronous blocks that delay scheduled startup phases.
- * Work begun in a pop-out passes that window, so the pause runs on its timer.
- */
 export async function yieldToEventLoop(delayMs = 0, ownerWindow: Window = window): Promise<void> {
   await new Promise<void>((resolve) => {
     ownerWindow.setTimeout(resolve, delayMs);
   });
 }
 
-/**
- * Resolves true once the host is idle, or after `timeoutMs` at the latest.
- * Resolves false, without running anything else, when `signal` aborts first:
- * a plugin that unloads before its deferred startup work begins stays inert.
- */
 export function waitForIdle(timeoutMs: number, signal?: AbortSignal): Promise<boolean> {
   if (signal?.aborted) return Promise.resolve(false);
   return new Promise<boolean>((resolve) => {

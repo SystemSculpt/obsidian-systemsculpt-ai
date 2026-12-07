@@ -11,7 +11,6 @@ import {
   type ToolSupportEvidence,
 } from "./toolLifecycleState";
 
-/** Content-free diagnostics and command acknowledgement evidence for captured tools. */
 
 const TOOL_RESULT_ACK_CODES = new Set([
   "tool_result_acknowledged_succeeded",

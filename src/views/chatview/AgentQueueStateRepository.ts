@@ -59,10 +59,6 @@ function isQueueItem<TAttachment>(
     && value.attachments.every(isAttachment);
 }
 
-/**
- * Durable queue port. Attachments are written once into the vault store and
- * queue state keeps only compact descriptors plus content references.
- */
 export class AgentQueueStateRepository {
   public constructor(
     private readonly adapter: AgentQueueStorageAdapter,
@@ -134,7 +130,6 @@ export class AgentQueueStateRepository {
     if (from !== to) await this.save(from, []);
   }
 
-  /** Returns every attachment reachable from a durable queue record. */
   public async collectAttachmentRefKeys(): Promise<ReadonlySet<string> | null> {
     if (!this.adapter.list) return null;
     try {

@@ -39,7 +39,6 @@ export function renderStudioRunCollection(root: HTMLElement, options: { runs: St
       return;
     }
     layoutSignature = signature; body.empty(); liveCards.clear();
-    // Older records stay on disk until asked for, so opening a board reads one page.
     const loadOlder = (): void => {
       if (hasOlder) createStudioAction(body, { label: 'Load older runs', testId: 'studio.run.older', onSelect: () => { void runs.loadOlder(options.projectPath, options.projectId).catch(report); } });
       else if (capped) body.createDiv({ cls: 'ss-studio-run-meta', attr: { 'data-testid': 'studio.run.capped' }, text: `Showing the newest ${runs.list(options.projectId).length} runs. Older runs stay saved in this project.` });
@@ -76,8 +75,6 @@ export function renderStudioRunCollection(root: HTMLElement, options: { runs: St
     });
   };
   const observation = (options.presentation ?? new StudioPresentation()).watch(paint, refresh => {
-    // Another board may have recovered the shared history while unsubscribed.
-    // Read its current state now, and recheck a previous failed load on show.
     if (loadError) { loadError = ''; load(); }
     return runs.subscribe(projectId => { if (projectId === options.projectId) { loadError = ''; refresh(); } });
   });

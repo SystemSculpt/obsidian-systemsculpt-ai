@@ -180,7 +180,6 @@ describe("managed document processing adapter contract", () => {
       expect(new Uint8Array(bytes).at(-1)).toBe(partNumber);
       await Promise.resolve();
       uploaded.push(partNumber);
-      // Retain metadata, not the accumulated part bodies, in the test double.
       jobs.uploadPart.mockClear();
       return { partNumber, etag };
     });
@@ -283,7 +282,6 @@ describe("managed document processing adapter contract", () => {
       .toEqual([[9, 8, 7, 6], [5, 4]]);
     await expect(h.recovery.read("document_processing", "document-op-1")).resolves.toEqual(retained);
 
-    // Two versions at one path are unambiguous when their bytes identify one.
     await expect(adapter.process(source)).resolves.toMatchObject({ operationId: "document-op-1" });
     await expect(adapter.process(edited)).resolves.toMatchObject({ operationId: "edited-document-op" });
     expect(h.admission.acquireLease).toHaveBeenCalledTimes(2);
@@ -294,11 +292,9 @@ describe("managed document processing adapter contract", () => {
     const h = managedHarness();
     const source = { identity: "chat-pdf:report", fingerprint: () => `sha256:${"a".repeat(64)}`,
       load: async () => ({ filename: "report.pdf", contentType: "application/pdf", ...documentContent() }) };
-    // One upload of these bytes stopped after its first part...
     h.jobs.uploadPart.mockImplementationOnce(async (_id, partNumber) => ({ partNumber, etag }))
       .mockRejectedValueOnce(new Error("Part response was lost"));
     await expect(h.adapter.process(source)).rejects.toThrow("Part response was lost");
-    // ...and another device's, synced here, right after admission. It lists first.
     await h.recovery.createAdmitted({ capability: "document_processing", operationId: "concurrent-op",
       source: { identity: source.identity, fingerprint: source.fingerprint() } });
     const onNotice = jest.fn();
@@ -319,7 +315,6 @@ describe("managed document processing adapter contract", () => {
       await h.recovery.createAdmitted({ capability: "document_processing", operationId,
         source: { identity: source.identity, fingerprint: source.fingerprint() } });
     }
-    // Another device advanced the second operation since it was listed.
     jest.spyOn(h.recovery, "abandon").mockRejectedValueOnce(new Error("Recovery record revision changed."));
 
     await expect(h.adapter.process(source)).resolves.toMatchObject({ operationId: "concurrent-op-1", result: downloaded });
@@ -329,7 +324,6 @@ describe("managed document processing adapter contract", () => {
 
   it("lets two chats that select the same PDF at once share one operation", async () => {
     const h = managedHarness();
-    // Each chat view makes its own adapter over the plugin's one ledger.
     const otherChat = new ManagedDocumentProcessingAdapter({
       admission: h.admission, jobs: h.jobs, recovery: h.recovery,
       createOperationId: () => "other-chat-op", wait: async () => undefined,
@@ -355,7 +349,6 @@ describe("managed document processing adapter contract", () => {
     const source = { identity: "chat-pdf:report", fingerprint: () => `sha256:${"a".repeat(64)}`,
       load: async () => ({ filename: "report.pdf", contentType: "application/pdf", ...documentContent() }) };
     const commits: string[] = [];
-    // The first commit finishes the operation before the waiting selection runs.
     const commit = (adapter: ManagedDocumentProcessingAdapter, chat: string) => async (result: { operationId: string }) => {
       commits.push(`${chat}:begin`);
       await adapter.beginLocalCommit(result.operationId);
@@ -440,7 +433,6 @@ describe("managed document processing adapter contract", () => {
     controller.abort();
     await expect(stopped).rejects.toMatchObject({ name: "AbortError" });
 
-    // The first selection still runs: its operation stays, and the next waits.
     await h.adapter.discard(source.identity);
     const next = h.adapter.process(source);
     for (let turn = 0; turn < 100; turn++) await new Promise((resolve) => setImmediate(resolve));
@@ -472,7 +464,6 @@ describe("managed document processing adapter contract", () => {
     await expect(stopped).rejects.toMatchObject({ name: "AbortError" });
     release!();
 
-    // The caller gives the result up at once, as a chat does with text too large to attach.
     await first.then(() => h.adapter.discard(source.identity));
 
     await expect(h.recovery.readOptional("document_processing", "document-op-1")).resolves.toBeNull();
@@ -490,7 +481,6 @@ describe("managed document processing adapter contract", () => {
     });
     const first = h.adapter.process(version("a"));
     for (let turn = 0; turn < 1_000 && !release; turn++) await new Promise((resolve) => setImmediate(resolve));
-    // The file is edited while its earlier bytes convert.
     const edited = h.adapter.process(version("b"));
     release!();
 
@@ -511,7 +501,6 @@ describe("managed document processing adapter contract", () => {
       load: async () => ({ filename: "renamed.pdf", contentType: "application/pdf", ...documentContent() }) };
 
     await expect(h.adapter.process(renamed)).resolves.toMatchObject({ operationId: "document-op-1", result: downloaded });
-    // The recorded request keeps the name the operation was created with.
     expect(h.jobs.create).toHaveBeenCalledTimes(interrupted === "create" ? 2 : 1);
     expect(h.jobs.create).toHaveBeenLastCalledWith(createRequest, "document-op-1", expect.any(AbortSignal));
     expect(h.admission.acquireLease).toHaveBeenCalledTimes(1);
@@ -521,7 +510,6 @@ describe("managed document processing adapter contract", () => {
     const h = managedHarness();
     const identity = "vault:report.pdf";
     const bytes = new Uint8Array([1, 2, 3, 4, 5, 6]).buffer;
-    // 6.x fingerprinted the path, not the bytes.
     const legacy = { identity,
       fingerprint: () => `sha256:${sha256HexFromBytesPortable(new TextEncoder().encode(identity))}`,
       load: async () => ({ filename: "report.pdf", contentType: "application/pdf", ...documentContent() }) };
@@ -550,7 +538,6 @@ describe("managed document processing adapter contract", () => {
     const h = managedHarness();
     const source = { identity: "vault:report.pdf", fingerprint: () => `sha256:${"a".repeat(64)}`,
       load: async () => ({ filename: "report.pdf", contentType: "application/pdf", ...documentContent() }) };
-    // The first document stays failed or gone for good, as it does on the service.
     const healthy = h.jobs[call].getMockImplementation()!;
     h.jobs[call].mockImplementation((async (...args: never[]) => {
       if (h.jobs.create.mock.calls.length < 2) throw failure();
@@ -612,7 +599,6 @@ describe("managed document processing adapter contract", () => {
   });
 
   it("pin retry resumes the original operation after the result transfer deadline", async () => {
-    // WebCrypto fingerprints the PDF on a real thread, outside the fake clock.
     jest.useFakeTimers({ doNotFake: ["nextTick", "queueMicrotask", "setImmediate"] });
     const h = managedHarness();
     const app = new App();
@@ -654,7 +640,6 @@ describe("managed document processing adapter contract", () => {
       expect(request).toHaveBeenCalledWith(expect.objectContaining({ timeoutMs: 600_000 }));
       await expect(failed).resolves.toMatchObject({ code: "request_timeout" });
       await expect(h.recovery.read("document_processing", "pin-retry-1")).resolves.toMatchObject({ phase: "result_ready" });
-      // A fresh service uses the plugin's retained ledger, not a private retry cache.
       const receipt = await makeService().processDocumentWithReceipt(file, options);
       expect(receipt.operationId).toBe("pin-retry-1");
       expect(committed).toEqual(["pin-retry-1"]);
@@ -681,7 +666,6 @@ describe("managed document processing adapter contract", () => {
     const file = new TFile({ path: "documents/report.pdf", name: "report.pdf", extension: "pdf", stat: { size: 6 } });
     const events: string[] = [];
     let staged: Array<{ kind: "markdown" | "image"; bytes: ArrayBuffer }> = [];
-    // The context tool pins through the plugin's one service.
     const service = new DocumentProcessingService(app, plugin, {
       managed: new ManagedDocumentProcessingAdapter({ ...h, createOperationId: () => "pin-1" }),
       staging: {
@@ -1024,8 +1008,6 @@ describe("managed document processing adapter contract", () => {
     jest.useFakeTimers({ doNotFake: ["nextTick", "queueMicrotask"] });
     const nativeRequest = requestUrl as jest.Mock;
     try {
-      // The production job client and request client carry the download, over
-      // a native request that is still receiving a large result.
       nativeRequest.mockImplementation(() => new Promise(() => undefined));
       const documents = new ManagedJobClient(new HostedTransportAdapter({
         baseUrl: "https://api.test",

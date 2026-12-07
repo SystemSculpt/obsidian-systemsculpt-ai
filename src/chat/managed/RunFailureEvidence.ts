@@ -266,9 +266,7 @@ export function captureFailedRun(
     try {
       callback(capture);
     } catch {
-      // The failed lifecycle still records even if capture projection fails.
     }
   } catch {
-    // Diagnostics are observational. Capture failure cannot affect a run.
   }
 }

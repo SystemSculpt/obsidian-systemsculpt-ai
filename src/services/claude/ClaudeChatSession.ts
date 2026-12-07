@@ -7,7 +7,6 @@ import type { SystemSculptToolset } from '../../tools/systemsculpt/SystemSculptT
 
 const claudeTools = (value: { toolset: SystemSculptToolset; pluginVersion: string } | undefined) => value ? { tools: value.toolset, pluginVersion: value.pluginVersion } : {};
 
-/** Chat presentation adapter. Claude Code owns every model step, tool, permission and durable session. */
 export class ClaudeChatSession extends LocalAgentChatSession {
   constructor(app: App, localOptions: { persistAssistant: (message: ChatMessage) => Promise<void>; notice?: (text: string, reason?: 'session-reset' | 'auto-unavailable') => void }, forkHistory: () => readonly ChatMessage[] = () => [], executionOptions: () => ClaudeExecutionOptions = () => ({}), tools?: () => { toolset: SystemSculptToolset; pluginVersion: string } | undefined) {
     const transport = new ClaudeChatTransport(text => localOptions.notice?.(text, 'session-reset'));

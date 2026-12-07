@@ -1,6 +1,3 @@
-/**
- * Shared Obsidian mock for non-embeddings tests
- */
 
 const defaultStat = () => ({
   ctime: Date.now(),
@@ -69,11 +66,8 @@ class Component {
 
   unload() {
     if (!this._loaded) return;
-    // Mark as unloaded before invoking hooks so calling super.unload() inside
-    // onunload() is a no-op (mirrors Obsidian behavior and avoids recursion).
     this._loaded = false;
     this.onunload();
-    // Unregister any events/cleanup callbacks registered on this component
     try {
       this._eventRefs.forEach((ref) => {
         try {
@@ -83,18 +77,14 @@ class Component {
             ref.unload();
           }
         } catch (_) {
-          // ignore cleanup failures
         }
       });
     } catch (_) {
-      // ignore cleanup failures
     }
     this._eventRefs = [];
-    // Unload children
     try {
       this.children.forEach((child) => child.unload?.());
     } catch (_) {
-      // ignore
     }
     this.children = [];
   }
@@ -109,8 +99,6 @@ class Component {
     return callback;
   }
 
-  // Obsidian ties the timer to component unload; mirror that so a suite that
-  // unloads its plugin does not leak the interval into the next test.
   registerInterval(id) {
     this.register(() => clearInterval(id));
     return id;
@@ -123,7 +111,6 @@ class Component {
       try {
         el.removeEventListener(type, callback);
       } catch (_) {
-        // ignore
       }
     });
   }
@@ -280,9 +267,6 @@ class App {
       create: jest.fn(),
       createFolder: jest.fn(),
       modify: jest.fn(),
-      // Mirrors Obsidian's read-transform-write under a file lock, so suites
-      // that assert on `modify` keep working when a caller switches to
-      // `process`.
       process: jest.fn(async function (file, transform) {
         const current = await this.read(file);
         const next = transform(current ?? "");
@@ -290,8 +274,6 @@ class App {
         return next;
       }),
       configDir: "/.obsidian",
-      // Adapter without getBasePath: filesystem tools must stay on the
-      // Vault/adapter path rather than assuming a desktop filesystem handle.
       adapter: {
         exists: jest.fn(),
         read: jest.fn(),
@@ -355,7 +337,6 @@ class Plugin extends Component {
       try {
         this._ribbonEl.remove();
       } catch (_) {
-        // ignore cleanup failures
       }
     });
   }
@@ -443,14 +424,12 @@ class ItemView extends View {
     super(leaf);
     this.leaf = leaf;
     this.app = leaf?.app;
-    // Mirror Obsidian's container layout: header + content container
     this.containerEl = document.createElement("div");
     this.containerEl.appendChild(document.createElement("div"));
     this.containerEl.appendChild(document.createElement("div"));
     this.contentEl = this.containerEl.children[1];
   }
 
-  // Obsidian prepends each action to the view header, before More options.
   addAction(icon, title, callback) {
     const header = this.containerEl.children[0];
     const action = document.createElement("button");
@@ -777,11 +756,6 @@ class Setting {
   }
 }
 
-/**
- * Minimal hotkey scope mirror — enough for code that layers a child scope
- * over `app.scope` and registers key overrides on it.
- */
-/** Records items like Obsidian's Menu; tests open it and click items. */
 class MenuItem {
   constructor() {
     this.title = "";
@@ -889,7 +863,6 @@ class Menu extends Component {
   }
 
   onHide(callback) {
-    // Obsidian replaces the single callback; registrations are not additive.
     this.hideCallback = callback;
   }
 
@@ -901,7 +874,6 @@ class Menu extends Component {
     return this;
   }
 
-  /** Clicks the item with this title and hides the menu, as Obsidian does. */
   select(title) {
     const item = this.items.find((entry) => !entry.separator && entry.title === title);
     if (!item) throw new Error(`Menu item not found: ${title}`);
@@ -917,7 +889,6 @@ function setTooltip(element, tooltip, options = {}) {
   if (options.placement) element.setAttribute("data-tooltip-position", options.placement);
 }
 
-/** Case-insensitive subsequence match; tighter matches score higher. */
 function prepareFuzzySearch(query) {
   const needle = String(query ?? "").toLowerCase().replace(/\s+/g, "");
   return (text) => {
@@ -953,11 +924,6 @@ class Scope {
     this.keys = this.keys.filter((entry) => entry !== handler);
   }
 
-  /**
-   * Mirrors Obsidian's dispatch: the first matching handler decides, `false`
-   * asks the keymap to prevent the event, and only an unhandled catch-all
-   * (null modifiers and key) falls through to the parent scope.
-   */
   handleKey(event, info) {
     for (const entry of this.keys) {
       if (!scopeEntryMatches(entry, info)) continue;

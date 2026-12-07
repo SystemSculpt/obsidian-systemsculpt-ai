@@ -18,11 +18,6 @@ function excerptFragment(text: string, maxChars: number): string {
   return `${text.slice(0, headLength)}${EXCERPT_SEPARATOR}${text.slice(text.length - tailLength)}`;
 }
 
-/**
- * Builds one deterministic semantic input while retaining evidence from every
- * supplied fragment. Oversized fragments contribute a stable head/tail excerpt
- * and unused space from short fragments flows to the remaining fragments.
- */
 function buildBoundedSemanticQuery(
   fragments: readonly unknown[],
   maxChars = MANAGED_EMBEDDINGS_INDEX_MAX_QUERY_CHARS,
@@ -34,9 +29,6 @@ function buildBoundedSemanticQuery(
   const joined = normalized.join(FRAGMENT_SEPARATOR);
   if (joined.length <= boundedMax) return joined;
 
-  // Similar Notes currently supplies at most a few dozen fragments. Keep the
-  // fallback deterministic if a future caller supplies more fragments than can
-  // fit alongside separators by sampling the ordered set across its full span.
   const maxFragmentCount = Math.max(1, Math.floor((boundedMax + FRAGMENT_SEPARATOR.length) / (FRAGMENT_SEPARATOR.length + 1)));
   const retained = normalized.length <= maxFragmentCount
     ? normalized
@@ -75,12 +67,6 @@ function selectedChatMessages(messages: readonly ChatMessage[]): readonly ChatMe
   return [...messages.slice(0, 3), ...messages.slice(-2)];
 }
 
-/**
- * Builds the Similar Notes query from the established first-three/latest-two
- * turn window. Each textual multipart item is a separate fragment, so pasted
- * text and extracted document content remain represented without embedding
- * image data URLs.
- */
 export function buildChatSemanticQuery(messages: readonly ChatMessage[]): string {
   const fragments: string[] = [];
   for (const message of selectedChatMessages(messages)) {

@@ -11,7 +11,6 @@ function imageMimeType(extension: string): string {
   return "image/png";
 }
 
-/** Reads and measures pinned sources against the current negotiated limits. */
 export async function readPinnedChatContext(
   app: App,
   pinnedEntries: ReadonlySet<string>,
@@ -69,9 +68,6 @@ export async function readPinnedChatContext(
         throw new Error(`${resolved.name} exceeds the pinned image limit.`);
       }
       const bytes = new Uint8Array(await app.vault.readBinary(resolved));
-      // These sources are sent without being parsed again, so this is the
-      // one place their sizes are measured. Check the bytes actually read,
-      // not only the possibly stale stat.
       if (bytes.byteLength === 0) {
         throw new Error(`${resolved.name} is an empty image.`);
       }

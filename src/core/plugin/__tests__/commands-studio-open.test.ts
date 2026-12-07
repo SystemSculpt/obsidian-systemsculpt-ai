@@ -86,7 +86,6 @@ describe("CommandManager open-systemsculpt-studio command", () => {
     expect(activateSystemSculptStudioView).toHaveBeenCalledWith(
       "SystemSculpt/Studio/Fresh Studio.systemsculpt"
     );
-    // The opened project is the result; no notice.
     expect(consoleLogSpy).not.toHaveBeenCalled();
     consoleLogSpy.mockRestore();
   });

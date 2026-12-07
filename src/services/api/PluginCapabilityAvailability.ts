@@ -28,11 +28,6 @@ const availabilityCache = new WeakMap<SystemSculptPlugin, CacheEntry>();
 const latestProbe = new WeakMap<SystemSculptPlugin, object>();
 const CACHE_TTL_MS = 5 * 60_000;
 
-/**
- * /config has one client, the managed transport, which shares identical
- * in-flight reads (#386). The plugin's own transport is used unless a test
- * supplies an endpoint or request client.
- */
 function configTransport(
   plugin: SystemSculptPlugin,
   options: PluginCapabilityAvailabilityOptions,
@@ -51,7 +46,6 @@ function configTransport(
   });
 }
 
-/** Read the server's additive capability catalogue; older/unavailable servers fail open. */
 export async function getPluginCapabilityAvailability(
   plugin: SystemSculptPlugin,
   capability: "hosted_audio_processor" | "hosted_videos",
@@ -78,10 +72,8 @@ export async function getPluginCapabilityAvailability(
         capabilities = await configTransport(plugin, options, baseUrl, licenseKey, pluginVersion)
           .getPluginConfigCapabilities(signal);
       } catch {
-        // Config is advisory; the execution endpoint remains authoritative.
       }
     }
-    // Cancelled or superseded probes must not overwrite a newer surface decision.
     if (!signal?.aborted && latestProbe.get(plugin) === probe) {
       availabilityCache.set(plugin, { licenseKey, pluginVersion, baseUrl, expiresAt: now + CACHE_TTL_MS, capabilities });
     }

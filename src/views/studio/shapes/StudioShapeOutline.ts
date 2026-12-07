@@ -1,20 +1,5 @@
 import type { StudioShapeKind } from "../../../studio/types";
 
-/**
- * Per-kind shape outlines, in local coordinates: (0,0) is the shape's top-left
- * corner and (width,height) its bottom-right.
- *
- * One builder serves both jobs a shape has, so the drawn silhouette and the
- * arrow anchoring can never disagree:
- *
- *   body    -> the filled, stroked silhouette drawn into the shape's <svg>
- *   detail  -> a stroke-only interior line (cylinder rim, sticky-note fold)
- *   polygon -> the silhouette as a closed polygon, which is what arrows
- *              ray-cast against to find where they meet the shape
- *
- * A CSS border can only ever draw a rounded box, which is why the body lives
- * in SVG: a diamond, a cylinder and a folded note are all outline, not chrome.
- */
 
 type StudioShapeOutlinePoint = { x: number; y: number };
 
@@ -26,7 +11,6 @@ export type StudioShapeOutline = {
   polygon: StudioShapeOutlinePoint[];
 };
 
-/** Corner rounding of the plain rectangle; the pill rounds to a half-height. */
 const RECTANGLE_CORNER_RADIUS = 7;
 const ELLIPSE_POLYGON_SEGMENTS = 48;
 const ARC_POLYGON_SEGMENTS = 12;
@@ -42,7 +26,6 @@ function polygonPath(points: readonly StudioShapeOutlinePoint[]): string {
   return `${head} ${tail} Z`;
 }
 
-/** Samples an elliptical arc, angles measured in screen space (y grows down). */
 function sampleArc(
   cx: number,
   cy: number,
@@ -130,7 +113,6 @@ function cylinderOutline(width: number, height: number): StudioShapeOutline {
     `A ${format(rx)} ${format(ry)} 0 0 1 0 ${format(height - ry)}`,
     "Z",
   ].join(" ");
-  // The rim's near half: what makes a stack of ellipses read as a cylinder.
   const detail = [
     `M 0 ${format(ry)}`,
     `A ${format(rx)} ${format(ry)} 0 0 0 ${format(width)} ${format(ry)}`,

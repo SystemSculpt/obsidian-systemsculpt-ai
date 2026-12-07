@@ -5,7 +5,6 @@ import type { StudioProjectV1 } from "../types";
 type Value = null | boolean | number | string | Value[] | { [key: string]: Value };
 export type StudioProjectEntities = Record<string, Record<string, Value>>;
 
-/** Stable entity keys, never array offsets, are the unit of authored intent. */
 export function projectToEntities(project: StudioProjectV1): StudioProjectEntities {
   const raw = JSON.parse(serializeStudioProject(project));
   const entities: StudioProjectEntities = Object.create(null);
@@ -28,7 +27,6 @@ export function projectToEntities(project: StudioProjectV1): StudioProjectEntiti
   return entities;
 }
 
-/** Runtime settings remain outside authored entities; parsing validates references. */
 export function entitiesToProject(entities: StudioProjectEntities, template: StudioProjectV1): StudioProjectV1 {
   const select = (prefix: string) => Object.entries(entities).filter(([key]) => key.startsWith(prefix)).sort(([a], [b]) => a.localeCompare(b)).map(([, value]) => value);
   if (!entities.project || typeof entities.project.name !== "string") throw new Error("A Studio document requires its project name.");
@@ -48,7 +46,6 @@ export function entitiesToProject(entities: StudioProjectEntities, template: Stu
   for (const node of nodes) if (node.parent && !nodeIds.has(node.parent)) delete node.parent;
   const shapes = select("shape:");
   const shapeIds = new Set(shapes.map(shape => shape.id));
-  // References are projections: removing a node cannot be undone by a stale edge.
   const edges = select("edge:").map(edge => edge.value).filter(edge => {
     if (typeof edge !== "string") return false;
     const match = /^(.*?)\.[^ ]+ -> (.*?)\.[^ ]+$/.exec(edge);

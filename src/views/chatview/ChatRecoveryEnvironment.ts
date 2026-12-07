@@ -2,7 +2,6 @@ import type { App } from "obsidian";
 import { getSurfaceOwnerWindow } from "../../core/ui/surface/SurfaceDomContext";
 import type { AgentChatSessionOptions } from "../../chat/managed/ChatSession";
 
-/** Owns visibility observation and its rebinding when an Obsidian pane moves windows. */
 export function chatRecoveryEnvironment(
   app: App,
   containerEl: HTMLElement,

@@ -169,7 +169,6 @@ describe("BackupRestoreModal.restoreFromBackup", () => {
     (Notice as unknown as jest.Mock).mockClear();
     await expect(restore.restoreFromBackup(path)).resolves.toBe(true);
 
-    // The caller re-renders settings; a restore that worked needs no notice.
     expect(Notice).not.toHaveBeenCalled();
     expect(restoreFromExternalSettings).toHaveBeenCalledTimes(1);
     expect(restoreFromExternalSettings).toHaveBeenCalledWith(expect.objectContaining({

@@ -64,7 +64,6 @@ export function renderAccountSection(
 
   let validateCurrentLicense: () => Promise<LicenseValidationResult>;
   validateCurrentLicense = async (): Promise<LicenseValidationResult> => {
-    // Both callers show "Working..." on their button while this runs.
     try {
       const result = await plugin.getLicenseManager().validateLicenseKeyDetailed();
       if (result.outcome === "rejected") {
@@ -92,7 +91,6 @@ export function renderAccountSection(
   };
 
   const statusSetting = createCatalogSetting(root, "account.status");
-  // An active key's plan is known only from the balance, read below.
   const renderStatus = (balance: CreditsBalanceSnapshot | null): void => {
     const accountDesc = isProActive
       ? hasSavedLicense
@@ -155,8 +153,6 @@ export function renderAccountSection(
         });
     });
     statusSetting.addButton((button) => {
-      // Re-runs the browser connect; after a purchase the exchange returns
-      // the account's license key.
       button
         .setButtonText("Sync license")
         .onClick(() => void beginConnect(button, "sign-in"));
@@ -247,7 +243,6 @@ export function renderAccountSection(
           new Notice("Paste the connection code from your browser first.");
           return;
         }
-        // The outcome replaces this section through the shared sign-in result.
         button.setDisabled(true).setButtonText("Signing in…");
         await connectService.submitManualCode(value);
         if (button.buttonEl.isConnected) button.setDisabled(false).setButtonText("Complete sign-in");
@@ -310,8 +305,6 @@ export function renderAccountSection(
         if (result.outcome !== "valid" && (priorLicenseState.licenseKey || result.outcome === "rejected")) {
           await plugin.getSettingsManager().updateSettings(priorLicenseState);
         } else if (result.outcome === "unavailable") {
-          // Keep a first activation's key so the Retry action remains available
-          // after a temporary outage. Existing active keys are restored above.
           await plugin.getSettingsManager().updateSettings({ licenseValid: false });
           tabInstance.refreshAccountSection();
         }
@@ -419,7 +412,6 @@ export function renderAccountSection(
         const heldInFlight = balance.heldInFlight ?? 0;
         const availableUnreserved = balance.availableUnreserved ?? balance.totalRemaining;
         if (isStarterBalance(balance)) {
-          // Starter credits are a one-time grant: no monthly allowance or reset.
           creditsSetting.setDesc(
             `Available: ${formatCredits(availableUnreserved)} starter credits.${
               heldInFlight > 0 ? ` Held in current requests: ${formatCredits(heldInFlight)} credits.` : ""
@@ -427,7 +419,6 @@ export function renderAccountSection(
           );
           const lead = starterOfferLead(balance);
           if (lead) {
-            // The Monthly offer once half the starter credits are used (T-4520, T-4652).
             const line = creditsSetting.descEl.createDiv({
               cls: "ss-account-credits-offer",
               text: `${lead} `,
@@ -453,7 +444,6 @@ export function renderAccountSection(
           )}). Resets ${formatDate(balance.cycleEndsAt)}.${annualSavingsSuffix}`
         );
         if (needsPaymentFix(balance)) {
-          // A failed renewal fixes its card on the existing plan (T-5348).
           const line = creditsSetting.descEl.createDiv({
             cls: "ss-account-credits-offer",
             text: `${PAYMENT_FIX_LEAD} `,
@@ -546,10 +536,6 @@ export function renderAccountSection(
   managedDataSetting.descEl.append(termsLink, " and ", privacyLink, ".");
 }
 
-/**
- * The latest sign-in result under the Account row. A plan-less account needs
- * no line: the row itself says it is signed in without a plan.
- */
 function renderConnectOutcome(descEl: HTMLElement, outcome: ConnectOutcome | null): void {
   if (!outcome || outcome.kind === "no-license") return;
   const text = outcome.kind === "error"

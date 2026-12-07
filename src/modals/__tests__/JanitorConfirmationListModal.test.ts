@@ -61,7 +61,6 @@ describe("JanitorConfirmationListModal", () => {
     expect(modal.modalEl.getAttribute("role")).toBe("dialog");
     expect(modal.modalEl.getAttribute("aria-labelledby")).toBeTruthy();
     expect(modal.modalEl.classList.contains("ss-modal--medium")).toBe(true);
-    // Scrollable content carries the header's inset, so the rows align with the title.
     expect(modal.modalEl.classList.contains("ss-modal--scrollable")).toBe(true);
     const sections = [...modal.modalEl.querySelectorAll(".ss-janitor-preview-section")];
     expect(sections.map((section) => section.querySelector(".ss-janitor-preview-section-title")?.textContent))

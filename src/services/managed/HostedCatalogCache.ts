@@ -7,7 +7,6 @@ function cancelledLoad(): DOMException {
   return new DOMException("The model catalog request was cancelled.", "AbortError");
 }
 
-/** One owner for server catalog requests, account changes, and invalidation. */
 export class HostedCatalogCache<T> {
   private license = "";
   private generation = 0;
@@ -32,11 +31,6 @@ export class HostedCatalogCache<T> {
     this.pending = undefined;
   }
 
-  /**
-   * Resolves the shared catalog read. A caller's signal only ends that
-   * caller's wait: the one in-flight read still serves every other caller and
-   * fills the cache, bounded by the request client's deadline.
-   */
   load(signal?: AbortSignal): Promise<T> {
     if (signal?.aborted) return Promise.reject(cancelledLoad());
     const shared = this.shared();

@@ -1,10 +1,4 @@
-/**
- * Type definitions for first-party vault tools.
- */
 
-/**
- * Metadata for file read operations with windowing
- */
 export interface FileReadMetadata {
   fileSize: number;
   created: string;
@@ -14,9 +8,6 @@ export interface FileReadMetadata {
   hasMore: boolean;
 }
 
-/**
- * File information for list_items results
- */
 export interface FileInfo {
   path: string;
   name: string;
@@ -27,9 +18,6 @@ export interface FileInfo {
   preview?: string;
 }
 
-/**
- * Directory information for list_items results
- */
 export interface DirectoryInfo {
   path: string;
   name: string;
@@ -42,7 +30,6 @@ export interface ListDirectoryResult {
   files?: FileInfo[];
   directories?: DirectoryInfo[];
   summary?: string;
-  /** Informational text for the model; kept out of `message`, which delivery treats as a failure. */
   notice?: string;
   error?: string;
   offset: number;
@@ -50,13 +37,9 @@ export interface ListDirectoryResult {
   nextOffset: number | null;
 }
 
-/**
- * Tool operation result types
- */
 export interface ContextManagementResult {
   action: string;
   processed: number;
-  /** Safe, user-facing explanations that survive the outbound tool boundary. */
   results: Array<{ path: string; success: boolean; reason?: string; notice?: string }>;
   summary: string;
 }
@@ -66,9 +49,6 @@ export interface WorkspaceManagementResult {
   errors: string[];
 }
 
-/**
- * Tool execution parameters
- */
 export interface ReadFilesParams {
   paths: string[];
   offset?: number | null;
@@ -83,10 +63,6 @@ export interface WriteFileParams {
   appendNewline?: boolean | null;
 }
 
-/**
- * `path` is where the content was written. When the requested name would not
- * work on every device, `requestedPath` and `notice` say what changed.
- */
 export interface WriteFileResult {
   path: string;
   success: boolean;
@@ -128,23 +104,11 @@ export interface MultiEditParams {
   files: MultiEditFileParams[];
 }
 
-/**
- * An edit that was requested but did not apply (only collected under
- * `strict:false`; under `strict:true` a non-matching edit throws instead).
- */
 export interface SkippedEdit {
-  /** Zero-based index of the edit within the requested `edits` array. */
   index: number;
-  /** Human-readable reason the edit did not apply (e.g. "Edit produced no changes"). */
   reason: string;
 }
 
-/**
- * Result of an `edit` operation. Carries the human-readable `diff` (kept for
- * backward compatibility) plus an honest accounting of how many edits actually
- * landed. `appliedCount === 0` means nothing changed and the file was not
- * written — callers must treat that as a failure, not a phantom success.
- */
 export interface EditFileResult {
   diff: string;
   appliedCount: number;

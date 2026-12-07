@@ -357,7 +357,6 @@ describe("AudioProcessorService", () => {
     await service.process({ type: "youtube", url: "https://youtu.be/dQw4w9WgXcQ" }, { signal: new AbortController().signal });
 
     for (const markdown of contents.values()) {
-      // SystemSculpt's own callouts carry metadata the plugin styles for contrast.
       expect(markdown).toContain(`> [!info|systemsculpt] Source\n${sourceDetails}\n`);
       expect(markdown).toContain("> [!summary|systemsculpt] Outcome\n> Agreed.\n");
       expect(markdown).toContain(content);
@@ -1128,8 +1127,6 @@ describe("AudioProcessorService", () => {
       signal: new AbortController().signal,
     })).resolves.toEqual(expect.objectContaining({ notePath: moved.path }));
 
-    // Two reads per note: one to decide whether the delivery markers are
-    // already present, and one inside vault.process when they are not.
     expect(app.vault.read).toHaveBeenCalledTimes(4);
     expect(api.downloadNote).not.toHaveBeenCalled();
     expect(app.vault.create).not.toHaveBeenCalled();
@@ -1471,9 +1468,6 @@ describe("AudioProcessorService", () => {
       primaryNoteAvailable: true,
     }));
 
-    // A job short of credits is rechecked at doubling intervals from one
-    // minute instead of at the five-second server hint; once requeued it
-    // follows the normal cadence again.
     expect(sleep.mock.calls.map(([milliseconds]) => milliseconds)).toEqual([
       60_000, 120_000, 240_000, 2_000,
     ]);

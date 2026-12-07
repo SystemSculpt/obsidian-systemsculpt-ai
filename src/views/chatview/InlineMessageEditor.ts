@@ -9,7 +9,6 @@ export type AgentInlineMessageEdit = Readonly<{
   requiresReplayConfirmation: boolean;
 }>;
 
-/** Owns one inline editor's submission and owner-window keyboard lifecycle. */
 export class InlineMessageEditor {
   private suppressedEditorKeyup: "Escape" | "Enter" | null = null;
   private suppressedEditorKeyupAction: (() => void) | null = null;

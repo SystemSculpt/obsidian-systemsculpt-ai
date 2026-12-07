@@ -10,7 +10,6 @@ function tool(overrides: Partial<AgentToolPart> & Pick<AgentToolPart, "name" | "
   return { id: "p", callId: "call-1", order: 0, kind: "tool", messageId: "m", location: "server", input: {}, ...overrides } as AgentToolPart;
 }
 
-/** The tile's live line and bar fill at a given clock time. */
 function pendingStatus(tile: PendingMedia, now: number): { meta: string; fraction: number | null } {
   const clock = jest.spyOn(Date, "now").mockReturnValue(now);
   try {
@@ -45,12 +44,10 @@ describe("live generation placeholders", () => {
   });
 
   it("draws one tile per requested image, only while the turn is live", () => {
-    // Codex keeps a dynamic call's arguments inside the item.
     const part = tool({ name: "generate_image", state: "running", input: { type: "dynamicToolCall", arguments: { prompt: "Owls", count: 3, aspect_ratio: "4:3" } } });
     const tiles = presentPendingMedia([part], true);
     expect(tiles.map(tile => tile.label)).toEqual(["Image 1 of 3", "Image 2 of 3", "Image 3 of 3"]);
     expect(tiles[0].ratio).toBeCloseTo(4 / 3);
-    // A restored chat whose call never finished shows no spinner.
     expect(presentPendingMedia([part], false)).toEqual([]);
   });
 
@@ -139,10 +136,8 @@ describe("live generation placeholders", () => {
     block.querySelector<HTMLElement>("[data-testid='chat.turn.media.open']")!.click();
     expect(actions.openFile).toHaveBeenCalledWith(PATH);
 
-    // A broken file still ends the sheen.
     figure.querySelector("img")!.dispatchEvent(new Event("error"));
     expect(figure.classList.contains("is-loaded")).toBe(true);
-    // Landed media survives a rebuild of its block untouched.
     const second = tool({ ...running, callId: "call-2", state: "running" });
     const rebuilt = renderTurnMedia(app([PATH]), parent, [done, second], actions, "", true)!;
     expect(rebuilt.querySelector("figure[data-media-path]")).toBe(figure);

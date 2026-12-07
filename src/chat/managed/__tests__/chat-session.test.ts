@@ -240,7 +240,6 @@ function bootstrapRequest(
   };
 }
 
-/** Measures sources the way the chat view does while reading them. */
 function measuredContext(
   sources: readonly ThinAgentContextSource[],
 ): MeasuredThinAgentContext {
@@ -299,13 +298,6 @@ function jsonResponse(value: unknown, status = 200): Response {
   });
 }
 
-/**
- * The agent server as the streaming client sees it.
- *
- * It delivers frames through the body of the command request that produced
- * them. It closes a turn where the real server closes one: at a terminal or
- * when the run parks for a client tool.
- */
 class FakeAgentServer {
   public readonly sent: string[] = [];
 
@@ -325,10 +317,6 @@ class FakeAgentServer {
   public transformTurnResponse:
     | ((response: Response) => Promise<Response>)
     | null = null;
-  /**
-   * Lets a test decide one command's delivery outcome. Call deliver() to let
-   * the turn proceed. Throw to make the HTTP delivery outcome uncertain.
-   */
   public commandBehavior:
     | ((command: Record<string, unknown>, deliver: () => void) => void)
     | null = null;
@@ -400,8 +388,6 @@ class FakeAgentServer {
   );
 
   private openTurn(): Response {
-    // The client only sends its next command because the previous segment
-    // finished, so starting a turn closes the one before it.
     this.endTurn();
     if (this.turnStatus !== 200) {
       return new Response(JSON.stringify({
@@ -429,17 +415,12 @@ class FakeAgentServer {
     if (endsTurn(frame)) this.endTurn();
   }
 
-  /** Delivers one authoritative frame on the turn it belongs to. */
   public serverMessage(value: unknown): void {
     const frame = typeof value === "string" ? value : JSON.stringify(value);
     if (this.controller) this.write(frame);
     else this.buffered.push(frame);
   }
 
-  /**
-   * Models an event broadcast by another live response sink. Its terminal must
-   * not close the command stream that still owns a later acknowledgement.
-   */
   public parallelServerMessage(value: unknown): void {
     const controller = this.controller;
     if (!controller) throw new Error("No agent turn is open for a parallel event.");
@@ -450,24 +431,17 @@ class FakeAgentServer {
   public endTurn(): void {
     const controller = this.controller;
     this.controller = null;
-    try { controller?.close(); } catch { /* already closed */ }
+    try { controller?.close(); } catch {}
   }
 
   public failTurn(error: Error): void {
     const controller = this.controller;
     this.controller = null;
-    try { controller?.error(error); } catch { /* already closed */ }
+    try { controller?.error(error); } catch {}
   }
 }
 
-/**
- * A turn ends where the server ends it: a terminal, or the run parking on the
- * client for a tool result.
- */
 function endsTurn(frame: string): boolean {
-  // Only a terminal ends a turn on its own. A run that parks on a client tool
-  // ends when the client answers, which openTurn handles: frames the server
-  // still has to send after announcing the park must not be cut off.
   try {
     return (JSON.parse(frame) as Record<string, unknown>).kind === "terminal";
   } catch {
@@ -599,8 +573,6 @@ function createHarness(input: Readonly<{
     refreshCredits,
     mutationAdapter: mutation.adapter,
     async open(messages: readonly WireMessage[] = []): Promise<FakeAgentServer> {
-      // Hydration is a request now, so the snapshot is what the server answers
-      // with rather than a frame pushed before synchronization.
       server.snapshotMessages = messages;
       await agent.hydrate(conversationId);
       return server;
@@ -621,7 +593,6 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 
-/** Lets streamed frames reach the client before a synchronous assertion. */
 async function tick(): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 0));
 }
@@ -902,7 +873,6 @@ describe("AgentChatSession", () => {
       root_message_id: rootMessageId,
       context_sources: contextSources,
     });
-    // The sources travel as built; nothing re-encodes or copies the payload.
     expect((contextRequest.body as { context_sources: unknown }).context_sources)
       .toBe(contextSources);
   });
@@ -984,7 +954,6 @@ describe("AgentChatSession", () => {
         code: "context_too_large",
         retryable: false,
       });
-      // Bootstrap only: the context was never sent.
       expect(harness.request).toHaveBeenCalledTimes(1);
       expect(String(harness.request.mock.calls[0]?.[0].url)).toContain("/agent/bootstrap");
       expect(harness.onLifecycle).toHaveBeenCalledWith(expect.objectContaining({
@@ -1914,9 +1883,6 @@ describe("AgentChatSession", () => {
     await waitFor(() => harness.commands(server).some((command) =>
       command.kind === "submit"));
 
-    // A rejected provider request may publish terminal authority without a
-    // preceding running observation. That ordering must still finish and
-    // release the local run immediately.
     server.serverMessage(failedTerminal(
       firstTurnId,
       firstTurnId,
@@ -1963,11 +1929,6 @@ describe("AgentChatSession", () => {
   });
 
   it("releases a provider-timeout failure delivered after only queue and placeholder traffic", async () => {
-    // Pins the live incident wire order for a provider timeout: the turn
-    // stream carried a queue snapshot, the submit acknowledgement, and a
-    // streaming assistant placeholder — never a running run_state — before the
-    // failed terminal arrived and the stream closed. That terminal must still
-    // release the run as failed instead of leaving a live "Thinking" turn.
     const harness = trackedHarness();
     const server = await harness.open();
     const turnId = "user_provider_timeout_failure";
@@ -2086,8 +2047,6 @@ describe("AgentChatSession", () => {
       firstTurnId,
       wireAssistant("assistant_stalled_refresh_first", "First answer"),
     ));
-    // Production publishes idle immediately before terminal. The completed
-    // run must release even when the best-effort balance request never does.
     server.serverMessage(sessionSnapshot([
       wireUser(firstTurnId, "Complete before refreshing credits"),
       wireAssistant("assistant_stalled_refresh_first", "First answer"),
@@ -2110,8 +2069,6 @@ describe("AgentChatSession", () => {
     }));
     expect(harness.reportError).not.toHaveBeenCalled();
 
-    // hydrate() reconnects before a same-conversation follow-up, so its GET
-    // snapshot must expose the same terminal authority the live server does.
     server.snapshotMessages = [
       wireUser(firstTurnId, "Complete before refreshing credits"),
       wireAssistant("assistant_stalled_refresh_first", "First answer"),
@@ -2504,8 +2461,6 @@ describe("AgentChatSession", () => {
     const cancellation = harness.agent.cancel();
     await waitFor(() => harness.commands().some((command) =>
       command.kind === "cancel"));
-    // The server broadcast racing the durable write of the partial: the
-    // snapshot still carries only the user root when the terminal lands.
     server.serverMessage(sessionSnapshot(
       [wireUser(turnId, "Stream a long response")],
       active(2, turnId, turnId),
@@ -2545,9 +2500,6 @@ describe("AgentChatSession", () => {
     )));
     await tick();
     server.serverMessage(succeededTerminal(turnId, turnId));
-    // A late snapshot lands between terminal acceptance and finalization,
-    // carrying only the turn's user root. It must not rewrite durable
-    // history without the finished assistant turn.
     server.serverMessage(sessionSnapshot(
       [wireUser(turnId, "Answer briefly")],
       idle(2),
@@ -3480,8 +3432,6 @@ describe("AgentChatSession", () => {
       latencyTraceId: "4".repeat(32),
       responseDeliveryMode: "request_url_buffered",
     });
-    // A callback from the older submit stream arrives after segment 2. It must
-    // remain bound to segment 1 and cannot relabel later logical UI milestones.
     internal.clientLatency.handleTransportTiming({
       milestone: "first_body_chunk",
       requestId: turnId,
@@ -3798,7 +3748,6 @@ describe("AgentChatSession", () => {
     expect(harness.persistAssistant).toHaveBeenCalledTimes(1);
     expect(harness.reconcileHistory.mock.invocationCallOrder[terminalSync])
       .toBeLessThan(harness.persistAssistant.mock.invocationCallOrder[0]!);
-    // Persistence shares the projection's frozen graph instead of a clone.
     const [saved] = harness.persistAssistant.mock.calls[0]!;
     expect(Object.isFrozen(saved)).toBe(true);
   });
@@ -3836,9 +3785,6 @@ describe("AgentChatSession", () => {
     await tick();
     await waitFor(() => presented.some((snapshot) => snapshot.parts.some((part) =>
       part.kind === "text" && part.markdown === "Frame 8")));
-    // The leading frame paints at once and the rest of the burst is projected
-    // once when its render window closes. Under load one window can expire
-    // mid-burst, which adds at most one more projection.
     expect(present.mock.calls.length).toBeLessThanOrEqual(3);
     expect(presented.length).toBeLessThanOrEqual(3);
     present.mockRestore();
@@ -3909,10 +3855,6 @@ describe("AgentChatSession", () => {
     }])));
     await tick();
 
-    // Leading-edge presentation: the first streamed snapshot paints
-    // immediately and follow-ups inside the 16ms window coalesce. Under load
-    // a window can expire mid-burst, so pin the leading paint and the final
-    // frame rather than an exact frame count.
     await waitFor(() => presented.length >= 1);
     expect(presented[0]).toMatchObject({
       status: "running",
@@ -4100,10 +4042,6 @@ describe("AgentChatSession", () => {
 
 
   it("authorizes a vault tool whose request part arrives after the tool part", async () => {
-    // The provider assembly creates the tool part when input starts streaming
-    // and appends the explicit client-tool request once input completes, so
-    // the authoritative message orders the tool part FIRST. That order must
-    // still authorize the vault tool instead of demoting it to server-owned.
     const harness = trackedHarness();
     const server = await harness.open([]);
 
@@ -4137,9 +4075,6 @@ describe("AgentChatSession", () => {
     server.serverMessage(runState(active(2, turnId, turnId, "waiting_for_client")));
     await tick();
 
-    // The synthetic approval id binds on the waiting_for_client pass, one
-    // frame after the tool first projects as approval-required. Wait for the
-    // actionable frame; polling can otherwise catch the id-less one.
     await waitFor(() => harness.agent.getSnapshot().parts.some((part) =>
       part.kind === "tool" && part.state === "approval-required"
       && typeof (part as { approvalId?: string }).approvalId === "string"));
@@ -4239,8 +4174,6 @@ describe("AgentChatSession", () => {
           state: "output-available",
           input,
           output: { success: true, data: { files: [{ path: "Notes/Ready.md" }] } },
-          // A client tool is not a generator. If an intermediate projection
-          // still carries the SDK marker, local completion truth must win.
           preliminary: true,
         },
         {
@@ -4772,9 +4705,6 @@ describe("AgentChatSession", () => {
     await waitFor(() => harness.commands(server).some((command) =>
       command.kind === "client_tool_result" && command.tool_call_id === callId));
 
-    // Removing the explicit client-tool request makes this replacement a
-    // server-owned action. Its final wire result must win even though a local
-    // result with the same call ID remains in the active-run cache.
     server.serverMessage(assistantSnapshot(turnId, wireAssistant(assistantId, [
       {
         type: "tool-read",
@@ -4977,10 +4907,6 @@ describe("AgentChatSession", () => {
   );
 
   it("serializes a tool result full of legal-JS-but-not-JSON values instead of failing delivery", async () => {
-    // Local tool implementations return idiomatic JavaScript: optional fields
-    // set to undefined (every folder listing does this), NaN durations, Dates,
-    // even accidental cycles. The delivery boundary must mirror JSON.stringify
-    // semantics instead of erroring the whole tool call.
     const cyclic: Record<string, unknown> = { name: "cycle" };
     cyclic.self = cyclic;
     const harness = trackedHarness({
@@ -5367,9 +5293,6 @@ describe("AgentChatSession", () => {
     server.snapshotMessages = [user, assistant];
     server.snapshotRunState = idle(2);
 
-    // The turn response never closes and never publishes another byte. The
-    // watchdog must replace it with a fresh authoritative snapshot instead of
-    // waiting forever for fetch to notice the dead upstream.
     await waitFor(() => harness.onLifecycle.mock.calls.some(([record]) =>
       record.code === "run_stalled" && record.requestId === turnId));
     await expect(run).resolves.toMatchObject({
@@ -5417,8 +5340,6 @@ describe("AgentChatSession", () => {
     await waitFor(() => harness.onLifecycle.mock.calls.some(([record]) =>
       record.code === "run_stalled" && record.requestId === firstTurnId));
 
-    // The terminal arrives on the still-live response before the delayed
-    // recovery poll. Completing the run must remove that scheduled reconnect.
     server.serverMessage(succeededTerminal(firstTurnId, firstTurnId));
     await expect(firstRun).resolves.toMatchObject({ kind: "completed" });
     server.snapshotMessages = [
@@ -5512,8 +5433,6 @@ describe("AgentChatSession", () => {
         output: { success: true, data: { matches: 1 } },
       }]),
     ];
-    // Assistant replacement acceptance does not require a run-cursor change.
-    // The semantic tool transition itself is authoritative progress.
     server.snapshotRunState = active(1, turnId, turnId);
     await waitFor(() => harness.request.mock.calls.filter(([request]) =>
       String(request.url).includes("/get-messages")).length
@@ -5549,8 +5468,6 @@ describe("AgentChatSession", () => {
     });
     await waitFor(() => harness.commands(server).some((command) =>
       command.kind === "submit"));
-    // waiting_for_client is the client's turn, not the server's: the user (or
-    // a local tool) bounds it, so the server-liveness bound must stay disarmed.
     server.serverMessage(runState(active(1, turnId, turnId, "waiting_for_client")));
     await tick();
 
@@ -5607,8 +5524,6 @@ describe("AgentChatSession", () => {
     }));
     await waitFor(() => pendingContinuations(harness.agent).approvals.get(callId)?.acknowledged === true);
 
-    // A separate assistant detail can advance without changing the requested
-    // approval. The accepted delivery still means the server owns the wait.
     const progressed = wireAssistant(assistantId, [
       { type: "reasoning", text: "Approval received", state: "done" },
       ...writeApprovalParts(callId, "approval-requested"),
@@ -6021,8 +5936,6 @@ describe("AgentChatSession", () => {
     expect(toolLifecycle.every((record) =>
       typeof record.clientMonotonicOffsetMs === "number"
       && record.clientClockDomain === "client_turn_monotonic")).toBe(true);
-    // Local/UI milestones never borrow a trace from whichever overlapping
-    // stream spoke last. Exact ACKs now carry their own command segment.
     expect(toolLifecycle.filter((record) =>
       !String(record.code).startsWith("approval_acknowledged_")).every((record) =>
       !("latencyTraceId" in record)
@@ -6106,9 +6019,6 @@ describe("AgentChatSession", () => {
         && part.callId === callId
         && part.state === "approval-required"));
 
-      // A streaming turn loses a decision when its request fails. "before"
-      // never reaches the server, "during" has an unknown outcome, and
-      // "after" reaches the server before the response is interrupted.
       server.snapshotMessages = [user, requested];
       server.snapshotRunState = active(2, requestId, turnId, "waiting_for_client");
       server.commandBehavior = (command, deliver) => {
@@ -6126,11 +6036,9 @@ describe("AgentChatSession", () => {
       };
 
       expect(harness.agent.respondToApproval(`approval_${callId}`, approved)).toBe(true);
-      // The public decision cannot be changed while its delivery is pending.
       expect(harness.agent.respondToApproval(`approval_${callId}`, !approved)).toBe(false);
       const deliveredBeforeRecovery = boundary === "before" ? 0 : 1;
 
-      // Recovery obtains a fresh snapshot before it replays the same command.
       await waitFor(() => harness.commands(server).filter((command) =>
         command.kind === "client_tool_approval"
         && command.tool_call_id === callId
@@ -6255,8 +6163,6 @@ describe("AgentChatSession", () => {
     ));
     await tick();
     await new Promise((resolve) => setTimeout(resolve, 10));
-    // The ACK is retained with the in-flight stream, so an unrelated snapshot
-    // must not provoke a resend in the same connection epoch.
     expect(harness.commands(server).filter((command) =>
       command.kind === "client_tool_approval"
       && command.tool_call_id === callId)).toHaveLength(1);
@@ -7041,7 +6947,6 @@ describe("AgentChatSession", () => {
 
     server.snapshotMessages = [user, settled];
     server.snapshotRunState = active(2, turnId, turnId, "waiting_for_client");
-    // Durable projection precedes the explicit ACK, matching the real server.
     server.serverMessage(assistantSnapshot(turnId, settled));
     server.serverMessage(event("command_ack", {
       request_id: turnId,
@@ -7709,7 +7614,6 @@ describe("AgentChatSession", () => {
     await waitFor(() => harness.commands(server).some((command) =>
       command.kind === "client_tool_result" && command.tool_call_id === callId));
 
-    // Exactly one approval delivery survives the acknowledged snapshot.
     expect(harness.commands(server).filter((command) =>
       command.kind === "client_tool_approval" && command.tool_call_id === callId)).toHaveLength(1);
     expect(harness.executeLocalTool.mock.calls.filter(([call]) =>

@@ -502,7 +502,6 @@ describe("presentAgentTool", () => {
         input,
         state: "failed",
         output: { data: batchToolOutput(name, ["failed", "failed"]) },
-        // Structured outcomes must override stale partial metadata.
         error: {
           code: "TOOL_PARTIAL_FAILURE",
           message: PRIVATE_FAILURE_SENTINEL,

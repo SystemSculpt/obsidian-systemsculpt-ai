@@ -32,14 +32,12 @@ type ActiveAudioArtifactReference = {
 type StudioCommandViewLike = {
   getViewType(): string;
   getState(): unknown;
-  /** Absent while a Studio tab is still loading its canvas. */
   fitSelectionInViewportFromCommand?(): void;
   showGraphOverviewFromCommand?(): void;
 };
 
 type ChatCommandViewLike = {
   messages: ChatMessage[];
-  /** Cheap emptiness check; `messages` copies the transcript. */
   messageCount?: number;
   addFileToContext(file: TFile): Promise<void>;
   focusInput(): void;
@@ -65,11 +63,6 @@ export class CommandManager {
     this.app = app;
   }
 
-  /**
-   * The active leaf's view, without the deprecated `workspace.activeLeaf`.
-   * The base `View` class matches any view type, which is what these callers
-   * want before they narrow structurally on `getViewType()`.
-   */
   private getActiveView(): View | null {
     return this.app.workspace.getActiveViewOfType(View);
   }
@@ -143,7 +136,6 @@ export class CommandManager {
     this.plugin.addCommand({
       id: "save-ios-captures",
       name: "Save iOS captures now",
-      // Hidden until the account has used the iOS app.
       checkCallback: (checking: boolean) => {
         if (this.plugin.settings.phoneCapturesLinked !== true) return false;
         if (!checking) void this.plugin.syncPhoneCaptures({ manual: true });
@@ -173,11 +165,6 @@ export class CommandManager {
     });
   }
 
-  /**
-   * The chat's own keys only work while focus is in a chat. These palette
-   * commands reach the active chat, or the most recently opened one, from
-   * anywhere, and ship without default hotkeys.
-   */
   private registerChatCommands() {
     const chat = (checking: boolean, act: (view: AgentChatView) => boolean | void): boolean => {
       const active = this.app.workspace.getActiveViewOfType(AgentChatView);
@@ -447,17 +434,14 @@ export class CommandManager {
       checkCallback: (checking: boolean) => {
         const activeFile = this.app.workspace.getActiveFile();
         
-        // Check if we have an active file and if it's a chat history file
         if (!activeFile || !this.plugin.resumeChatService) return false;
         
         const isChatHistory = this.plugin.resumeChatService.isChatHistoryFile(activeFile);
         
         if (!checking && isChatHistory) {
-          // Extract chat ID from the file
           const chatId = this.plugin.resumeChatService.extractChatId(activeFile);
           
           if (chatId) {
-            // Resume the chat
             void this.plugin.resumeChatService.openChat(chatId, activeFile.path);
           } else {
             new Notice("Could not extract chat ID from this file.", 5000);
@@ -470,21 +454,16 @@ export class CommandManager {
   }
 
 
-  /**
-   * Register deterministic local title creation for chats and notes.
-   */
   private registerChangeChatTitle() {
     this.plugin.addCommand({
       id: "change-chat-title",
       name: "Create title from content",
       checkCallback: (checking: boolean) => {
-        // First check if we're in a chat view
         const chatView = this.getActiveChatView();
         if (chatView) {
           if ((chatView.messageCount ?? chatView.messages.length) === 0) return false;
           if (!checking) {
             void (async () => {
-              // Show initial notice
               const notice = new Notice("Creating title from content...", 0);
 
               try {
@@ -494,7 +473,6 @@ export class CommandManager {
                   chatView.getMessages(),
                   () => {},
                   (_progress: number, status: string) => {
-                    // Update notice text with progress
                     notice.setMessage(status);
                   }
                 );
@@ -513,7 +491,6 @@ export class CommandManager {
           return true;
         }
 
-        // If not in chat view, check if we're in a note or Studio workflow file
         const activeFile = this.resolveTitleTargetFile();
         if (!activeFile) {
           if (!checking) {
@@ -522,7 +499,6 @@ export class CommandManager {
           return false;
         }
 
-        // Only allow for markdown notes and Studio workflow files
         if (!this.canGenerateTitleForFile(activeFile)) {
           if (!checking) {
             new Notice("Titles can be created only for Markdown and .systemsculpt files.", 5000);
@@ -532,7 +508,6 @@ export class CommandManager {
 
         if (!checking) {
           void (async () => {
-            // Show initial notice
             const notice = new Notice("Creating title from content...", 0);
 
             try {
@@ -542,7 +517,6 @@ export class CommandManager {
                 activeFile,
                 () => {},
                 (_progress: number, status: string) => {
-                  // Update notice text with progress
                   notice.setMessage(status);
                 }
               );
@@ -703,11 +677,6 @@ export class CommandManager {
     return activeView;
   }
 
-  /**
-   * "Current Studio project" is a derived lookup: the focused .systemsculpt
-   * file, or the project the active Studio view has loaded. There is no
-   * global current-project pointer on the service anymore.
-   */
   private resolveActiveStudioProjectPath(): string | null {
     const activeFile = this.app.workspace.getActiveFile();
     if (activeFile && activeFile.extension.toLowerCase() === "systemsculpt") {
@@ -864,12 +833,10 @@ export class CommandManager {
   }
 
   private registerEmbeddingsDatabaseCommands() {
-    // Diagnostic command for developers/debugging only - not shown in command palette 
     this.plugin.addCommand({
       id: "embeddings-database-stats",
       name: "Show embeddings database statistics (debug)",
       checkCallback: (checking: boolean) => {
-        // Only show if embeddings are enabled
         const embeddingsEnabled = this.plugin.settings.embeddingsEnabled;
         if (!embeddingsEnabled) return false;
         
@@ -880,12 +847,10 @@ export class CommandManager {
       }
     });
 
-    // User-visible: rebuild the immutable first-party index.
     this.plugin.addCommand({
       id: "rebuild-embeddings-current-model",
       name: "Rebuild SystemSculpt embeddings",
       checkCallback: (checking: boolean) => {
-        // Only show if embeddings are enabled
         const enabled = this.plugin.settings.embeddingsEnabled;
         if (!enabled) return false;
         if (!checking) {
@@ -908,10 +873,8 @@ export class CommandManager {
 
   private async showEmbeddingsDatabaseStats(): Promise<void> {
     try {
-      // Get embeddings manager for stats
       const embeddingsManager = this.plugin.getOrCreateEmbeddingsManager();
       
-      // Get basic stats from embeddings manager
       const isProcessing = embeddingsManager.isCurrentlyProcessing();
       const stats = embeddingsManager.getStats();
 
@@ -924,7 +887,6 @@ export class CommandManager {
         `Sealed: ${stats.processed}`
       ].filter(Boolean).join("\n");
       
-      // Show user-friendly summary
       new Notice(statsText, 8000);
       
     } catch (error: unknown) {

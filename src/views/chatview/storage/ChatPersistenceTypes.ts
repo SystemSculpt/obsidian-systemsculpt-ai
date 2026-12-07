@@ -2,7 +2,6 @@ import type { ChatMessage } from "../../../types";
 
 export type ChatApprovalMode = "auto" | "ask" | "full-access";
 
-/** Saved history is conservative: missing or future modes never grant access. */
 export function parseChatApprovalMode(value: unknown): ChatApprovalMode {
   return value === "auto" || value === "full-access" ? value : "ask";
 }
@@ -23,19 +22,11 @@ export interface ChatMetadata {
   lastModified: string;
   title: string;
   version?: number;
-  /**
-   * Written with every save so chat history can list a chat from Obsidian's
-   * metadata cache without reading its transcript. Readers ignore it.
-   */
   messageCount?: number;
   tags?: string[];
   context_files?: ChatContextFileMetadata[];
   chatFontSize?: "small" | "medium" | "large";
   approvalMode?: ChatApprovalMode;
-  /**
-   * A routing pointer only. The server owns conversation state and validates
-   * this identifier on every bootstrap.
-   */
   agentConversationId?: string;
 }
 

@@ -13,9 +13,6 @@ interface ConfirmOptions {
   icon?: string;
 }
 
-/**
- * Show a confirmation popup for actions that need user approval
- */
 export async function showConfirm(
   app: App,
   message: string,
@@ -38,10 +35,6 @@ export async function showConfirm(
   return { confirmed: result?.confirmed || false };
 }
 
-/**
- * One notice with a single follow-up action, such as the result of a check
- * the user asked for. Choosing the action dismisses the notice.
- */
 export function showActionNotice(
   message: string,
   action: { label: string; onSelect: () => void },
@@ -63,11 +56,6 @@ export function showActionNotice(
   return notice;
 }
 
-/**
- * One notice that stays until the user answers a yes-or-no question. It
- * resolves true for the confirm action and false for the other action or a
- * dismissed notice. It resolves null, and hides, when `signal` aborts first.
- */
 export function askInNotice(
   message: string,
   labels: { confirm: string; cancel: string },
@@ -105,8 +93,6 @@ export function askInNotice(
         settle(answer, true);
       });
     }
-    // Obsidian hides a notice the user clicks. Use the public 1.7.2 element;
-    // its .notice ancestor is the whole notice on newer hosts.
     const messageElement = (notice as { noticeEl?: HTMLElement }).noticeEl;
     (messageElement?.closest(".notice") ?? messageElement)?.addEventListener("click", () => settle(false, false));
   });
@@ -115,10 +101,6 @@ export function askInNotice(
 const BUTTON_RESULT_MS = 1_500;
 const buttonResults = new WeakMap<HTMLElement, { label: string; timer: number }>();
 
-/**
- * Show a short result such as "Copied" on the text button that started an
- * action, in place of a success notice, then restore the button's label.
- */
 export function flashButtonResult(button: HTMLElement, result: string, durationMs = BUTTON_RESULT_MS): void {
   const labelEl = button.querySelector<HTMLElement>(".ss-button__label") ?? button;
   const ownerWindow = getSurfaceOwnerWindow(button);

@@ -44,7 +44,6 @@ export function resolveMediaIngestRevealPath(
   return String(fallbackPath || "").trim();
 }
 
-/** An edited board whose flattened image has not been produced, or is stale. */
 function hasUnrenderedImageBoard(
   node: StudioNodeInstance,
   outputs: Record<string, unknown> | null
@@ -184,7 +183,6 @@ export function renderNodeMediaPreview(options: {
     imageEl.setAttribute("data-studio-asset-path", mediaPreview.path);
     imageEl.alt = `${node.title || node.kind} output image`;
     imageEl.loading = "lazy";
-    // Painted only once decoded: an async decode showed the grown card blank for a frame.
     imageEl.decoding = "sync";
     imageEl.draggable = false;
     imageEl.addEventListener("error", () => {

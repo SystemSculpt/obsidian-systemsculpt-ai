@@ -38,7 +38,6 @@ type AgentToolRendererOptions = Readonly<{
   untrackDisclosures: (target: HTMLElement) => void;
 }>;
 
-/** Owns tool DOM reuse, approval previews, and lazy tool-detail hydration. */
 export class AgentToolRenderer {
   private readonly toolApprovalPreviewHydrationStates = new WeakMap<HTMLElement, ToolApprovalPreviewHydrationState>();
   private readonly toolDetailHydrators = new WeakMap<HTMLElement, () => void>();
@@ -65,9 +64,6 @@ export class AgentToolRenderer {
       : null;
     const reviewedPreview = existingApproval?.querySelector(".systemsculpt-agent-approval-preview")?.hasChildNodes();
     if (!approvalRequired && existingApproval && (part.native || reviewedPreview)) {
-      // Keep the exact preview reviewed before execution, not a new diff against
-      // the now-modified vault file. Move only the preview and raw disclosure;
-      // pending actions and answer fields must not survive resolution.
       retainedNativePreview = createSurfaceElement(node.ownerDocument, "div");
       retainedNativePreview.className = "systemsculpt-agent-resolved-preview";
       retainedNativePreview.dataset.approvalFingerprint = existingApproval.dataset.approvalFingerprint;
@@ -106,7 +102,6 @@ export class AgentToolRenderer {
     const stagedSupport = createSurfaceElement(node.ownerDocument, "div");
     stagedSupport.className = "systemsculpt-agent-tool-support";
     if (supportNeedsRender && detailRows.length > 0) {
-      // The same label and value rows every tool card uses; a richer preview replaces them once it loads.
       const detailsCard = stagedSupport.createDiv({ cls: "ss-tool-card systemsculpt-agent-tool-details", attr: { "data-card": "summary" } });
       const detailsList = detailsCard.createEl("dl", { cls: "ss-tool-fields" });
       for (const detail of detailRows) {
@@ -325,7 +320,6 @@ export class AgentToolRenderer {
     const meta = presentToolLineMeta(presentation);
     if (meta) {
       if (summary.textContent !== meta) summary.setText(meta);
-      // A short outcome ("exit 0", "+3 −1") stays whole; the label gives way.
       summary.toggleClass("is-compact", meta.length <= 16);
       summary.toggleAttribute("hidden", false);
     } else {
@@ -361,14 +355,12 @@ export class AgentToolRenderer {
             if (hasPreview) currentSupport.querySelector(":scope > .systemsculpt-agent-tool-details")?.remove();
             previewHost.replaceChildren(...Array.from(staging.childNodes));
             syncToolMediaWithReply(previewHost.closest(".systemsculpt-agent-turn-body"));
-            // A SystemSculpt card already says why it stopped, with its action; one notice is enough.
             if (previewHost.querySelector('[data-card^="systemsculpt:"] .ss-tool-notice')) {
               currentSupport.querySelector(":scope > .systemsculpt-agent-tool-error")?.remove();
             }
           } finally { finish?.(); }
         }).catch(() => { delete previewHost.dataset.hydrated; });
       });
-      // A pending card hides the shell and shows its own preview; hydrate once it resolves.
       if ((shell as HTMLDetailsElement).open && !approvalRequired) this.toolDetailHydrators.get(node)?.();
     } else {
       this.toolDetailHydrators.delete(node);

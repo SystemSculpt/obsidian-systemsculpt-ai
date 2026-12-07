@@ -2,7 +2,6 @@ import { isRecord } from '../../utils/jsonRecord';
 
 export type CodexClientRequestKind = 'commandExecution' | 'fileChange' | 'permissions' | 'question';
 
-/** Recognizes only the native client requests the plugin can present for review. */
 export function codexClientRequestKind(method: string): CodexClientRequestKind | undefined {
   switch (method) {
     case 'item/commandExecution/requestApproval': return 'commandExecution';
@@ -16,11 +15,9 @@ export function codexClientRequestKind(method: string): CodexClientRequestKind |
 export type CodexClientDecision = {
   action: 'accept' | 'acceptForSession' | 'decline' | 'cancel';
   answers?: Record<string, readonly string[]>;
-  /** Studio's native permission form omits null entries; Chat preserves the exact payload. */
   omitNullPermissions?: boolean;
 };
 
-/** Encodes an explicit caller decision; never decides whether a request is authorized. */
 export function codexClientResponse(kind: CodexClientRequestKind, params: Record<string, unknown>, decision: CodexClientDecision): unknown {
   const approved = decision.action === 'accept' || decision.action === 'acceptForSession';
   if (kind === 'question') {

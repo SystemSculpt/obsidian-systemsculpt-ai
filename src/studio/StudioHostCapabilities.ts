@@ -23,7 +23,6 @@ const DESKTOP_ONLY: StudioNodeHostAvailability = Object.freeze({
   reason: "This node requires Obsidian Desktop.",
 });
 
-/** One host policy shared by the Studio registry, presentation, and runtime. */
 export function resolveStudioNodeHostAvailability(
   definition: Pick<StudioNodeDefinition, "requiredHostCapabilities">,
 ): StudioNodeHostAvailability {

@@ -11,11 +11,6 @@ import {
   type StudioSelectionResizeNodeSnapshot,
 } from "../StudioGraphSelectionTransform";
 
-/**
- * Pure group-transform math for the multi-select resize frame:
- * group-bounds derivation, edge/corner anchoring, per-mode node levers,
- * relative-layout preservation, and clamp interaction.
- */
 
 function snapshot(
   overrides: Partial<StudioSelectionResizeNodeSnapshot> &
@@ -164,7 +159,6 @@ describe("resolveStudioSelectionResizePatches", () => {
       });
 
       expect(result.bounds).toEqual({ left: 10, top: 100, width: 990, height: 400 });
-      // The canvas is unbounded: the interpolated x is written as-is.
       expect(patchFor(result, "terminal")).toEqual({
         size: { width: 440 },
         position: { x: 10, y: 100 },
@@ -196,7 +190,6 @@ describe("resolveStudioSelectionResizePatches", () => {
     });
 
     it("preserves relative layout on a corner drag driven by zoomed pointer travel", () => {
-      // zoom 2: pointer travel (180, 200) is canvas delta (90, 100).
       const delta = resolveStudioCanvasDelta({
         startClientX: 0,
         startClientY: 0,
@@ -217,7 +210,6 @@ describe("resolveStudioSelectionResizePatches", () => {
         size: { width: 440, height: 500 },
         position: { x: 100, y: 100 },
       });
-      // Normalized offsets preserved: (700-100)/900 → ×990, (300-100)/400 → ×500.
       expect(patchFor(result, "generic")).toEqual({
         size: { width: 330, height: 250 },
         position: { x: 760, y: 350 },
@@ -287,7 +279,6 @@ describe("resolveStudioSelectionResizePatches", () => {
     });
 
     it("scales fontSize unclamped well past the old 48px ceiling", () => {
-      // sy = (400 + 1000) / 400 = 3.5 → fontSize 16 × 3.5 = 56, no clamp.
       const result = resolveStudioSelectionResizePatches({
         zone: "s",
         deltaX: 0,
@@ -297,13 +288,10 @@ describe("resolveStudioSelectionResizePatches", () => {
       });
 
       expect(patchFor(result, "text")?.fontSize).toBe(56);
-      // The sibling's min-height floor scales with the raw group factor.
       expect(patchFor(result, "generic")?.size?.height).toBe(1400);
     });
 
     it("clamps each node to its own module bounds while positions keep interpolating", () => {
-      // sy = (400 + 16000) / 400 = 41 → raw fontSize 656 clamps to 512;
-      // the sibling's raw floor 16400 clamps to its own 2000 max.
       const result = resolveStudioSelectionResizePatches({
         zone: "s",
         deltaX: 0,
@@ -403,7 +391,6 @@ describe("resolveStudioSelectionResizePatches", () => {
         nodes,
       });
 
-      // sx 1.5 vs sy 2.0 — aspect media follows the x-factor.
       expect(patchFor(result, "media")?.size).toEqual({ width: 450 });
       expect(patchFor(result, "media")?.size?.height).toBeUndefined();
     });
@@ -429,10 +416,8 @@ describe("resolveStudioSelectionResizePatches", () => {
         nodes,
       });
 
-      // Raw widths (120 / 150) clamp to the per-node minimum...
       expect(patchFor(result, "small")?.size?.width).toBe(STUDIO_GRAPH_NODE_MIN_WIDTH);
       expect(patchFor(result, "wide")?.size?.width).toBe(STUDIO_GRAPH_NODE_MIN_WIDTH);
-      // ...but positions still interpolate from the raw group transform.
       expect(patchFor(result, "small")?.position).toEqual({ x: 100, y: 100 });
       expect(patchFor(result, "wide")?.position).toEqual({ x: 350, y: 100 });
     });

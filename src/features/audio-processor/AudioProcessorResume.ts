@@ -19,18 +19,11 @@ function resumeShutdownSignal(plugin: SystemSculptPlugin): AbortSignal {
   const existing = resumeShutdownSignals.get(plugin);
   if (existing) return existing;
   const controller = new AbortController();
-  // Component cleanup runs synchronously while main.onunload may still be
-  // draining producers and logs, before isPluginUnloading becomes true.
   plugin.register(() => controller.abort());
   resumeShutdownSignals.set(plugin, controller.signal);
   return controller.signal;
 }
 
-/**
- * Reconnects the thin plugin client to server-owned work. The single-flight
- * guard prevents command opens and startup initialization from polling the
- * same tenant jobs twice.
- */
 export function resumeAudioProcessorJobs(
   plugin: SystemSculptPlugin,
   options: ResumeAudioProcessorOptions = {},
@@ -51,9 +44,6 @@ async function runResume(
   options: ResumeAudioProcessorOptions,
   shutdownSignal: AbortSignal,
 ): Promise<void> {
-  // Startup command registration can run before a legacy/test settings
-  // object has been fully normalized. Recovery is optional at this boundary;
-  // an absent license must be a no-op rather than an unhandled startup error.
   const licenseKey = plugin.settings?.licenseKey;
   if (typeof licenseKey !== "string" || !licenseKey.trim()) return;
   const controller = new AbortController();
@@ -65,7 +55,6 @@ async function runResume(
   }
 }
 
-/** Discovery releases its own signal; the plugin shutdown signal also covers queued recovery. */
 async function discoverAndResume(
   plugin: SystemSculptPlugin,
   options: ResumeAudioProcessorOptions,

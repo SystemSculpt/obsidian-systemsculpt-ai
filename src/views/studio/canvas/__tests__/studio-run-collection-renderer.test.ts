@@ -39,7 +39,6 @@ it('offers older runs only while more remain on disk', async () => {
   expect(root.querySelector('[data-testid="studio.run.older"]')).toBeNull();
   expect(root.querySelector('[data-testid="studio.run.capped"]')).toBeNull();
 
-  // Once the cache is capped, the board says it shows only the newest runs.
   capped = true; listener('p');
   expect(root.querySelector('[data-testid="studio.run.capped"]')?.textContent).toBe('Showing the newest 2 runs. Older runs stay saved in this project.');
   dispose();

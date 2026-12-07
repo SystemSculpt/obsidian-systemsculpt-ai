@@ -163,16 +163,6 @@ export type AgentChatSessionOptions = Readonly<{
   monotonicNow?: () => number;
 }>;
 
-/**
- * How long a live run may wait on the server with a healthy connection and no
- * new authoritative content before the presentation stops claiming progress.
- *
- * Connection health is the wrong signal for this: a run can die server-side
- * while snapshot reads still succeed, which reads as an eternal "Thinking".
- * Generous on purpose, because a reasoning model legitimately
- * goes quiet for a long time; this only replaces a false progress claim with
- * an honest one and never terminates the run, which the server still owns.
- */
 const RUN_STALL_GRACE_MS = 240_000;
 const MAX_RESYNCHRONIZATION_DELAY_MS = 120_000;
 const HIDDEN_RESYNCHRONIZATION_DELAY_MS = 60_000;
@@ -236,7 +226,6 @@ export class AgentChatSession implements ChatSession {
   private readonly continuations = new ClientContinuationDeliveries();
   private readonly lifecycle: AgentLifecycle;
   private renderTimer: number | null = null;
-  /** A live run whose presentation is due at the end of the render window. */
   private pendingActivePresentation: ActiveRun | null = null;
   private pendingReconcile: Promise<void> = Promise.resolve();
   private pendingFinalization: Promise<void> = Promise.resolve();
@@ -289,7 +278,6 @@ export class AgentChatSession implements ChatSession {
   }
 
   public recordLifecycle(input: AgentLifecycleInput): void {
-    // Lifecycle records stay local and never affect an authoritative run.
     this.lifecycle.record(input);
   }
 
@@ -364,11 +352,6 @@ export class AgentChatSession implements ChatSession {
           : {}),
       });
       try {
-        // A warm same-conversation start whose previous stream delivered a
-        // settled idle run state already holds current authority; the
-        // snapshot round trip would be pure pre-send latency. Any other run
-        // state (active, unknown, missed idle frame) needs the full
-        // resynchronizing connect to repair authority before dispatch.
         await this.transport.connect({
           reuseWarmAuthority: this.session.current.runState.state === "idle",
         });
@@ -698,12 +681,6 @@ export class AgentChatSession implements ChatSession {
     });
     try {
       const bootstrap = await this.issueBootstrap();
-      // The view measured every source while reading it, against the limits
-      // it knew then. Bootstrap may have just negotiated lower ones, so the
-      // measured sizes are checked again here, before any upload. Re-running
-      // the untrusted contract parser instead would re-encode every text
-      // block and rescan every image. The server still validates the staged
-      // request.
       if (!isThinAgentContextWithinLimits(measuredContext, bootstrap.client_input_limits)) {
         throw Object.assign(new Error("Selected vault context is too large."), {
           code: "context_too_large",
@@ -882,10 +859,6 @@ export class AgentChatSession implements ChatSession {
     }
     this.pendingCancelRequestId = active.requestId;
     this.publishActive(active, true);
-    // Cancellation is a server-owned state transition. Keep the run open
-    // until a terminal event or snapshot proves that the server stopped it.
-    // An uncertain HTTP result leaves the stable cancel identity pending for
-    // replay after synchronization.
     await this.trySendPendingCancel();
   }
 
@@ -918,9 +891,6 @@ export class AgentChatSession implements ChatSession {
       this.active = null;
     }
     this.disconnect();
-    // Detach is the conversation-switch barrier. Do not confirm it while an
-    // outgoing tool, terminal persistence, or history callback can still
-    // reach shared view state after the next conversation attaches.
     await Promise.allSettled(toolTasks);
     await this.pendingFinalization.catch(() => undefined);
     await this.options.mutationJournal.idle();
@@ -1037,13 +1007,7 @@ export class AgentChatSession implements ChatSession {
   }
 
   private handleSessionSnapshot(snapshot: AgentSessionSnapshot<WireMessage>): void {
-    // The server itself reports whose turn it is. A projected phase cannot
-    // stand in for that: between the run entering waiting_for_client and the
-    // tool part rendering, the projection still reads as "thinking".
     this.awaitingClientWork = snapshot.runState.state === "waiting_for_client";
-    // A reconnect temporarily projects the last known run as `unknown` while
-    // the replacement snapshot is loading. That transport-only transition is
-    // not server progress and must not cancel recovery for the dead stream.
     if (snapshot.runState.state !== "unknown") {
       const progressKey = runProgressKey(snapshot);
       if (progressKey !== this.runProgressKey) {
@@ -1051,9 +1015,6 @@ export class AgentChatSession implements ChatSession {
         this.noteServerProgress();
       }
     }
-    // A terminal may still be persisting after disconnect replaced the live
-    // conversation. Its old owner remains with the finalization task; fresh
-    // authority must not adopt that owner's turn handle or retained overlays.
     const projecting = this.active?.projectionOwner === this.projection ? this.active : null;
     this.projection.observe(snapshot, projecting?.projection ?? null);
     const runState = snapshot.runState;
@@ -1233,9 +1194,6 @@ export class AgentChatSession implements ChatSession {
       active.requestId, ack.command_kind, "tool_call_id" in ack ? ack.tool_call_id : null,
     );
     if (ack.command_kind === "cancel") {
-      // The acknowledgement confirms delivery, not the final outcome. A stale
-      // queued projection can race with an already persisted terminal. Wait
-      // for the preceding snapshot, a later resynchronization, or a terminal.
       return;
     }
     if (ack.command_kind === "client_tool_approval") {
@@ -1298,8 +1256,6 @@ export class AgentChatSession implements ChatSession {
   private handleConnectionState(state: AgentConnectionState): void {
     const active = this.active;
     if (state === "open") {
-      // Keep the backoff across a snapshot-only recovery cycle. Authoritative
-      // run progress resets it; repeated command failures must not poll rapidly.
       this.clearResynchronization(false);
       this.continuations.opened();
       this.recordLifecycle({
@@ -1401,8 +1357,6 @@ export class AgentChatSession implements ChatSession {
       || this.resynchronizationInFlight
     ) return;
 
-    // Only actual attempts advance backoff. Hiding a view or going offline must
-    // not count as a failed request, and snapshot-only success must not reset it.
     const attempt = this.resynchronizationAttempt;
     const exponentialDelay = Math.min(
       2_000 * (2 ** attempt),
@@ -1472,12 +1426,6 @@ export class AgentChatSession implements ChatSession {
     if (resetAttempt) this.resynchronizationAttempt = 0;
   }
 
-  /**
-   * Arms the run-liveness bound whenever the presentation claims the server is
-   * working. Deliberately keyed on the projected phase: "waiting" covers
-   * approval and local tool execution, which the user bounds, and "retrying"
-   * covers connection trouble, which the connection watchdog already owns.
-   */
   private syncRunStallWatchdog(snapshot: AgentConversationSnapshot): void {
     const clientOwnsWait = this.awaitingClientWork
       && !this.clientContinuationAwaitingServer();
@@ -1519,13 +1467,6 @@ export class AgentChatSession implements ChatSession {
     }, this.runStallGraceMs());
   }
 
-  /**
-   * `waiting_for_client` names the protocol boundary, not permanent ownership.
-   * Once the current vault call's result or approval has been dispatched, the
-   * client has answered and the server owns the next state transition. Older
-   * settled calls cannot mask a newer approval or local execution because only
-   * the final current vault call is considered here.
-   */
   private clientContinuationAwaitingServer(): boolean {
     const active = this.active;
     if (!active || active.terminal) return false;
@@ -1553,11 +1494,6 @@ export class AgentChatSession implements ChatSession {
     this.runStallTimer = null;
   }
 
-  /**
-   * Authoritative content moved, so the run is demonstrably alive. A new
-   * synchronization alone must not count. Repeated snapshot reads during a stalled
-   * run must not reset the bound or hide the failure.
-   */
   private noteServerProgress(): void {
     const recoveringFromStall = this.stallRecovery !== null;
     this.stallRecovery = null;
@@ -1620,9 +1556,6 @@ export class AgentChatSession implements ChatSession {
         if (approval?.approved !== true) continue;
         if (isMutatingTool(tool.name) && !active.authorization.state(callId).decision) {
           if (active.origin === "recovered") {
-            // A completed local journal receipt can safely replay its result
-            // after reload. startLocalTool uses an inspect-only path here and
-            // fails closed before any new mutation when no receipt exists.
             this.startLocalTool(active, tool);
             continue;
           }
@@ -1719,10 +1652,6 @@ export class AgentChatSession implements ChatSession {
       });
       return false;
     }
-    // The assistant projection proves the decision is durable, not that the
-    // matching command acknowledgement reached this response stream. Keep the
-    // exact idempotent delivery until its explicit ACK arrives so a failed
-    // stream can safely replay it without re-running local work.
     return true;
   }
 
@@ -2041,10 +1970,6 @@ export class AgentChatSession implements ChatSession {
         errorText: "The vault action failed.",
       });
     }
-    // Local execution is complete before the continuation stream finishes.
-    // Keep that truth visible while the server acknowledges the result and
-    // resumes its own model loop; a vault tool is not still executing merely
-    // because later assistant content is streaming on the same HTTP request.
     active.projectionOwner.recordLocalResult(active.projection, call, presentationResult);
     active.executingToolIds.delete(call.callId);
     if (this.active?.token === active.token && !active.terminal) {
@@ -2247,7 +2172,6 @@ export class AgentChatSession implements ChatSession {
         pendingApprovalDeliveryCount: this.continuations.approvals.size,
       }, this.options.onIncidentCapture);
     } catch {
-      // Diagnostics are observational. Reading run facts cannot affect a run.
     }
   }
 
@@ -2330,7 +2254,6 @@ export class AgentChatSession implements ChatSession {
       try {
         callback(capture);
       } catch {
-        // The failed lifecycle still records even if capture projection fails.
       }
       this.recordLifecycle({
         code: "run_finished_failed",
@@ -2344,7 +2267,6 @@ export class AgentChatSession implements ChatSession {
         ...this.clientLatency.fields(requestId),
       });
     } catch {
-      // Preflight diagnostics cannot affect the user-visible failed result.
     }
   }
 
@@ -2382,7 +2304,6 @@ export class AgentChatSession implements ChatSession {
         },
       );
     } catch {
-      // Projection evidence is best effort and cannot affect terminal handling.
     }
   }
 
@@ -2456,11 +2377,7 @@ export class AgentChatSession implements ChatSession {
       kind: "terminal", turn: active.projection, terminal,
       elapsedMs: active.elapsedMs, tools: this.presentationFacts(active).tools, now: this.now(),
     });
-    // The projection's durable graph is deeply frozen; persistence shares it.
     const assistantMessage = history?.assistant as ChatMessage | undefined;
-    // One durable write per turn: terminal reconciliation writes the whole
-    // authoritative turn first, so the assistant save below is a no-op unless
-    // reconciliation was unavailable, deferred, or failed.
     await this.reconcileMessages(history, "terminal").catch(() => undefined);
     if (assistantMessage) {
       const durable = assistantMessage;
@@ -2511,12 +2428,6 @@ export class AgentChatSession implements ChatSession {
       result.kind === "failed" ? "server" : undefined,
     );
     if (terminal.outcome === "succeeded") {
-      // Credit balance is presentation metadata; the server remains the
-      // authority for admitting the next billed turn. A slow balance lookup
-      // must not keep an already-persisted terminal response mounted as active,
-      // hold the composer lock, or block detach/New Chat behind finalization.
-      // Start the refresh only after releasing the run so queued and user
-      // follow-ups can proceed, and contain either synchronous or async errors.
       void Promise.resolve()
         .then(() => this.options.refreshCredits?.("post_terminal", {
           requestId: active.requestId,
@@ -2573,9 +2484,6 @@ export class AgentChatSession implements ChatSession {
     const billingFailure = result.kind === "failed" ? result.error : null;
     this.active = null;
     if (billingFailure) {
-      // Queue the session-owned fresh read before the run consumer presents the
-      // same billing error. The callback itself cannot run until this stack has
-      // released `active`, and the view's generic refresh then joins it.
       this.refreshCreditsAfterBillingFailure(billingFailure, active);
     }
     active.resolve(result);
@@ -2656,9 +2564,6 @@ export class AgentChatSession implements ChatSession {
     });
     this.commitSnapshot(snapshot);
     this.completeActive(active, { kind: "failed", snapshot, error }, "client");
-    // Complete/release first so the session-owned billing refresh starts
-    // before AgentChatView's generic error presentation sees the same 402.
-    // The latter then joins the in-flight refresh instead of forcing another.
     this.reportLocalIssue(error);
   }
 
@@ -2683,13 +2588,6 @@ export class AgentChatSession implements ChatSession {
     return { kind: "failed", snapshot, error };
   }
 
-  /*
-   * Streamed frames arrive far faster than the 16 ms render window. The first
-   * frame of a burst is presented at once; later frames only mark the run due,
-   * and the projection is computed once when the window closes. A frame that
-   * a first-projection latency milestone is waiting on is presented at once,
-   * because that milestone must be measured while its frame is delivered.
-   */
   private publishActive(active: ActiveRun, immediate = false): void {
     if (this.active?.token !== active.token) return;
     if (immediate) {
@@ -2736,10 +2634,6 @@ export class AgentChatSession implements ChatSession {
   }
 
   private scheduleSnapshot(snapshot: AgentConversationSnapshot): void {
-    // Leading-edge throttle: the first snapshot of a burst paints with no
-    // added latency and the timer stays armed purely as the coalescing
-    // window for followers. A trailing debounce here would hold every first
-    // streamed token for a frame before anything reached the renderer.
     this.renderTimer = window.setTimeout(() => {
       this.renderTimer = null;
       const due = this.pendingActivePresentation;
@@ -2786,7 +2680,6 @@ export class AgentChatSession implements ChatSession {
     if (!history || !this.options.reconcileHistory) return Promise.resolve();
     const { key } = history;
     if (key === this.reconciledKey) return this.pendingReconcile;
-    // The cached graph is deeply frozen, so persistence shares it by reference.
     const durable = history.messages as readonly ChatMessage[];
     this.reconciledKey = key;
     const correlation = this.clientLatency.createHistorySyncCorrelation(historySyncKind, this.conversationId);
@@ -2861,6 +2754,6 @@ export class AgentChatSession implements ChatSession {
 
   private reportLocalIssue(error: unknown): void {
     try { this.options.reportError?.(error); }
-    catch { /* Error reporting is observational. */ }
+    catch {}
   }
 }

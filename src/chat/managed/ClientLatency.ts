@@ -68,7 +68,6 @@ type ClientLatencyOptions = Readonly<{
   onTransportSegmentSummary?: (event: AgentChatTransportSegmentSummaryEvent) => void;
 }>;
 
-/** Owns per-run timing correlation; diagnostics never grant execution authority. */
 export class ClientLatency {
   private readonly contexts = new Map<string, ClientLatencyContext>();
 
@@ -308,9 +307,6 @@ export class ClientLatency {
   }> {
     const context = this.contexts.get(requestId);
     if (!context || !Number.isFinite(observedAtMonotonicMs)) return {};
-    // Segment identity is intentionally opt-in. Multiple /turn streams for one
-    // logical request can overlap, so a global "last callback" pointer would
-    // let a late callback relabel DOM, paint, tool, or terminal milestones.
     const segment = commandSegmentOrdinal === undefined
       ? undefined
       : context.segments.get(commandSegmentOrdinal);
@@ -396,9 +392,6 @@ export class ClientLatency {
     const context = this.contexts.get(event.requestId);
     if (!context) return;
 
-    // A transport callback may carry an unknown or adversarial call ID. Only
-    // a locally started execution establishes the export ordinal; exact IDs
-    // can join that existing map but can never create a new ordinal here.
     const toolExecutionOrdinal = event.toolCallId
       ? context.toolExecutionOrdinals.get(event.toolCallId)
       : undefined;
@@ -546,7 +539,6 @@ export class ClientLatency {
       });
       this.options.onTransportSegmentSummary?.(safeEvent);
     } catch {
-      // Incident evidence is observational and cannot affect the run.
     }
   }
 

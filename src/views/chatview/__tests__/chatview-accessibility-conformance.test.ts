@@ -29,7 +29,6 @@ function setup() {
   return { parent, renderer, render, onAnnounce };
 }
 
-// Spec §6.3: exercise the public renderer, including restored and live turns.
 describe("ChatView conversation accessibility conformance", () => {
   afterEach(() => { document.body.empty(); jest.restoreAllMocks(); jest.useRealTimers(); });
 

@@ -17,7 +17,6 @@ export interface UiTabsHandle<T extends string = string> {
 
 let tabsInstance = 0;
 
-/** Owns tab ARIA, roving focus, keyboard behavior, and selected panel state. */
 export function createUiTabs<T extends string>(
   tablist: HTMLElement,
   bindings: readonly UiTabBinding<T>[],

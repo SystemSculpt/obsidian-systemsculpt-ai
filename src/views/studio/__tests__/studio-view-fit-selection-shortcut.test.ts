@@ -96,7 +96,6 @@ describe("SystemSculptStudioView fit-selection keyboard shortcut", () => {
       parent: Scope;
       keys: { key: string | null; modifiers: string[] | null; func: (event: KeyboardEvent) => unknown }[];
     };
-    // One catch-all binding: canvas shortcuts win, anything unhandled falls through to app.scope.
     expect(scope.parent).toBe(app.scope);
     expect(scope.keys).toHaveLength(1);
     const binding = scope.keys[0];

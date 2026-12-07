@@ -1,11 +1,6 @@
 import type { StudioEdge, StudioNodeCachePolicy, StudioNodeInstance, StudioProjectV1 } from "./types";
 import { isStudioVisualOnlyNodeKind } from "./StudioNodeKinds";
 
-/**
- * What one run will touch. `executeNodeIds` run (subject to by-inputs
- * caching); `providedNodeIds` are upstream nodes whose latest recorded
- * outputs feed the run without executing again.
- */
 export type StudioRunPlan = {
   project: StudioProjectV1;
   executeNodeIds: string[];
@@ -40,16 +35,6 @@ function normalizeEntries(project: StudioProjectV1, entryNodeIds?: string[]): st
   return scopedEntries;
 }
 
-/**
- * Plans a run. With no entry nodes the whole executable graph runs. With
- * entry nodes, those nodes run, and upstream nodes are walked only through
- * nodes that cache by inputs (cheap, deterministic, reused when unchanged).
- * An upstream node that never caches (generation, Codex, processes, notes,
- * datasets) is a boundary: it is never re-executed on the user's behalf; its
- * latest recorded outputs are provided instead, and nothing beyond it is
- * touched. "Run" on a video card therefore never regenerates the image that
- * feeds it.
- */
 export function planStudioRun(
   project: StudioProjectV1,
   entryNodeIds: string[] | undefined,

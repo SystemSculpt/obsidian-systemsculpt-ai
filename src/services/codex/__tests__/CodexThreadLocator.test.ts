@@ -4,7 +4,6 @@ const THREAD = '0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
 const FOLDER = '.obsidian/plugins/systemsculpt-ai';
 const chat = (n: number) => `conversation_${String(n).padStart(32, '0')}`;
 
-/** In-memory vault adapter shaped like Obsidian's: vault-relative paths, list returns full child paths. */
 function host(files: Record<string, string> = {}, configDir = '.obsidian') {
   const store = new Map(Object.entries(files)), folders = new Set<string>();
   const parent = (path: string) => path.slice(0, path.lastIndexOf('/'));

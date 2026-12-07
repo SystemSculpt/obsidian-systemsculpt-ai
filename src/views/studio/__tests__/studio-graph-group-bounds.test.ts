@@ -62,7 +62,6 @@ describe("computeStudioGraphGroupBounds", () => {
       shapeIds: ["s1"],
     });
 
-    // The node anchors the top-left; the shape's far corner sets the extent.
     expect(bounds?.left).toBe(80);
     expect(bounds?.top).toBe(82);
     expect(bounds?.width).toBe(740);

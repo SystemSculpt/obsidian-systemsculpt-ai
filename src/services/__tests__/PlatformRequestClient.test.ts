@@ -781,7 +781,6 @@ describe("PlatformRequestClient", () => {
       let fetchSignal: AbortSignal | undefined;
       global.fetch = jest.fn(async (_url: string | URL | Request, init?: RequestInit) => {
         fetchSignal = init?.signal ?? undefined;
-        // The headers arrive at once; the body never does.
         return new Response(new ReadableStream<Uint8Array>({
           start(body) {
             fetchSignal?.addEventListener("abort", () => body.error(new DOMException("aborted", "AbortError")));
@@ -827,7 +826,6 @@ describe("PlatformRequestClient", () => {
         await expect(response.json()).resolves.toEqual({ status: "processing" });
       }
 
-      // No finished request stays reachable from the long-lived signal.
       expect(getEventListeners(controller.signal, "abort")).toHaveLength(0);
       controller.abort();
       expect(fetchSignals.some((signal) => signal.aborted)).toBe(false);
@@ -873,7 +871,6 @@ describe("PlatformRequestClient", () => {
       });
 
       const finished = await openStream();
-      // A streaming deadline bounds only the headers; the open body outlives it.
       await jest.advanceTimersByTimeAsync(10_000);
       expect(getEventListeners(controller.signal, "abort")).toHaveLength(1);
       finishBody();
@@ -915,7 +912,6 @@ describe("PlatformRequestClient", () => {
       expect(await settled(direct)).toBe("pending");
       expect(await settled(buffered)).toBe("pending");
       expect(jest.getTimerCount()).toBe(0);
-      // The stream keeps the caller's own signal, so cancel still reaches it.
       expect(global.fetch).toHaveBeenCalledWith(
         "https://systemsculpt.com/api/plugin/agent/turn",
         expect.objectContaining({ signal: controller.signal }),

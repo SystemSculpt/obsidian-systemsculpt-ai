@@ -1,6 +1,5 @@
 import type { Workspace } from "obsidian";
 
-/** Observe the leaf, not the active tab or focused window: split panes can both be shown. */
 export function observeLeafVisibility(
   root: HTMLElement,
   workspace: Workspace,

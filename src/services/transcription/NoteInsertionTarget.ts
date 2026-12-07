@@ -3,11 +3,6 @@ import { MarkdownView } from "obsidian";
 
 export type TranscriptionInsertionValidator = () => boolean;
 
-/**
- * The exact Markdown surface that initiated a transcription. Keeping each
- * identity lets long-running work distinguish a backgrounded note from a
- * different file later opened in the same leaf and editor instance.
- */
 export interface NoteInsertionTarget {
   readonly leaf: WorkspaceLeaf | null;
   readonly view: MarkdownView | null;

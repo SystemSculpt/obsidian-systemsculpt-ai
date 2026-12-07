@@ -3,14 +3,8 @@ import { getDevelopmentBuildIdentity } from "./DevelopmentBuildIdentity";
 import { sha256HexFromArrayBuffer } from "../../utils/sha256";
 
 const SHA256_DIGEST = /^[a-f0-9]{64}$/;
-/** Device-local memo of the last hashed bundle, keyed by its file stat. */
 const BUILD_ID_CACHE_KEY = "systemsculpt-ai:loaded-bundle-identity-v2";
 
-/**
- * The memo key. ctime changes whenever the file's metadata or bytes are
- * written, so a same-size bundle restored with its old mtime still misses;
- * an inode is included where the adapter exposes one.
- */
 type BundleStat = Readonly<{ mtime: number; ctime: number; size: number; ino: number | null }>;
 type CachedBuildId = BundleStat & Readonly<{ path: string; digest: string }>;
 
@@ -43,7 +37,6 @@ async function statBundle(app: App, path: string): Promise<BundleStat | null> {
   }
 }
 
-/** Vault-scoped localStorage exists from Obsidian 1.8.7; older hosts always hash. */
 function readCachedBuildId(app: App, path: string, stat: BundleStat): string | null {
   try {
     if (requireApiVersion("1.8.7")) {
@@ -57,7 +50,6 @@ function readCachedBuildId(app: App, path: string, stat: BundleStat): string | n
       ) return cached.digest;
     }
   } catch {
-    // An unreadable memo only means the bundle is hashed again.
   }
   return null;
 }
@@ -66,22 +58,9 @@ function writeCachedBuildId(app: App, value: CachedBuildId): void {
   try {
     if (requireApiVersion("1.8.7")) app.saveLocalStorage(BUILD_ID_CACHE_KEY, value);
   } catch {
-    // The memo only saves the next launch a read; hashing stays authoritative.
   }
 }
 
-/**
- * Returns the identity of the installed main.js bytes at agent bootstrap.
- * Development sync manifests record the expected digest, but every install is
- * independently read from the active plugin directory and hashed.
- *
- * A release install's digest is memoized per device by the bundle's mtime,
- * ctime, size, and inode where exposed, so an unchanged install is not
- * re-read and re-hashed at every launch (#343). The memo is written only when
- * the stat is identical before and after the read. A development install is
- * always re-read and hashed, because its manifest comparison must verify the
- * bytes actually installed.
- */
 export async function getLoadedPluginBuildId(
   app: App,
   manifest: PluginManifest,

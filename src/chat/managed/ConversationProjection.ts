@@ -414,8 +414,6 @@ function projectRun(
     label = "Waiting for approval";
     waitingReason = "approval";
   } else if (runStalled) {
-    // Synchronization is healthy, but the server has sent no run progress.
-    // Keep the run open because only the server may end it.
     phase = "retrying";
     label = "Still waiting on the server";
   } else if (active.executingToolIds.size > 0) {
@@ -520,8 +518,6 @@ function durableTool(
   const state = tool.part.state;
   if (!isAuthoritativeTerminalToolPart(tool.part)) return null;
   if (state === "output-available") {
-    // The saved chat keeps a bounded copy; the server holds the full result.
-    // Being a new graph, it can be frozen without touching the live output.
     const result = durableToolResult(safeToolResult(
       outputAsToolResult(toolOutput(tool.part)),
       tool,
@@ -681,10 +677,6 @@ function durableTerminalMetadata(
   };
 }
 
-/**
- * Validated terminal presentation data carried by an assistant wire sequence,
- * whether folded into a streamed message or stored as a marker sibling.
- */
 function sequenceTerminalMetadata(
   sequence: readonly WireMessage[],
   rootMessageId: string | null,
@@ -774,8 +766,6 @@ function hasDurableAssistantContent(
   messages: readonly Immutable<ChatMessage>[],
   rootMessageId: string,
 ): boolean {
-  // durableServerHistory emits only user and assistant messages. It mirrors
-  // tool parts into tool_calls and text parts into the string content field.
   const rootIndex = messages.findIndex((message) =>
     message.role === "user" && message.message_id === rootMessageId);
   if (rootIndex < 0) return false;
@@ -790,19 +780,6 @@ function hasDurableAssistantContent(
   return false;
 }
 
-/**
- * Build the terminal-only durability view of authoritative history.
- *
- * The server can legitimately finish after accepting a client tool result
- * while its last assistant snapshot still contains only the original
- * `input-available` part (or an SDK `preliminary` echo). Live projection keeps
- * the locally settled result visible from ProjectionRun, but persistence otherwise
- * consumes that stale wire part and drops the tool on save/reconcile.
- *
- * Only the exact vault call that executed locally may be upgraded. A final
- * wire outcome remains authoritative, server-owned tools are never touched,
- * and the stored execution identity must still match the current request.
- */
 function overlayCompletedLocalToolResults(
   messages: readonly WireMessage[],
   active: Pick<
@@ -850,14 +827,6 @@ function overlayCompletedLocalToolResults(
   });
 }
 
-/**
- * Reinstate the streamed assistant tail of an interrupted run into the final
- * durable projection. A durable session snapshot built between cancellation
- * and the server's terminal fold can omit content that already streamed;
- * finalization is the last owner able to keep that content durable. When the
- * projection carries no run-terminal part, the terminal is folded into the
- * restored tail so restored history still knows the turn ended early.
- */
 function restoreInterruptedTurnTail(
   messages: readonly WireMessage[],
   active: Pick<ProjectionRun, "turnId" | "streamedTurnMessages">,
@@ -924,7 +893,6 @@ export type ProjectionTurn = Readonly<{
   origin: "submitted" | "recovered";
 }>;
 
-/** Immutable display evidence, never an executable approval capability. */
 export type ToolPresentationFact = Readonly<{
   call: LocalToolCall;
   identityConfirmed: boolean;
@@ -956,16 +924,10 @@ export type HistoryProjection = Readonly<{
   assistant?: Immutable<ChatMessage>;
 }>;
 
-/**
- * Freeze a freshly built durable graph in place. It borrows no objects from
- * the wire or from local results (tool results are bounded copies), so no
- * whole-graph copy is needed.
- */
 function immutableHistory<T>(value: T): Immutable<T> {
   return deepFreeze(value) as Immutable<T>;
 }
 
-/** Wire messages are deeply frozen, so equal references need no walk. */
 function sameWireMessages(
   left: readonly WireMessage[],
   right: readonly WireMessage[],
@@ -1012,11 +974,6 @@ type ProjectionRun = Omit<RunPresentation, "executingToolIds"> & {
   readonly localResults: TurnState["localResults"];
 };
 
-/*
- * Tool inputs arrive deeply frozen from the wire and keep their identity while
- * other parts stream, so a key is built once per input and call instead of
- * canonicalizing every input again on each presented frame.
- */
 const actionKeys = new WeakMap<object, Map<string, string>>();
 
 function actionKey(call: LocalToolCall): string {
@@ -1052,18 +1009,8 @@ function localResultMatches(run: Pick<ProjectionRun, "localResults">, tool: Loca
     && canonicalAgentToolInput(call.input) === canonicalAgentToolInput(tool.input);
 }
 
-/**
- * History keys name a durable history value. One counter for the module, so a run that
- * finishes on a projection replaced by a reconnect can never repeat the new projection's key.
- */
 let historyRevision = 0;
 
-/**
- * The readable local copy of one managed conversation. Authority is never
- * augmented: optimistic roots, interrupted tails and settled vault results
- * belong only to presentation. Execution, delivery and persistence remain in
- * the session; callers cannot mutate this owner's retained turn state.
- */
 export class ConversationProjection {
   private authority: readonly WireMessage[] = Object.freeze([]);
   private presentation: readonly WireMessage[] = Object.freeze([]);
@@ -1125,11 +1072,6 @@ export class ConversationProjection {
     }));
   }
 
-  /**
-   * Turn evidence for one message source. The tool analysis is computed only
-   * when a caller reads a tool field, so per-frame terminal and assistant
-   * checks never canonicalize the turn's tools.
-   */
   public inspect(
     turn: ProjectionTurn,
     source: "presentation" | "authoritative" = "presentation",
@@ -1221,9 +1163,6 @@ export class ConversationProjection {
       : "";
     const previous = this.lastHistory;
     let value: HistoryProjection;
-    // The key is a revision, not a serialization: equal wire content reuses
-    // the previous value and its key, so the session skips a redundant write
-    // without holding a whole-transcript string.
     if (previous && previous.durationKey === durationKey
       && sameWireMessages(previous.source, messages)) {
       value = previous.value;
@@ -1269,8 +1208,6 @@ export class ConversationProjection {
     const sequence = currentTurnMessages(messages, state.turn.turnId);
     const targets = collectClientToolTargets(sequence);
     const tools = canonicalTools(sequence, targets);
-    // Keep every identity occurrence. Display canonicalization may select a
-    // later/stronger part, but must never hide conflicting execution evidence.
     const requests: LocalToolCall[] = [];
     const bindings: ToolBinding[] = [];
     for (const message of sequence) {
@@ -1325,8 +1262,6 @@ export class ConversationProjection {
         ...(fact.decision ? { decision: Object.freeze({ ...fact.decision }) } : {}),
       });
       actionFacts.set(key, stored);
-      // Retain confirmed display evidence for interrupted tails, never each
-      // transient server-tool input fragment observed during streaming.
       if (retainFacts) {
         if (fact.identityConfirmed) state.actionFacts.set(key, stored);
         else state.actionFacts.delete(key);

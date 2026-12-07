@@ -11,9 +11,6 @@ type ReloadView = {
 };
 type ReloadEntry = { leaf: WorkspaceLeaf; state: ViewState; editing: StudioEditingSnapshot | null; active: boolean };
 type ReloadState = { entries: ReloadEntry[]; ready: Promise<unknown>; restoring: boolean };
-// The App outlives a plugin module reload. A module-local WeakMap would lose
-// this handoff at the exact moment it is needed. Nothing is synced to a vault
-// or persisted into another device's workspace layout.
 const RELOAD = Symbol.for("systemsculpt.studio.reload.v1");
 type ReloadApp = App & { [RELOAD]?: ReloadState };
 
@@ -45,8 +42,6 @@ export async function restoreStudioReloadState(app: App): Promise<void> {
       const leaves = new Set<WorkspaceLeaf>();
       app.workspace.iterateAllLeaves(leaf => { leaves.add(leaf); });
       let leaf = entry.leaf;
-      // A user may open another file while the reload is underway. Preserve
-      // that action instead of replacing their new content with an old tab.
       if (!leaves.has(leaf) || !["empty", SYSTEMSCULPT_STUDIO_VIEW_TYPE].includes(leaf.getViewState().type)) leaf = app.workspace.getLeaf("tab");
       await leaf.setViewState(entry.state);
       const view = leaf.view as unknown as ReloadView;

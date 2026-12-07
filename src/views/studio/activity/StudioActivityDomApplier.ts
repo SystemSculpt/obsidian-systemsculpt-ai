@@ -2,27 +2,22 @@ import { isLiveActivityPhase, isSettledActivityPhase, type StudioActivityPhase, 
 import { updateStudioActivityBadge } from "./StudioActivityBadge";
 import type { StudioActivitySnapshot } from "./StudioActivityProjector";
 
-/** Runtime CSS contract written here and read by views/studio/activity.css. */
 const STUDIO_ACTIVITY_PROGRESS_PROPERTY = "--ss-activity-progress";
 
 export type StudioEdgeActivityUpdate = Readonly<{ phase: StudioEdgeActivityPhase; pulse: boolean }>;
 
-/** The live canvas lookups; StudioGraphInteractionEngine satisfies this directly. */
 export type StudioActivityDomTargets = Readonly<{
   getNodeElement: (nodeId: string) => HTMLElement | null;
   getPortElement: (nodeId: string, direction: "in" | "out", portId: string) => HTMLElement | null;
-  /** Cables live in the SVG layer the connection engine owns. */
   setEdgeActivity: (edges: ReadonlyMap<string, StudioEdgeActivityUpdate>) => void;
 }>;
 
 const pulseCleanups = new WeakMap<Element, () => void>();
 
-/** One-shot transition emphasis; cleared when its own decoration ends. */
 export function pulseStudioActivityElement(el: HTMLElement | SVGElement, kind: string): void {
   pulseCleanups.get(el)?.();
   if (el.dataset.activityPulse) {
     delete el.dataset.activityPulse;
-    // Restart the animation when the same pulse fires twice in a row.
     void (el as HTMLElement).offsetWidth;
   }
   el.dataset.activityPulse = kind;
@@ -40,12 +35,6 @@ export function pulseStudioActivityElement(el: HTMLElement | SVGElement, kind: s
   el.addEventListener("animationend", finish);
 }
 
-/**
- * Writes a node's activity onto its card. Shared by the card renderer (first
- * paint) and the applier (in-place updates) so both paths produce identical
- * DOM: `data-activity`, `aria-busy`, the progress custom property, and the
- * badge row contents.
- */
 export function applyStudioNodeActivity(
   nodeEl: HTMLElement,
   activity: StudioNodeActivity,
@@ -66,11 +55,6 @@ export function applyStudioNodeActivity(
   if (options?.pulse) pulseStudioActivityElement(nodeEl, activity.phase);
 }
 
-/**
- * Patches activity into the live graph DOM without rebuilding it. Remembers
- * the last phase per node and cable so transition pulses fire once, on a real
- * change, and never replay after a structural re-render.
- */
 export class StudioActivityDomApplier {
   private readonly nodePhases = new Map<string, StudioActivityPhase>();
   private readonly edgePhases = new Map<string, StudioEdgeActivityPhase>();
@@ -116,7 +100,6 @@ export class StudioActivityDomApplier {
     }
   }
 
-  /** Forget transition memory, e.g. when another project opens. */
   reset(): void {
     this.nodePhases.clear();
     this.edgePhases.clear();

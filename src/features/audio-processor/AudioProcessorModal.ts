@@ -198,7 +198,6 @@ export class AudioProcessorModal extends StandardModal {
     this.renderYouTubeStatus();
   }
 
-  /** YouTube API Services Developer Policies III.A.1-2: shown before use. */
   private renderYouTubeLegalLine(container: HTMLElement): void {
     const line = container.createDiv({
       cls: "ss-audio-processor__field-hint ss-audio-processor__youtube-legal",

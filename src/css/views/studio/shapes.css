@@ -1,26 +1,13 @@
-/* ------------------------------------------------------------------ *
- * Diagram layer — shapes and the arrows between them.
- *
- * This is the tldraw half of Studio and it shares nothing with the node
- * graph but the canvas: no card chrome, no ports, no status row. A shape IS
- * its drawn outline — an SVG path, not a CSS border, because a diamond, a
- * cylinder and a folded note are shapes a border can never draw. An arrow
- * runs border to border between two shapes.
- * ------------------------------------------------------------------ */
 .ss-studio-shapes-layer {
   position: absolute;
   inset: 0;
-  /* Above the graph's edges (z 1 in workspace.css), below its node cards (z 2). */
   z-index: 1;
-  /* The layer is a pass-through; only shapes and arrow hit paths take input. */
   pointer-events: none;
 }
 
 .ss-studio-shape-arrows-layer {
   position: absolute;
   inset: 0;
-  /* The infinite graph world is a zero-sized coordinate origin. SVG needs a
-   * nonzero viewport to paint; overflow exposes arrows at any world position. */
   width: 1px;
   height: 1px;
   overflow: visible;
@@ -34,13 +21,9 @@
   padding: var(--ss-space-2);
   cursor: grab;
   pointer-events: auto;
-  /* Scopes the label's stacking lift to this shape, so a label can only cover
-   * its own outline and never an overlapping neighbour's. */
   isolation: isolate;
 }
 
-/* The outline is painted behind the label and never takes the pointer: the
- * shape's own box stays the hit target, so a thin diamond is still grabbable. */
 .ss-studio-shape-outline {
   position: absolute;
   inset: 0;
@@ -55,7 +38,6 @@
   stroke-linejoin: round;
 }
 
-/* Cylinder rim and sticky-note fold: interior lines, never filled. */
 .ss-studio-shape-outline-detail {
   fill: none;
   stroke: var(--ss-ink-muted);
@@ -79,45 +61,25 @@
   stroke-width: 2;
 }
 
-/* Label inset per kind: a diamond and a hexagon lose their corners, and a
- * cylinder loses the band its rim occupies.
- *
- * Never express these as percentage padding on the shape. Percentage padding
- * resolves against the containing block's inline size, and a shape is
- * absolutely positioned inside .ss-studio-shapes-layer, whose size has
- * nothing to do with the shape (inside the zero-sized graph world it is 0px,
- * so the inset vanished). A percentage on the label resolves against the
- * shape's content box, so it does mean "a fraction of the shape". */
 .ss-studio-shape[data-shape="cylinder"] {
-  /* Fixed, because the rim is a fixed-height band: cylinderOutline caps its
-   * ry at 26px however tall the shape gets. */
   padding-block: var(--ss-space-5) var(--ss-space-3);
 }
 
 .ss-studio-shape[data-shape="diamond"] .ss-studio-shape-label {
-  /* The largest rectangle that fits inside a diamond is half its width and
-   * half its height. A diamond narrows above and below its centre, so a label
-   * taller than that would cross the slanted edges: it is clipped instead. */
   max-width: 50%;
   max-height: 50%;
   overflow: hidden;
 }
 
-/* While editing, the whole text stays reachable: it scrolls inside the
- * diamond instead of being clipped, and the caret scrolls with it. */
 .ss-studio-shape[data-shape="diamond"] .ss-studio-shape-label.is-editing {
   overflow-y: auto;
 }
 
 .ss-studio-shape[data-shape="hexagon"] .ss-studio-shape-label {
-  /* hexagonOutline cuts 22% off each side, leaving a 56% flat top and bottom. */
   max-width: 56%;
 }
 
 .ss-studio-shape-label {
-  /* The outline is absolutely positioned, so it paints after the label's
-   * in-flow content no matter which one the DOM builds first. Its body fill is
-   * opaque, so without a stacking lift here every shape hides its own text. */
   position: relative;
   z-index: 1;
   max-width: 100%;
@@ -130,8 +92,6 @@
   pointer-events: none;
 }
 
-/* In-place editing: the label element itself is contenteditable, so it must
- * take the pointer and show a caret while every canvas gesture stays out. */
 .ss-studio-shape-label.is-editing,
 .ss-studio-shape-arrow-label.is-editing {
   pointer-events: auto;
@@ -143,10 +103,8 @@
   box-shadow: none;
 }
 
-/* Corner handles, rendered only while the shape is selected. */
 .ss-studio-shape-handle {
   position: absolute;
-  /* Above the label, so a handle is never buried under long text. */
   z-index: 2;
   width: 10px;
   height: 10px;
@@ -180,7 +138,6 @@
   cursor: nwse-resize;
 }
 
-/* Arrows: a border-to-border connector with a solid triangular head. */
 .ss-studio-shape-arrow-line {
   fill: none;
   stroke: var(--ss-studio-link-stroke);
@@ -219,8 +176,6 @@
   fill: var(--ss-accent);
 }
 
-/* Arrow label: an HTML chip centered on the line's midpoint. It backs itself
- * with the surface color so the text never fights the stroke under it. */
 .ss-studio-shape-arrow-label {
   position: absolute;
   transform: translate(-50%, -50%);
@@ -239,7 +194,6 @@
   cursor: default;
 }
 
-/* An empty label has no chip to show — unless it is the one being typed in. */
 .ss-studio-shape-arrow-label:empty:not(.is-editing) {
   display: none;
 }
@@ -254,12 +208,9 @@
   stroke-width: 2.2;
   stroke-dasharray: 6 6;
   stroke-linecap: round;
-  /* The preview ends under the cursor; it must never become the drop target. */
   pointer-events: none;
 }
 
-/* A tool is armed: the canvas is in draw/connect mode, so the pointer reads
- * as a crosshair over the surfaces that tool acts on. */
 .ss-studio-graph-viewport.is-arrow-tool .ss-studio-shape,
 .ss-studio-graph-viewport.is-arrow-tool .ss-studio-node-card,
 .ss-studio-graph-viewport.is-arrow-tool .ss-studio-node-card *,
@@ -268,8 +219,6 @@
   cursor: crosshair;
 }
 
-/* Live freeform draw preview: canvas-space geometry written inline by the
- * draw gesture, so it tracks the pointer under any zoom. */
 .ss-studio-shape-draw-preview {
   position: absolute;
   z-index: 5;

@@ -128,7 +128,6 @@ describe("StudioShapeController canvas-wide selection", () => {
     selection.replace("node", ["n2"]);
     controller.select({ type: "shape", id: "s2" }, { additive: true });
     expect(controller.getSelectedShapeIds()).toEqual(["s1", "s2"]);
-    // Additive picks never touch the node half of the selection.
     expect([...selection.ids("node")]).toEqual(["n2"]);
 
     controller.select({ type: "shape", id: "s2" }, { additive: true });
@@ -141,7 +140,6 @@ describe("StudioShapeController canvas-wide selection", () => {
     controller.select({ type: "shape", id: "s1" });
     controller.select({ type: "shape", id: "s2" }, { additive: true });
     selection.replace("node", ["n1"]);
-    // The production layer selects on plain pointerdown before starting a drag.
     controller.layerOptions().onSelect({ type: "shape", id: "s1" }, { additive: false });
     expect(controller.getSelectedShapeIds()).toEqual(["s1", "s2"]);
     expect([...selection.ids("node")]).toEqual(["n1"]);
@@ -185,7 +183,6 @@ describe("StudioShapeController canvas-wide selection", () => {
     expect(project.diagram?.arrows[0].label).toBe("handoff");
     expect(host.requestRender).toHaveBeenCalledTimes(1);
 
-    // A no-op value never re-renders.
     controller.layerOptions().onArrowLabelChange("a1", "handoff");
     expect(host.requestRender).toHaveBeenCalledTimes(1);
   });
@@ -199,7 +196,6 @@ describe("StudioShapeController canvas-wide selection", () => {
 
     expect(host.commitMutation).toHaveBeenCalledTimes(1);
     expect(project.diagram?.shapes.map((entry) => entry.id)).toEqual(["s2"]);
-    // s1's arrow leaves with it.
     expect(project.diagram?.arrows).toEqual([]);
     expect(controller.hasSelection()).toBe(false);
   });

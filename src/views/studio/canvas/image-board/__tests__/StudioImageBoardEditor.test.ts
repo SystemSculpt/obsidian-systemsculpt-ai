@@ -160,7 +160,6 @@ describe("in-place image editor", () => {
     input.value = "top text";
     input.dispatchEvent(new Event("input", { bubbles: true }));
 
-    // The caption spans the image at the height that was clicked.
     const text = layers()[1];
     expect(text).toMatchObject({ kind: "text", text: "top text", style: "meme", color: "#ffffff", align: "center" });
     expect(text.x).toBeCloseTo(0.05, 6);
@@ -178,7 +177,6 @@ describe("in-place image editor", () => {
 
     expect(layers().map((layer) => layer.kind)).toEqual(["base"]);
     expect(stage.querySelector("textarea")).toBeNull();
-    // Neither the empty box nor its removal is a step of its own.
     expect(commits).toEqual([
       { mode: "discrete", captureHistory: false },
       { mode: "discrete", captureHistory: false },
@@ -210,12 +208,10 @@ describe("in-place image editor", () => {
     drag(stage, [200, 30]);
     const withEmptyCaption = JSON.parse(JSON.stringify(store)) as Record<string, StudioJsonValue>;
 
-    // Something else changes while the caption is still being typed into: it stays.
     editor.syncNode(nodeWith(withEmptyCaption));
     expect(stage.querySelector("textarea")).not.toBeNull();
     expect(stage.querySelector(".ss-studio-image-board__selection")!.classList.contains("is-visible")).toBe(true);
 
-    // Typed into, then undone back to the empty box with nobody typing.
     const input = stage.querySelector<HTMLTextAreaElement>('[data-testid="studio.image.text-input"]')!;
     input.value = "top";
     input.dispatchEvent(new Event("input", { bubbles: true }));
@@ -224,7 +220,6 @@ describe("in-place image editor", () => {
     Object.assign(store, withEmptyCaption);
     editor.syncNode(nodeWith(store));
 
-    // Nothing invisible is left selected or open, and the next edit saves the board without it.
     expect(stage.querySelector("textarea")).toBeNull();
     expect(stage.querySelector(".ss-studio-image-board__selection")!.classList.contains("is-visible")).toBe(false);
     button("studio.image.tool.rect").click();
@@ -245,7 +240,6 @@ describe("in-place image editor", () => {
     input.dispatchEvent(new Event("input", { bubbles: true }));
     input.setSelectionRange(3, 3);
 
-    // Another window on the same project rewrites the caption.
     const elsewhere = JSON.parse(JSON.stringify(store).replace('"top"', '"top text, edited"')) as Record<string, StudioJsonValue>;
     Object.assign(store, elsewhere);
     editor.syncNode(nodeWith(store));
@@ -307,7 +301,6 @@ describe("in-place image editor", () => {
     const before = commits.length;
 
     editor.dispose();
-    // Removing a focused field blurs it; the caption's deferred clean-up must not run.
     input.dispatchEvent(new FocusEvent("blur"));
     await new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -352,7 +345,6 @@ describe("in-place image editor", () => {
 
     expect(layers()[1].x).toBeCloseTo(0.35, 6);
     expect(layers()[1].y).toBeCloseTo(0.35, 6);
-    // Only the first commit of the drag opens a history entry.
     expect(commits.filter((options) => options?.captureHistory === true)).toHaveLength(1);
     expect(commits.every((options) => options?.mode === "continuous")).toBe(true);
   });
@@ -362,7 +354,6 @@ describe("in-place image editor", () => {
     button("studio.image.tool.rect").click();
     drag(stage, [100, 50], [300, 150]);
 
-    // Centre is (200, 100): grab straight above it and swing to the right.
     drag(stage.querySelector('[data-board-handle="rotate"]')!, [200, 20], [260, 60], [300, 100]);
     expect(layers()[1].rotation).toBe(90);
 
@@ -398,13 +389,11 @@ describe("in-place image editor", () => {
     button("studio.image.tool.redact").click();
     drag(stage, [40, 80], [140, 120]);
 
-    // Drawn a couple of pixels off: the new box takes the first one's top and bottom.
     button("studio.image.tool.redact").click();
     drag(stage, [200, 82], [300, 117]);
     expect(layers()[2]).toMatchObject({ kind: "redact", x: 0.5, y: 0.4 });
     expect(layers()[2].height).toBeCloseTo(0.2, 9);
 
-    // Dragged to within reach of the first box, it lands flush against it.
     pointer(stage, "pointerdown", 250, 100);
     pointer(window, "pointermove", 193, 101);
     await new Promise((resolve) => setTimeout(resolve, 40));
@@ -416,7 +405,6 @@ describe("in-place image editor", () => {
     expect(guide("vertical").classList.contains("is-visible")).toBe(false);
     expect(guide("horizontal").classList.contains("is-visible")).toBe(false);
 
-    // Pulled away and resized back: the dragged edge stops on the neighbour's.
     drag(stage, [190, 100], [290, 100]);
     expect(layers()[2].x).toBeCloseTo(0.6, 9);
     drag(stage.querySelector('[data-board-handle="w"]')!, [240, 100], [144, 100]);
@@ -429,13 +417,11 @@ describe("in-place image editor", () => {
     button("studio.image.tool.redact").click();
     drag(stage, [40, 80], [140, 120]);
 
-    // An outline dragged to the same spot is not pulled onto the blur box's edge.
     button("studio.image.tool.rect").click();
     drag(stage, [200, 20], [300, 60]);
     drag(stage, [201, 40], [144, 40]);
     expect(layers()[2].x).toBeCloseTo(0.3575, 9);
 
-    // Nor is a blur box once it has been turned.
     button("studio.image.tool.redact").click();
     drag(stage, [200, 140], [300, 180]);
     drag(stage.querySelector('[data-board-handle="rotate"]')!, [250, 110], [290, 130], [300, 160]);
@@ -451,14 +437,12 @@ describe("in-place image editor", () => {
     expect(button("studio.image.tool.magnify").getAttribute("aria-pressed")).toBe("true");
     expect(toolbar.querySelector(".ss-studio-image-board-toolbar__hint")!.textContent).toContain("enlarge");
 
-    // Mark 40×20 px of the 400×200 stage.
     pointer(stage, "pointerdown", 180, 110);
     pointer(window, "pointermove", 220, 130);
     await new Promise((resolve) => setTimeout(resolve, 40));
     expect(stage.querySelector<HTMLElement>(".ss-studio-image-board__draft")!.dataset.tool).toBe("magnify");
     pointer(window, "pointerup", 220, 130);
 
-    // The area is exactly what was marked; the lens is twice its size, straight above it.
     const lens = layers()[1];
     expect(lens).toMatchObject({ kind: "magnify", shape: "rect", color: "#ffe600", rotation: 0 });
     if (lens.kind !== "magnify") throw new Error("expected a lens");
@@ -473,7 +457,6 @@ describe("in-place image editor", () => {
     expect(button("studio.image.tool.select").getAttribute("aria-pressed")).toBe("true");
     expect(button("studio.image.lens-zoom.2x").getAttribute("aria-pressed")).toBe("true");
 
-    // With the lens selected, its area is marked on the picture too.
     const area = stage.querySelector<HTMLElement>(".ss-studio-image-board__lens-area")!;
     expect(area.classList.contains("is-visible")).toBe(true);
     expect(parseFloat(area.style.left)).toBeCloseTo(50, 6);
@@ -491,14 +474,12 @@ describe("in-place image editor", () => {
     button("studio.image.tool.magnify").click();
     drag(stage, [180, 110], [220, 130]);
 
-    // The lens sits at (160–240, 56–96): drag it to the top right corner.
     drag(stage, [200, 76], [300, 46]);
     expect(lens().x).toBeCloseTo(0.65, 9);
     expect(lens().y).toBeCloseTo(0.13, 9);
     expect(lens().source.x).toBeCloseTo(0.45, 9);
     expect(lens().source.y).toBeCloseTo(0.55, 9);
 
-    // Now drag the area itself: the lens does not move, it just looks somewhere else.
     drag(stage, [200, 120], [120, 150]);
     expect(lens().source.x).toBeCloseTo(0.25, 9);
     expect(lens().source.y).toBeCloseTo(0.7, 9);
@@ -506,7 +487,6 @@ describe("in-place image editor", () => {
     expect(lens().x).toBeCloseTo(0.65, 9);
     expect(lens().y).toBeCloseTo(0.13, 9);
 
-    // Deselected, the area still leads back to its lens.
     drag(stage, [20, 20]);
     expect(stage.querySelector(".ss-studio-image-board__selection")!.classList.contains("is-visible")).toBe(false);
     drag(stage, [120, 150]);
@@ -527,21 +507,17 @@ describe("in-place image editor", () => {
     drag(stage, [180, 110], [220, 130]);
     commits.length = 0;
 
-    // Missed a bit on the right and below: pull the corner out to (240, 140).
     drag(areaHandle("se"), [220, 130], [230, 135], [240, 140]);
     expect(lens().source.x).toBeCloseTo(0.45, 9);
     expect(lens().source.y).toBeCloseTo(0.55, 9);
     expect(lens().source.width).toBeCloseTo(0.15, 9);
     expect(lens().source.height).toBeCloseTo(0.15, 9);
-    // Still twice the size. Sitting above its area, the lens grows upwards and
-    // to both sides: its lower edge stays the same 14 px clear of the area.
     expect(lens().width).toBeCloseTo(0.3, 9);
     expect(lens().height).toBeCloseTo(0.3, 9);
     expect(lens().x + lens().width / 2).toBeCloseTo(0.5, 9);
     expect(lens().y + lens().height).toBeCloseTo(0.48, 9);
     expect(commits.filter((options) => options?.captureHistory === true)).toHaveLength(1);
 
-    // The opposite corner moves on its own; the one just set stays put.
     drag(areaHandle("nw"), [180, 110], [170, 100]);
     expect(lens().source.x).toBeCloseTo(0.425, 9);
     expect(lens().source.y).toBeCloseTo(0.5, 9);
@@ -549,15 +525,12 @@ describe("in-place image editor", () => {
     expect(lens().source.y + lens().source.height).toBeCloseTo(0.7, 9);
     expect(lens().width / lens().source.width).toBeCloseTo(2, 9);
     expect(lens().height / lens().source.height).toBeCloseTo(2, 9);
-    // The area's top edge came 10 px closer; the lens moved up to keep its distance.
     expect(lens().source.y - (lens().y + lens().height)).toBeCloseTo(0.07, 9);
-    // An edge moves alone, whatever the pointer does along it.
     drag(areaHandle("e"), [240, 120], [260, 131]);
     expect(lens().source.x).toBeCloseTo(0.425, 9);
     expect(lens().source.width).toBeCloseTo(0.225, 9);
     expect(lens().source.height).toBeCloseTo(0.2, 9);
 
-    // The lens's own corners still resize the lens, not the area.
     const before = lens().source;
     drag(stage.querySelector('.ss-studio-image-board__selection [data-board-handle="se"]')!, [290, 116], [310, 126]);
     expect(lens().source).toEqual(before);
@@ -573,12 +546,10 @@ describe("in-place image editor", () => {
     };
     button("studio.image.tool.magnify").click();
     drag(stage, [180, 110], [220, 130]);
-    // Park the lens in the top left corner, flush with both edges.
     drag(stage, [200, 76], [40, 20]);
     expect(lens().x).toBeCloseTo(0, 9);
     expect(lens().y).toBeCloseTo(0, 9);
 
-    // Widening the area doubles the lens's width; it grows inwards rather than off the edge.
     drag(stage.querySelector('.ss-studio-image-board__lens-area [data-board-handle="e"]')!, [220, 120], [260, 120]);
     expect(lens().width).toBeCloseTo(0.4, 9);
     expect(lens().x).toBeCloseTo(0, 9);
@@ -588,7 +559,6 @@ describe("in-place image editor", () => {
     expect(lens().x).toBeCloseTo(0, 9);
     expect(lens().y).toBeCloseTo(0, 9);
 
-    // A lens left hanging off on purpose is not pulled back.
     drag(stage, [100, 30], [40, 30]);
     const hanging = lens().x;
     expect(hanging).toBeLessThan(0);
@@ -601,7 +571,6 @@ describe("in-place image editor", () => {
     button("studio.image.tool.magnify").click();
     drag(stage, [180, 110], [220, 130]);
 
-    // More zoom makes the lens larger, away from its area; the area is untouched.
     button("studio.image.lens-zoom.3x").click();
     const lens = layers()[1];
     if (lens.kind !== "magnify") throw new Error("expected a lens");
@@ -618,7 +587,6 @@ describe("in-place image editor", () => {
     expect(layers()[1]).toMatchObject({ kind: "magnify", shape: "ellipse", color: "#ff3b30" });
     expect(button("studio.image.lens-shape.ellipse").getAttribute("aria-pressed")).toBe("true");
 
-    // A corner drag keeps the lens in proportion, so what it shows is never squashed.
     drag(stage.querySelector('.ss-studio-image-board__selection [data-board-handle="se"]')!, [260, 96], [300, 110]);
     const resized = layers()[1];
     expect(resized.width / resized.height).toBeCloseTo(1, 6);
@@ -633,7 +601,6 @@ describe("in-place image editor", () => {
 
     const lens = layers()[1];
     if (lens.kind !== "magnify") throw new Error("expected a lens");
-    // The area is centred on the click; too near the top for the lens to go above, it lands below.
     expect(lens.source.x + lens.source.width / 2).toBeCloseTo(0.25, 9);
     expect(lens.source.y + lens.source.height / 2).toBeCloseTo(0.3, 9);
     expect(lens.source.width).toBeCloseTo(0.16, 9);
@@ -678,7 +645,6 @@ describe("in-place image editor", () => {
       { mode: "continuous", captureHistory: false },
     ]);
 
-    // The next drag is a step of its own.
     picker.value = "#444444";
     picker.dispatchEvent(new Event("input", { bubbles: true }));
     expect(commits[commits.length - 1]).toEqual({ mode: "continuous", captureHistory: true });
@@ -690,7 +656,6 @@ describe("in-place image editor", () => {
     button("studio.image.tool.crop").click();
     const crop = stage.querySelector<HTMLElement>(".ss-studio-image-board__crop")!;
     expect(crop.classList.contains("is-visible")).toBe(true);
-    // In crop mode the stage shows the image with room around it.
     const before = readStudioImageBoard(store).crop;
     expect(before).toBeNull();
 
@@ -713,7 +678,6 @@ describe("in-place image editor", () => {
     const { stage, button, layers, key } = await mount();
     const now = jest.spyOn(Date, "now");
 
-    // A single press only selects the background; it cannot be dragged by accident.
     now.mockReturnValue(1000);
     drag(stage, [200, 100], [260, 140]);
     expect(layers()[0]).toMatchObject({ kind: "base", x: 0, y: 0 });
@@ -733,12 +697,10 @@ describe("in-place image editor", () => {
 
     expect(key("Delete")).toBe(true);
     expect(layers().map((layer) => layer.kind)).toEqual(["base"]);
-    // Nothing is selected now. The key is still spent, so Studio never deletes the node.
     expect(key("Backspace")).toBe(true);
     expect(key("s")).toBe(true);
     expect(key("t")).toBe(true);
     expect(button("studio.image.tool.text").getAttribute("aria-pressed")).toBe("true");
-    // Undo belongs to Studio history.
     expect(key("z", { metaKey: true })).toBe(false);
   });
 
@@ -812,7 +774,6 @@ describe("in-place image editor", () => {
 
     expect(paste.preventDefault).toHaveBeenCalled();
     expect(storeAsset).toHaveBeenCalledWith(expect.any(ArrayBuffer), "image/png");
-    // The 400×200 picture takes a comfortable share of the 400×200 frame, centred.
     expect(layers()[1]).toMatchObject({ kind: "image", asset: { path: "Studio/assets/stored-1.png" } });
     expect(layers()[1].width).toBeCloseTo(0.6, 6);
     expect(layers()[1].x).toBeCloseTo(0.2, 6);
@@ -835,7 +796,6 @@ describe("in-place image editor", () => {
     picker.dispatchEvent(new Event("change"));
     await flushImageBoard();
 
-    // A tenth of the frame at its own size, so it is shown at three tenths.
     expect(layers()[1]).toMatchObject({ kind: "image" });
     expect(layers()[1].width).toBeCloseTo(0.3, 6);
     expect(layers()[1].height).toBeCloseTo(0.3, 6);
@@ -855,9 +815,7 @@ describe("in-place image editor", () => {
     const board = readStudioImageBoard(store);
     expect(board.lastRenderedAsset).toMatchObject({ path: "Studio/assets/stored-1.png" });
     expect(board.sourceAssetPath).toBe(SOURCE.path);
-    // The picture is on record as being of exactly these layers.
     expect(board.lastRenderedOf).toBe(studioImageBoardDrawingKey(board));
-    // Recording the render is bookkeeping, not an edit to undo.
     expect(commits[commits.length - 1]).toEqual({ mode: "discrete", captureHistory: false });
     expect(onClose).toHaveBeenCalledWith("node_media");
   });
@@ -873,7 +831,6 @@ describe("in-place image editor", () => {
     const finished = editor.finish();
     await flushImageBoard();
     expect(storeAsset).toHaveBeenCalledTimes(1);
-    // The card goes away mid-save: another project may hold a node of this name by now.
     editor.dispose();
     store({ hash: "late", path: "Studio/assets/late.png", mimeType: "image/png", sizeBytes: 4 });
     await finished;

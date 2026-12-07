@@ -6,7 +6,6 @@ export interface ManagedMediaDeliveryClock {
   completedAtMs: number;
 }
 
-/** Use a live monotonic observation, or wall time after restart, without regressing recorded offsets. */
 export function managedMediaDeliveryOffset(
   delivery: ManagedMediaDeliveryState,
   clock: ManagedMediaDeliveryClock | undefined,

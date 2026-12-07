@@ -118,20 +118,17 @@ describe("image board state", () => {
   });
 
   it("reads a lens's zoom from its size, and resizes it away from its area for another", () => {
-    // Up and to the right of its area, 0.3 away across and 0.3 away down.
     const lens = { x: 0.5, y: 0.1, width: 0.3, height: 0.3, source: { x: 0.1, y: 0.7, width: 0.1, height: 0.1 } };
 
     expect(studioImageBoardLensZoom(lens)).toBeCloseTo(3, 9);
     expect(studioImageBoardLensView(lens)).toEqual(lens.source);
 
-    // The corner nearest the area stays where it is.
     const doubled = studioImageBoardLensAtZoom(lens, 2);
     expect(doubled.x).toBeCloseTo(0.5, 9);
     expect(doubled.y + doubled.height).toBeCloseTo(0.4, 9);
     expect(doubled.width).toBeCloseTo(0.2, 9);
     expect(doubled.height).toBeCloseTo(0.2, 9);
 
-    // Straight above its area instead, it grows evenly to either side.
     const above = { ...lens, x: 0, y: 0.1 };
     const larger = studioImageBoardLensAtZoom(above, 4);
     expect(larger.x + larger.width / 2).toBeCloseTo(0.15, 9);
@@ -141,7 +138,6 @@ describe("image board state", () => {
   it("keeps a lens's zoom and its distance when its area is adjusted", () => {
     const lens = { x: 0.5, y: 0.1, width: 0.3, height: 0.3, source: { x: 0.1, y: 0.7, width: 0.1, height: 0.1 } };
 
-    // The area's right edge moves 0.05 towards the lens: the lens gives way by as much, and widens.
     const area = { x: 0.1, y: 0.7, width: 0.15, height: 0.1 };
     const wider = studioImageBoardLensForArea(lens, area);
     expect(wider.x).toBeCloseTo(0.55, 9);
@@ -150,14 +146,12 @@ describe("image board state", () => {
     expect(wider.height).toBeCloseTo(0.3, 9);
     expect(studioImageBoardLensZoom({ ...wider, source: area })).toBeCloseTo(3, 9);
 
-    // The area's top edge moves up 0.1: the lens keeps its 0.3 clearance above it.
     const taller = studioImageBoardLensForArea(lens, { x: 0.1, y: 0.6, width: 0.1, height: 0.2 });
     expect(taller.height).toBeCloseTo(0.6, 9);
     expect(taller.y + taller.height).toBeCloseTo(0.3, 9);
   });
 
   it("widens what a stretched lens shows rather than distorting it or leaving any of the area out", () => {
-    // Twice as wide as its area needs at 3×: it shows twice the width, around the same middle.
     const lens = { x: 0.2, y: 0.1, width: 0.6, height: 0.3, source: { x: 0.1, y: 0.7, width: 0.1, height: 0.1 } };
 
     const view = studioImageBoardLensView(lens);
@@ -166,12 +160,10 @@ describe("image board state", () => {
     expect(view.height).toBeCloseTo(0.1, 9);
     expect(view.x + view.width / 2).toBeCloseTo(0.15, 9);
     expect(view.y + view.height / 2).toBeCloseTo(0.75, 9);
-    // Everything that was marked is inside what the lens shows.
     expect(view.x).toBeLessThanOrEqual(lens.source.x);
     expect(view.x + view.width).toBeGreaterThanOrEqual(lens.source.x + lens.source.width);
     expect(view.y).toBeCloseTo(lens.source.y, 9);
 
-    // Stretched the other way, it is the height that gains.
     const tall = studioImageBoardLensView({ ...lens, width: 0.2, height: 0.6, source: lens.source });
     expect(tall.width).toBeCloseTo(0.1, 9);
     expect(tall.height).toBeCloseTo(0.3, 9);
@@ -188,7 +180,6 @@ describe("image board state", () => {
     const overlaps = (a: typeof unit, b: typeof unit): boolean =>
       a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
-    // Room all round: straight above, at twice the size, a gap away.
     const area = { x: 0.45, y: 0.6, width: 0.1, height: 0.06 };
     const above = studioImageBoardLensOver(area, unit, base);
     expect(above.width).toBeCloseTo(0.2, 9);
@@ -197,13 +188,11 @@ describe("image board state", () => {
     expect(above.y + above.height).toBeLessThan(area.y);
     expect(above.y + above.height).toBeGreaterThan(area.y - 0.06);
 
-    // Against the top edge there is no room above: it goes below instead.
     const top = { x: 0.45, y: 0.02, width: 0.1, height: 0.06 };
     const below = studioImageBoardLensOver(top, unit, base);
     expect(below.y).toBeGreaterThan(top.y + top.height);
     expect(below.y + below.height).toBeLessThanOrEqual(1);
 
-    // A wide strip across the middle: nowhere fits at double size, so it lands gentler.
     const strip = { x: 0.2, y: 0.4, width: 0.6, height: 0.2 };
     const gentle = studioImageBoardLensOver(strip, unit, base);
     expect(gentle.width).toBeCloseTo(0.9, 9);
@@ -216,7 +205,6 @@ describe("image board state", () => {
   });
 
   it("measures the gap to a new lens in pixels, not in stretched units", () => {
-    // On a wide picture a square area gets a square lens with the same gap as on a square one.
     const lens = studioImageBoardLensOver(
       { x: 0.475, y: 0.6, width: 0.05, height: 0.1 },
       { x: 0, y: 0, width: 1, height: 1 },
@@ -288,7 +276,6 @@ describe("image board cached render", () => {
     [STUDIO_IMAGE_BOARD_CONFIG_KEY]: serializeStudioImageBoard(board),
   });
 
-  /** One of every kind of layer, each away from its defaults, under a crop. */
   function busyBoard() {
     const board = createEmptyStudioImageBoard();
     board.layers.push(
@@ -311,7 +298,6 @@ describe("image board cached render", () => {
     expect(read.lastRenderedAsset).toEqual(RENDERED);
     expect(read.sourceAssetPath).toBe("assets/source.png");
     expect(read.lastRenderedOf).toBe(studioImageBoardDrawingKey(board));
-    // And again: nothing drifts on the way through.
     expect(readStudioImageBoard(save(read)).lastRenderedAsset).toEqual(RENDERED);
   });
 
@@ -332,8 +318,6 @@ describe("image board cached render", () => {
   });
 
   it("is dropped when the layers it shows are not the layers the board has", () => {
-    // An undo puts the layers back but leaves the render recorded since: a
-    // picture without the blur must not stand for a board that has one.
     const blurred = createEmptyStudioImageBoard();
     blurred.layers.push(createStudioImageBoardLayer({ kind: "redact", id: "blur" }));
     const unblurred = createEmptyStudioImageBoard();
@@ -353,7 +337,6 @@ describe("image board cached render", () => {
     expect(board.sourceAssetPath).toBe("");
     expect(board.lastRenderedOf).toBe("");
     expect(resolveStudioImageBoardRenderedAsset(afterUndo, "assets/source.png")).toBeNull();
-    // Saving it again does not bring the stale picture back.
     expect((serializeStudioImageBoard(board) as Record<string, StudioJsonValue>).lastRenderedAsset).toBeNull();
   });
 
@@ -416,7 +399,6 @@ describe("image board migration", () => {
     const board = readStudioImageBoard({ [STUDIO_IMAGE_BOARD_CONFIG_KEY]: legacy });
 
     expect(board.version).toBe(2);
-    // Blurs were painted first, then outlines, then labels.
     expect(board.layers.map((layer) => `${layer.kind}:${layer.id}`)).toEqual([
       "base:base",
       "redact:blur",
@@ -434,9 +416,6 @@ describe("image board migration", () => {
   });
 
   it("does not keep the image the first editor baked", () => {
-    // That image was an SVG carrying the whole source picture under a blur
-    // filter, so what a blur hid could be read back out of it. The board is
-    // flattened afresh, and until then nothing stands in for it.
     const board = readStudioImageBoard({ [STUDIO_IMAGE_BOARD_CONFIG_KEY]: legacy });
 
     expect(board.layers.some((layer) => layer.kind === "redact")).toBe(true);
@@ -483,7 +462,6 @@ describe("image board geometry", () => {
   });
 
   it("hit-tests a rotated box in pixels, not in stretched units", () => {
-    // A 200×100 px box turned a quarter: it now covers 100×200 px around its centre (500, 250).
     const box = { x: 0.4, y: 0.4, width: 0.2, height: 0.2, rotation: 90 };
 
     expect(hitTestBox(box, base, { x: 0.5, y: 0.5 })).toBe(true);
@@ -506,7 +484,6 @@ describe("image board geometry", () => {
 
   it("keeps the anchor fixed on screen when the box is rotated", () => {
     const box = { x: 0.4, y: 0.4, width: 0.2, height: 0.2, rotation: 90 };
-    // Rotated a quarter turn, the box's local top-left corner sits at screen (550, 150).
     const before = applyAffine(multiplyAffine(translateAffine(500, 250), rotateAffine(90)), { x: -100, y: -50 });
 
     const resized = resizeBox(box, base, { x: 1, y: 1 }, { x: 0.3, y: 0.9 });
@@ -554,10 +531,8 @@ describe("image board geometry", () => {
     const box = { x: 0.2, y: 0.2, width: 0.2, height: 0.2, rotation: 0 };
 
     expect(boxesTouch(box, { ...box, x: 0.3, y: 0.3 }, base)).toBe(true);
-    // Flush edge to edge counts; a visible gap does not.
     expect(boxesTouch(box, { ...box, x: 0.4 }, base)).toBe(true);
     expect(boxesTouch(box, { ...box, x: 0.402 }, base)).toBe(false);
-    // Bounding boxes overlap here, but the tilted box itself stays clear.
     const tilted = { x: 0.41, y: 0.0, width: 0.3, height: 0.04, rotation: 45 };
     expect(boxesTouch(box, tilted, base)).toBe(false);
     expect(boxesTouch(box, { ...tilted, x: 0.3, y: 0.28 }, base)).toBe(true);
@@ -596,7 +571,6 @@ describe("image board geometry", () => {
     const northWest = snapFrameResize(frame, { x: -1, y: -1 }, lines, reach, least);
     expect(northWest.value.x).toBe(0.3);
     expect(northWest.value.y).toBe(0.3);
-    // The far edges did not move.
     expect(northWest.value.x + northWest.value.width).toBeCloseTo(0.49, 9);
     expect(northWest.value.y + northWest.value.height).toBeCloseTo(0.51, 9);
 
@@ -616,7 +590,6 @@ describe("image board geometry", () => {
   });
 
   it("wraps a set of points in their convex outline", () => {
-    // Two squares, one up and to the right of the other: the outline skips the corners between them.
     const hull = convexHull([
       { x: 0, y: 0 }, { x: 2, y: 0 }, { x: 2, y: 2 }, { x: 0, y: 2 },
       { x: 3, y: 3 }, { x: 5, y: 3 }, { x: 5, y: 5 }, { x: 3, y: 5 },

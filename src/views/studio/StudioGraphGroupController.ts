@@ -82,10 +82,6 @@ type StudioGraphGroupControllerHost = {
     mutator: (project: StudioProjectV1) => boolean | void,
     options?: StudioGraphProjectMutationOptions
   ) => boolean;
-  /**
-   * Diagram half of a group drag: a group frames shapes as well as nodes, so
-   * the frame carries both through the same three-step translation contract.
-   */
   beginShapeTranslation?: (shapeIds: readonly string[]) => void;
   translateShapes?: (project: StudioProjectV1, delta: { x: number; y: number }) => boolean;
   previewShapeTranslation?: () => void;
@@ -343,7 +339,6 @@ export class StudioGraphGroupController {
     }
   }
 
-  /** Group focus is distinct from selecting its members: fit includes the entire colored frame. */
   private selectGroup(groupId: string): void {
     this.selection.selectOnly("group", groupId);
   }
@@ -366,7 +361,6 @@ export class StudioGraphGroupController {
     if (!group) return null;
     const bounds = this.computeGroupBounds(group);
     if (!bounds) return null;
-    // The tag sits below the frame, translated down by 52% of its own height.
     const tagHeight = this.groupElsById.get(group.id)?.tagEl.offsetHeight || 24;
     return { left: bounds.left, top: bounds.top, right: bounds.left + bounds.width, bottom: bounds.top + bounds.height + tagHeight * 1.52 };
   }
@@ -501,10 +495,6 @@ export class StudioGraphGroupController {
     this.host.requestRender();
   }
 
-  /**
-   * Owner-window listeners dismiss a group selection or color palette, so they
-   * are bound only while one of them is active on the canvas.
-   */
   private syncWindowListeners(): void {
     if (this.canvasEl && (this.selectedGroupId || this.openColorPaletteGroupId)) {
       this.bindWindowListeners();
@@ -775,8 +765,6 @@ export class StudioGraphGroupController {
       .map((nodeId) => this.geometry.getNode(nodeId))
       .filter((node): node is StudioProjectV1["graph"]["nodes"][number] => Boolean(node));
     const dragShapeIds = group.shapeIds || [];
-    // Session reconciliation patches nested objects in place. A gesture origin
-    // must be a value snapshot, never a reference to the live offset.
     const outputOffsetOrigin = { ...(group.outputOffset || { x: 96, y: 0 }) };
     if (dragNodes.length === 0 && dragShapeIds.length === 0) {
       return;

@@ -8,7 +8,6 @@ export type StudioCollection = { total: number; open: number; observedAt: string
 const MAX_ITEMS = 5000;
 const MAX_GROUPS = 100;
 
-/** Read own JSON fields only; paths never evaluate code or traverse prototypes. */
 export function readCollectionField(value: unknown, path: string): unknown {
   let result = value;
   for (const part of path.split('.').filter(Boolean)) {

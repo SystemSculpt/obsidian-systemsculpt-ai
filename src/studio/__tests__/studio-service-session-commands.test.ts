@@ -195,8 +195,6 @@ describe("StudioService session-backed mutation commands", () => {
     const mediaNode = session.getProject().graph.nodes.find((node) => node.id === "media_1");
 
     expect(loadProject).toHaveBeenCalledWith("Studio/Test.systemsculpt", { forceReload: true });
-    // Config is authored JSON in v2, even when fields resemble older dialects.
-    // Only the store's external-data gate can decide which dialect to migrate.
     expect(mediaNode).toEqual(reloadedProject.graph.nodes[0]);
     expect(saveProject).not.toHaveBeenCalled();
   });
@@ -453,8 +451,6 @@ describe("StudioService session-backed mutation commands", () => {
     movedProject.permissionsRef.policyPath =
       "Studio/Moved.systemsculpt-assets/policy/grants.json";
     const store = (service as any).projectStore;
-    // Only the v1 dialect still persists the Studio-owned envelope, so the
-    // tampered rename arrives as a v1 document.
     jest.spyOn(store, "readVisibleProjectRawText").mockResolvedValue(
       `${JSON.stringify(movedProject, null, 2)}\n`
     );

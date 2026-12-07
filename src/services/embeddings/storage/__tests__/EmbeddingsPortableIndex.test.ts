@@ -40,7 +40,6 @@ function root(namespace: string, path: string, createdAt: number, chunkId = 0): 
   };
 }
 
-/** An in-memory store holding records and the snapshot change log. */
 function memoryStore(records: EmbeddingVector[] = []) {
   const vectors = new Map(records.map((record) => [record.id, record]));
   const state = new Map<string, unknown>();
@@ -73,7 +72,6 @@ function memoryStore(records: EmbeddingVector[] = []) {
       for (const [id, record] of vectors) if (record.path === path) vectors.delete(id);
       changes.paths.add(path);
     },
-    /** A change the snapshot never heard about (a crash before the flush). */
     removePathUntracked(path: string) {
       for (const [id, record] of vectors) if (record.path === path) vectors.delete(id);
     },
@@ -89,7 +87,6 @@ function buildManifest(): PortableIndexManifest {
   return { format: 4, vectorEncoding: "int8-scaled-v1", shardCount: PORTABLE_SHARD_COUNT, committedNamespace: V3 };
 }
 
-/** An in-memory snapshot directory. */
 function memoryFile(initial: { index?: Record<string, unknown> | null } = {}) {
   let index: Record<string, unknown> | null = initial.index ?? null;
   const shards = new Map<number, ArrayBuffer>();
@@ -103,7 +100,6 @@ function memoryFile(initial: { index?: Record<string, unknown> | null } = {}) {
     size: jest.fn(async () => (index ? JSON.stringify(index).length : null)),
     listShards: jest.fn(async () => new Set(shards.keys())),
     readShard: jest.fn(async (shard: number) => shards.get(shard) ?? null),
-    // Every new file contents gets a new modification time, as on disk.
     shardStat: jest.fn(async (shard: number) => {
       const bytes = shards.get(shard);
       if (!bytes) return null;
@@ -198,7 +194,6 @@ describe("restoreEmbeddingsIndexIfEmpty", () => {
     });
 
     expect(store.importVectors.mock.calls[0][0].map((vector) => vector.path)).toEqual(["Kept.md"]);
-    // The shards still holding the other notes are rewritten on the next reconcile.
     const checkpoint = new PortableCheckpointCoordinator({ store, file }, { quietMs: 60_000, maxWaitMs: 60_000 });
     file.write(buildManifest());
     await checkpoint.reconcileFormat();
@@ -328,7 +323,6 @@ describe("PortableCheckpointCoordinator", () => {
     await checkpoint.flush();
     file.writeShard.mockClear();
 
-    // A restart keeps the store (and what it recorded about each shard).
     const restarted = new PortableCheckpointCoordinator({ store, file }, timing);
     await restarted.reconcileFormat();
 
@@ -391,7 +385,6 @@ describe("PortableCheckpointCoordinator", () => {
       await jest.advanceTimersByTimeAsync(20_000);
     }
 
-    // Continuous edits every 20 s never go quiet, so only the 2-minute cap fires.
     expect(file.writeShard).toHaveBeenCalledTimes(1);
     checkpoint.cancel();
   });
@@ -461,7 +454,6 @@ describe("PortableCheckpointCoordinator", () => {
 
   it("keeps a removal pending until a shard that could not be rewritten or deleted is fixed", async () => {
     jest.useFakeTimers();
-    // Two notes sharing a shard, so deleting one rewrites that shard.
     const paths = Array.from({ length: 200 }, (_, index) => `Notes/${index}.md`);
     const deleted = paths.find((path) => paths.some((other) => other !== path && portableShardOf(other) === portableShardOf(path)))!;
     const store = memoryStore(paths.map((path) => root(V3, path, 1)));
@@ -478,7 +470,6 @@ describe("PortableCheckpointCoordinator", () => {
     checkpoint.markDestructive();
     await expect(checkpoint.flush()).rejects.toThrow("sync adapter failed");
 
-    // The deleted note's shard is still on disk, so the removal stays pending.
     expect(file.shards.get(shard)).toBe(stale);
     expect(checkpoint.status().pending).toBe(true);
     await jest.advanceTimersByTimeAsync(10_000);
@@ -495,7 +486,6 @@ describe("PortableCheckpointCoordinator", () => {
     await checkpoint.flush();
     file.writeShard.mockClear();
 
-    // A deletion the snapshot never heard about, e.g. the app quit before the flush.
     store.removePathUntracked("Notes/3.md");
     const restarted = new PortableCheckpointCoordinator({ store, file }, timing);
     file.removeShard.mockClear();
@@ -514,7 +504,6 @@ describe("PortableCheckpointCoordinator", () => {
     await checkpoint.reconcileFormat();
     await checkpoint.flush();
     const shard = portableShardOf("Notes/5.md");
-    // Another device (or a partial sync) left different contents in this shard.
     file.shards.set(shard, encodePortableShard(shard, [root(V3, "Notes/5.md", 1), root(V3, "Ghost.md", 1)])!);
     file.writeShard.mockClear();
 
@@ -533,7 +522,6 @@ describe("PortableCheckpointCoordinator", () => {
     const shard = portableShardOf("Notes/5.md");
     const original = file.shards.get(shard)!;
     const inShard = readBack(original, shard);
-    // Same notes and byte length, different bytes: one content hash differs.
     const altered = inShard.map((record) => record.path === "Notes/5.md"
       ? { ...record, metadata: { ...record.metadata, contentHash: record.metadata.contentHash.replace(/.$/, "X") } }
       : record);
@@ -576,7 +564,6 @@ describe("PortableCheckpointCoordinator", () => {
     await checkpoint.reconcileFormat();
     expect(file.readShard).not.toHaveBeenCalled();
 
-    // A sync tool rewrote identical bytes: new modification time, same checksum.
     const shard = portableShardOf("Notes/5.md");
     file.shards.set(shard, file.shards.get(shard)!.slice(0));
     await checkpoint.reconcileFormat();

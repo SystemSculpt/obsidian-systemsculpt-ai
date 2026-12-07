@@ -10,7 +10,6 @@ export type StudioObservedRun = Readonly<{
 
 export type StudioRunUpdate = Omit<StudioObservedRun, "events"> & { event: StudioRunEvent };
 
-/** Local presentation of the existing runtime, shared by UI and programmatic callers. */
 export class StudioRunObserver {
   private readonly active = new Map<string, {
     context: Omit<StudioObservedRun, "events">;
@@ -37,7 +36,6 @@ export class StudioRunObserver {
   publish(projectPath: string, event: StudioRunEvent): void {
     const run = this.active.get(projectPath);
     if (!run || run.context.runId !== event.runId) return;
-    // Keep only presentation state, bounded by node count, rather than a second log.
     const nodeId = "nodeId" in event ? event.nodeId : "";
     run.events.set(`${nodeId}:${event.type}`, event);
     if (event.type === "run.completed") this.active.delete(projectPath);

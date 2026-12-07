@@ -23,7 +23,6 @@ windows('real Windows npm shims (credential-free)', () => {
     return result;
   }
   async function closeChildren() {
-    // Jest's existing test/hook deadlines still run teardown; no live executable may survive it.
     await Promise.all([...children].map(async ([child, closed]) => {
       if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
       await closed;
@@ -44,7 +43,6 @@ if (args[0] === 'wait') { process.stdout.write('ready'); setInterval(() => {}, 1
 else if (args[0] === 'stdio') { let input = ''; process.stdin.setEncoding('utf8'); process.stdin.on('data', chunk => input += chunk); process.stdin.on('end', () => process.stdout.write(JSON.stringify({ args, input, cwd: process.cwd(), home: process.env.CODEX_HOME }))); }
 else process.stdout.write(JSON.stringify({ args, cwd: process.cwd(), home: process.env.CLAUDE_CONFIG_DIR }));
 `);
-    // Generate the actual npm version's .cmd and extensionless companion, with no downloads or install scripts.
     const npm = process.env.npm_execpath;
     if (!npm) throw new Error('Run this suite through npm so its CLI path is available.');
     await tracked(exec(process.execPath, [npm, 'install', '--global', '--prefix', prefix, '--offline', '--ignore-scripts', '--no-audit', '--no-fund', fixture], { cwd: root, windowsHide: true }));
@@ -99,7 +97,7 @@ else process.stdout.write(JSON.stringify({ args, cwd: process.cwd(), home: proce
     const command = await resolveLocalAgentCommand('codex', ['wait'], environment, cwd);
     const controller = new AbortController();
     const child = track(execFile(command.binary, command.args, { cwd, env: environment, signal: controller.signal, timeout: 3000, killSignal: 'SIGKILL', shell: false, windowsHide: true }));
-    child.on('error', () => {}); // AbortError is expected; wait for close separately.
+    child.on('error', () => {});
     const closed = new Promise<void>(resolve => child.once('close', () => resolve()));
     try {
       await once(child.stdout!, 'data');

@@ -18,12 +18,6 @@ function equal(left: Value, right: Value): boolean {
   return keys.length === Object.keys(right).length && keys.every(key => Object.prototype.hasOwnProperty.call(right, key) && equal(left[key], right[key]));
 }
 
-/** Rebase editing intent, by entity ID and field, onto the latest document.
- * Prose text changed on both sides merges when the two changes are separate
- * (see mergeStudioText). Any other same-field conflict keeps the external value
- * by default; callers preserve the local snapshot before accepting that result.
- * Positional array merging is never used: arbitrary config arrays remain
- * indivisible user values. */
 export function reconcileStudioProject(
   base: StudioProjectV1,
   local: StudioProjectV1,
@@ -69,14 +63,10 @@ export function reconcileStudioProject(
     conflicts.push(path);
     return options?.preferLocalConflicts ? ours : theirs;
   };
-  // The public dialect omits generated timestamps, migrations and runtime
-  // metadata, which must never turn an unrelated edit into a user conflict.
   const document = (project: StudioProjectV1) => JSON.parse(serializeStudioProject(project)) as Json;
   const merged = merge(document(base), document(local), document(external), "");
   if (record(merged) && record(merged.canvas) && Array.isArray(merged.canvas.nodes) && Array.isArray(merged.canvas.edges)) {
     const ids = new Set(merged.canvas.nodes.filter(record).map(node => node.id));
-    // A deletion wins over presentation references added concurrently. These
-    // references carry no executable or user-authored node content.
     if (record(merged.canvas.layout) && Array.isArray(merged.canvas.layout.pinnedNodeIds)) {
       merged.canvas.layout.pinnedNodeIds = [...new Set(merged.canvas.layout.pinnedNodeIds)].filter(id => ids.has(id));
     }
@@ -95,8 +85,6 @@ export function reconcileStudioProject(
   }
   const project = parseStudioProject(JSON.stringify(merged));
   cleanupOrphanedManagedMediaOutputs(project);
-  // Deleting a node also removes its connections, even when another editor
-  // concurrently added a connection to the deleted node.
   const nodeIds = new Set(project.graph.nodes.map(node => node.id));
   project.graph.edges = project.graph.edges.filter(edge => nodeIds.has(edge.fromNodeId) && nodeIds.has(edge.toNodeId));
   return { project: { ...external, name: project.name, graph: project.graph, diagram: project.diagram }, conflicts };

@@ -28,10 +28,6 @@ export interface PromptResult {
 
 let promptTitleId = 0;
 
-/**
- * Compact confirmation/input modal on the shared StandardModal shell.
- * The public promise API stays stable for existing callers.
- */
 export class PromptModal extends StandardModal {
   private readonly message: string;
   private readonly options: PromptOptions;
@@ -144,8 +140,6 @@ export class PromptModal extends StandardModal {
 
     const initialFocus = this.fieldEls[0] ?? this.primaryButton ?? this.modalEl;
     initialFocus.focus();
-    // A prefilled value (a rename) opens selected, ready to replace, and
-    // scrolled to its start: Chrome reveals a selection's end on focus.
     if (initialFocus instanceof HTMLInputElement && initialFocus.value) {
       const input = initialFocus;
       input.setSelectionRange(0, input.value.length, "backward");

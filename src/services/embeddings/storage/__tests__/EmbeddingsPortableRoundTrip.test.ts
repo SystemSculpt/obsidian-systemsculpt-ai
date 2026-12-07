@@ -46,7 +46,6 @@ function records(namespace: string, path: string, chunks: number, seed: number):
   });
 }
 
-/** A vault folder backed by a Map, with the DataAdapter calls the index uses. */
 function vaultFolder() {
   const files = new Map<string, ArrayBuffer | string>();
   const dirs = new Set<string>();
@@ -130,7 +129,6 @@ describe("portable index round trip through real storage and files", () => {
         expect(dot(copy.vector, original.vector)).toBeGreaterThan(0.9999);
       }
     }
-    // Restored records are the snapshot itself, not changes to write back.
     expect(second.takePortableChanges()).toEqual({ all: false, paths: [] });
     const secondCheckpoint = new PortableCheckpointCoordinator({ store: second, file: new EmbeddingsIndexFile(folder as never) });
     await secondCheckpoint.reconcileFormat();
@@ -186,7 +184,6 @@ describe("portable index round trip through real storage and files", () => {
     const manifest = JSON.parse(folder.files.get(".systemsculpt/embeddings/index.json") as string);
     expect(manifest.format).toBe(4);
     const shardFiles = [...folder.files.keys()].filter((path) => path.endsWith(".bin")).sort();
-    // The superseded v2 generation is not restored, so it is not written back (#324).
     expect(shardFiles).toEqual([...new Set(["A.md", "B.md"].map((path) => (
       `.systemsculpt/embeddings/shards/${String(portableShardOf(path)).padStart(2, "0")}.bin`
     )))].sort());

@@ -1,47 +1,17 @@
 import { replaceControlCharacters } from "./characterValidation";
 
-/**
- * The one sanitizer for file and folder names the plugin creates in a vault.
- *
- * A name that one device accepts can still be impossible on another. Obsidian
- * Sync then retries it forever, rescanning the vault each time. Every name the
- * plugin generates, and every name an agent asks it to create, passes through
- * here so it works on Windows, macOS, iOS, Android and in Obsidian Sync, and
- * keeps working inside [[wikilinks]].
- */
 
-/**
- * Characters Windows, Android and iOS reject in a name, plus the characters
- * that break Obsidian links (`#`, `^`, `[`, `]`). Line breaks and tabs become
- * spaces and other control characters become `?` first, so they join a run. Whitespace around a run is
- * absorbed so "Meeting: notes" becomes "Meeting notes", not "Meeting  notes".
- */
 const UNSAFE_RUN = / *(?:[<>:"/\\|?*#^[\]]+ *)+/g;
 
-/** Windows device names. They stay reserved when followed by any extension. */
 const WINDOWS_RESERVED_STEM = /^(?:con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])$/i;
 
-/**
- * A trailing extension is kept intact when a name is shortened or its stem is
- * empty. Only plain alphanumeric extensions count, so "v1.2 notes" is a stem.
- */
 const TRAILING_EXTENSION = /^(.*[^.\s])(\.[A-Za-z0-9]{1,16})$/s;
 
-/**
- * Filesystems cap one name at 255 bytes. Leave room for the collision and
- * conflict suffixes Obsidian and Obsidian Sync append to a name.
- */
 const MAX_VAULT_FILE_NAME_BYTES = 200;
 
 export type SafeVaultFileNameOptions = {
-  /**
-   * Returned when nothing safe remains. A name with an extension keeps it.
-   * Defaults to "Untitled"; pass "" to let the caller choose its own default.
-   */
   fallback?: string;
-  /** Replaces each run of unsafe characters. Defaults to a space. */
   replacement?: string;
-  /** Maximum UTF-8 length of the whole name. */
   maxBytes?: number;
 };
 
@@ -60,8 +30,6 @@ function replaceUnsafeRuns(value: string, replacement: string): string {
 }
 
 function trimEdges(value: string): string {
-  // A leading dot hides a file from Obsidian; Windows drops trailing dots and
-  // spaces, so two devices would disagree about the name.
   return value.replace(/^[\s.]+/u, "").replace(/[\s.]+$/u, "");
 }
 
@@ -90,10 +58,6 @@ function sanitizeStem(value: string, replacement: string): string {
   return trimEdges(replaceUnsafeRuns(visible, replacement));
 }
 
-/**
- * Return a name that is valid on every platform Obsidian runs on. A name that
- * is already safe is returned unchanged.
- */
 export function toSafeVaultFileName(
   name: string,
   options: SafeVaultFileNameOptions = {},

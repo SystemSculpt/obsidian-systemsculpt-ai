@@ -16,7 +16,6 @@ interface CatalogSettingDefinition {
   title: string;
   description: string;
   isVisible?: (settings: SettingsCatalogSettings) => boolean;
-  /** Transient rows cannot be located from saved settings alone. */
   searchable?: false;
 }
 
@@ -304,7 +303,6 @@ export interface SettingsCatalogDescriptor {
   description: string;
 }
 
-/** Search metadata without rendering tabs or accessing services, the DOM, or the vault. */
 export function getSettingsCatalog(settings: SettingsCatalogSettings): SettingsCatalogDescriptor[] {
   const descriptors: SettingsCatalogDescriptor[] = [];
   for (const id of Object.keys(SETTINGS_CATALOG) as CatalogSettingId[]) {
@@ -325,7 +323,6 @@ export function getSettingsCatalog(settings: SettingsCatalogSettings): SettingsC
   return descriptors;
 }
 
-/** Render the shared copy and a stable target; callers retain controls and dynamic descriptions. */
 export function createCatalogSetting(parent: HTMLElement, id: CatalogSettingId): Setting {
   const definition = SETTINGS_CATALOG[id];
   const setting = new Setting(parent)

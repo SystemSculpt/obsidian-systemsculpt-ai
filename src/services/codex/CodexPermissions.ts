@@ -1,6 +1,5 @@
 import { isRecord } from '../../utils/jsonRecord';
 
-/** Presentation only. Never translate this summary back into execution policy. */
 export function describeCodexPermissions(config: Record<string, unknown>): string {
   const labels: Record<string, string> = {
     never: 'Never ask', 'on-request': 'Ask when needed', untrusted: 'Ask for untrusted actions',

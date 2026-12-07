@@ -97,12 +97,9 @@ describe("HostedTransportAdapter", () => {
     await adapter.request({ path: "/op", method: "POST", body: {}, timeoutMs: 600_000 });
     await adapter.request({ path: "/op", method: "GET" });
 
-    // Discovery reads are shared, so each carries its own signal that aborts
-    // only when every waiting caller has aborted.
     expect(request.mock.calls[0][0].signal).toBeInstanceOf(AbortSignal);
     expect(request.mock.calls[1][0].signal).toBeInstanceOf(AbortSignal);
     expect(request.mock.calls[2][0].timeoutMs).toBe(600_000);
-    // Without an override the request client applies its own default.
     expect(request.mock.calls[3][0]).not.toHaveProperty("timeoutMs");
   });
 

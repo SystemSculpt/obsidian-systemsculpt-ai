@@ -99,15 +99,8 @@ async function eventually(assertion: () => void): Promise<void> {
   throw lastError;
 }
 
-/**
- * One conversation's agent server, as the streaming client sees it.
- *
- * Keeps serverMessage so the fork/retry sequences read unchanged, but delivers
- * frames on the turn request that provoked them.
- */
 class FakeStreamingServer {
   public readonly sent: unknown[] = [];
-  /** Hydration blocks on the first snapshot the test provides. */
   private resolveSnapshot: ((value: unknown) => void) | null = null;
   public readonly snapshot: Promise<unknown> = new Promise((resolve) => {
     this.resolveSnapshot = resolve;
@@ -147,16 +140,16 @@ class FakeStreamingServer {
       if ((JSON.parse(frame) as { kind?: string }).kind === "terminal") {
         this.endTurn();
       }
-    } catch { /* a malformed frame ends nothing */ }
+    } catch {}
   }
 
   public endTurn(): void {
     const controller = this.controller;
     this.controller = null;
-    try { controller?.close(); } catch { /* already closed */ }
+    try { controller?.close(); } catch {}
   }
 
-  public open(): void { /* hydration answers the snapshot instead */ }
+  public open(): void {}
 
   public serverMessage(value: unknown): void {
     const resolve = this.resolveSnapshot;
@@ -394,9 +387,6 @@ describe("AgentChatView historical Retry integration", () => {
       chatId: "chat-fork-retry",
       chatTitle: "Fork Retry",
       legacyHistoryViewOnly: false,
-      // A non-empty pinned set keeps the staging round trip (and its
-      // context_ref on the forked replacement) part of this scenario: an
-      // empty set now skips staging entirely.
       readThinAgentContextSources: jest.fn(async () => ({
         sources: [{
           kind: "document_ref" as const,
@@ -542,8 +532,6 @@ describe("AgentChatView historical Retry integration", () => {
           before_message_id: ORIGINAL_USER_ID,
         },
       });
-      // Hydration is a request now, so the point is that each conversation
-      // hydrates once and the fork never re-reads history on top of that.
       expect(requestClient.request.mock.calls.filter(([request]) =>
         new URL(request.url as string).pathname.endsWith("/get-messages")))
         .toHaveLength(2);

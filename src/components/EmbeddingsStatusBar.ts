@@ -3,12 +3,6 @@ import type SystemSculptPlugin from "../main";
 import type { EmbeddingsManager } from "../services/embeddings/EmbeddingsManager";
 import type { SemanticIndexSnapshot } from "../services/embeddings/SemanticIndexLifecycle";
 
-/**
- * Compact projection of the semantic-index lifecycle.
- *
- * The Similar Notes view owns index controls and details. This item only
- * reflects the manager's observable snapshot and opens that canonical view.
- */
 export class EmbeddingsStatusBar extends Component {
   private readonly statusBarEl: HTMLElement;
   private unsubscribeLifecycle: (() => void) | null = null;
@@ -31,9 +25,6 @@ export class EmbeddingsStatusBar extends Component {
     });
 
     if (plugin.settings.embeddingsEnabled) {
-      // Show "Starting" without constructing the manager: the layout phase
-      // starts the semantic index once the workspace is idle and attaches
-      // it here. An existing manager (a settings toggle) attaches at once.
       this.startMonitoring(plugin.embeddingsManager);
     } else {
       this.stopMonitoring();
@@ -81,7 +72,6 @@ export class EmbeddingsStatusBar extends Component {
   }
 
   private render(snapshot: Readonly<SemanticIndexSnapshot>): void {
-    // An index that could not open reports its error instead of "Starting".
     if (snapshot.phase === "initializing" || (!snapshot.ready && snapshot.phase !== "error")) {
       this.renderStarting();
       return;
@@ -124,7 +114,6 @@ export class EmbeddingsStatusBar extends Component {
       : "Semantic index is ready. Open similar notes.");
   }
 
-  /** Lifecycle snapshots arrive per indexed note; skip writes that change nothing. */
   private setText(value: string, accessibleName: string): void {
     if (this.statusBarEl.textContent !== value) this.statusBarEl.setText(value);
     if (this.statusBarEl.getAttribute("aria-label") !== accessibleName) {
@@ -137,8 +126,6 @@ export class EmbeddingsStatusBar extends Component {
   }
 
   private setVisibility(visible: boolean): void {
-    // Obsidian's .status-bar-item display rule overrides the hidden attribute.
-    // Use its visibility helpers as well so disabled indexing takes no space.
     this.statusBarEl.toggleAttribute("hidden", !visible);
     if (!visible) {
       this.statusBarEl.hide();

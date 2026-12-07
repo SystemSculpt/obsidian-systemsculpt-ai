@@ -1,14 +1,9 @@
-/* ------------------------------------------------------------------ *
- * Workspace, viewport, canvas
- * ------------------------------------------------------------------ */
 .ss-studio-graph-workspace {
   position: relative;
   flex: 1 1 auto;
   min-height: 0;
 }
 
-/* The viewport scrolls an elastic box (see StudioGraphWorldExtent): the world
- * has no corner, so there are no scrollbars to suggest one. */
 .ss-studio-graph-viewport {
   position: relative;
   flex: 1;
@@ -44,8 +39,6 @@
   transform-origin: 0 0;
 }
 
-/* The world layer is translated by the elastic origin so every child keeps
- * its world coordinates; it has no box of its own. */
 .ss-studio-graph-world {
   position: absolute;
   top: 0;
@@ -56,7 +49,6 @@
   transform-origin: 0 0;
 }
 
-/* Layers */
 .ss-studio-groups-layer {
   position: absolute;
   inset: 0;
@@ -64,8 +56,6 @@
   pointer-events: auto;
 }
 
-/* Positioned and sized by the interaction engine to cover the whole scroll
- * box (its viewBox starts at the negative origin). */
 .ss-studio-edges-layer {
   position: absolute;
   top: 0;
@@ -89,7 +79,6 @@
   pointer-events: none;
 }
 
-/* Marquee select */
 .ss-studio-marquee-select {
   position: absolute;
   z-index: 4;
@@ -104,7 +93,6 @@
   display: block;
 }
 
-/* Visual alignment guides and pixel dimensions */
 .ss-studio-alignment-guides-layer {
   position: absolute;
   left: 0;
@@ -194,7 +182,6 @@
   white-space: nowrap;
 }
 
-/* Keep distance labels clear of connector labels centered on the measured span. */
 .ss-studio-distance-badge.is-horizontal-gap {
   transform: translate(-50%, calc(-100% - var(--ss-space-2)));
 }
@@ -208,8 +195,6 @@
   margin: 0;
 }
 
-/* Workspace controls (floating toolbar) — row one drives the graph, row two
- * holds the icon-only diagram tools (one per shape kind, plus the arrow). */
 .ss-studio-graph-workspace-controls {
   position: absolute;
   top: var(--ss-space-3);
@@ -253,7 +238,6 @@
   color: var(--ss-ink);
 }
 
-/* Status green alone reads under AA as small text on the light toolbar. */
 .ss-studio-graph-workspace-control-button.is-run {
   color: color-mix(in srgb, var(--ss-success) 70%, var(--ss-ink));
 }
@@ -277,8 +261,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* The floating chrome responds to the Studio leaf, not the app window.
- * Canvas geometry and layer coordinates stay unchanged. */
 @container ss-surface (max-width: 720px) {
   .ss-studio-graph-workspace-controls {
     right: var(--ss-space-2);
@@ -326,7 +308,6 @@
     grid-column: span 2;
   }
 
-  /* Nine tools share one row; wrapping left the arrow alone on a third row. */
   .ss-studio-graph-workspace-control-row.is-tools {
     display: grid;
     grid-auto-flow: column;
@@ -344,7 +325,6 @@
   }
 }
 
-/* Empty state */
 .ss-studio-empty-state {
   display: grid;
   place-items: center;
@@ -353,7 +333,6 @@
   text-align: center;
 }
 
-/* Errors / warnings at view level */
 .ss-studio-error {
   padding: var(--ss-space-3);
   background-color: var(--ss-danger-tint);

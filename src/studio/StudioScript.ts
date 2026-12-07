@@ -31,7 +31,6 @@ function ports(value: unknown, direction: 'inputs' | 'outputs'): StudioJsonValue
   });
 }
 
-/** Parse only declarative metadata. JavaScript is never evaluated inside Obsidian. */
 export function readStudioScript(source: unknown): { source: string; processConfig: Record<string, StudioJsonValue> } {
   if (typeof source !== 'string' || !source.trim()) throw new Error('A script needs JavaScript source.');
   if (new TextEncoder().encode(source).byteLength > STUDIO_SCRIPT_MAX_BYTES) throw new Error('Script source exceeds 256 KiB. Move large data into files.');

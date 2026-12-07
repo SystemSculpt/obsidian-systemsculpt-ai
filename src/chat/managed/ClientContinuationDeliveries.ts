@@ -39,7 +39,6 @@ export type PendingApprovalDelivery = { readonly decision: ApprovalDecision } & 
 type PendingDelivery = PendingToolDelivery | PendingApprovalDelivery;
 
 type DeliveryAttempt = Readonly<{
-  /** Re-check current managed session projection and authorization before each dispatch. */
   prepare: () => (() => Promise<void>) | undefined;
   isActive: () => boolean;
   reconcile: () => void;
@@ -50,7 +49,6 @@ type DeliveryAttempt = Readonly<{
   streamFailed?: () => void;
 }>;
 
-/** Retains exact managed client continuations across uncertain stream delivery. */
 export class ClientContinuationDeliveries {
   private readonly retainedResults = new Map<string, PendingToolDelivery>();
   private readonly retainedApprovals = new Map<string, PendingApprovalDelivery>();
@@ -90,7 +88,6 @@ export class ClientContinuationDeliveries {
     return first === null ? null : { delivery, first };
   }
 
-  /** ACK alone never retires a command: the caller must prove its exact authoritative projection. */
   reconcile(requestId: string, matches: {
     result: (delivery: PendingToolDelivery) => boolean;
     approval: (delivery: PendingApprovalDelivery) => boolean;
@@ -113,13 +110,9 @@ export class ClientContinuationDeliveries {
     try {
       await send();
       attempt.reconcile();
-      // Replacement synchronization intentionally resolves an old reader. It
-      // is not a clean stream close in the new epoch and cannot retire work.
       if (this.openEpoch !== epoch) return;
       attempt.streamCompleted?.();
       if (attempt.isActive() && this.retains(delivery)) {
-        // ACK is delivery, not continuation authority. Retain the exact payload
-        // after ACK-only EOF and obtain a fresh snapshot before bounded replay.
         delivery.retryAfterSynchronization();
         attempt.markUnsynchronized();
       }
@@ -134,7 +127,6 @@ export class ClientContinuationDeliveries {
       delivery.finish();
       if (attempt.isActive()) attempt.publish();
       if (attempt.isActive() && this.retains(delivery) && this.openEpoch !== epoch) {
-        // Re-enter the full projection/authorization preflight, never just resend.
         await this.deliver(delivery, attempt);
       }
     }

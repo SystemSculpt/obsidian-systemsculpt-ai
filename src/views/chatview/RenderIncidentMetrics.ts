@@ -16,7 +16,6 @@ export function incidentMonotonicNow(ownerWindow: () => Window | null | undefine
     const value = ownerWindow()?.performance?.now?.();
     if (typeof value === "number" && Number.isFinite(value)) return value;
   } catch {
-    // Incident measurement must never affect rendering.
   }
   try {
     const value = Date.now();

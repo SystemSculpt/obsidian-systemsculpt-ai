@@ -20,15 +20,14 @@ describe("resolveStudioMovementGuides alignment", () => {
     });
 
     expect(result.guides).toMatchObject([
-      // Spans from the static's top to the actual moving rect's bottom.
       { axis: "x", position: 100, start: 100, end: 380 },
     ]);
   });
 
   it("guides horizontal centers", () => {
     const result = resolveStudioMovementGuides({
-      moving: rect(146, 300, 100, 80), // centerX = 196
-      others: [rect(100, 100, 200, 90)], // centerX = 200
+      moving: rect(146, 300, 100, 80),
+      others: [rect(100, 100, 200, 90)],
       threshold: THRESHOLD,
     });
 
@@ -63,7 +62,6 @@ describe("resolveStudioMovementGuides alignment", () => {
       threshold: THRESHOLD,
     });
 
-    // 106 - 103 = +3 beats 97 - 103 = -6.
     expect(result.guides[0]?.position).toBe(106);
   });
 
@@ -80,7 +78,6 @@ describe("resolveStudioMovementGuides alignment", () => {
 
 describe("resolveStudioMovementGuides spacing", () => {
   it("guides between two flanking neighbors with actual distance badges", () => {
-    // Neighbors: [0..100] and [400..500]; moving 100 wide → equal gap = 100.
     const result = resolveStudioMovementGuides({
       moving: rect(195, 10, 100, 80),
       others: [rect(0, 0, 100, 100), rect(400, 0, 100, 100)],
@@ -93,7 +90,6 @@ describe("resolveStudioMovementGuides spacing", () => {
   });
 
   it("measures only the nearest neighbor when dragging beyond a row", () => {
-    // Statics [0..100] and [150..250] with a 50px gap; moving lands at 300.
     const result = resolveStudioMovementGuides({
       moving: rect(296, 10, 100, 80),
       others: [rect(0, 0, 100, 100), rect(150, 0, 100, 100)],
@@ -161,21 +157,17 @@ describe("resolveStudioMovementGuides guardrails", () => {
 describe("resolveStudioResizeGuides", () => {
   it("guides the dragged east edge to a static anchor with a guide and no spacing gaps", () => {
     const result = resolveStudioResizeGuides({
-      moving: rect(300, 300, 97, 80), // right edge at 397
-      others: [rect(400, 100, 100, 90)], // left anchor at 400
+      moving: rect(300, 300, 97, 80),
+      others: [rect(400, 100, 100, 90)],
       threshold: THRESHOLD,
       edges: { x: 1, y: 0 },
     });
 
-    // Guide spans from the static's top to the actual moving rect's bottom.
     expect(result.guides).toMatchObject([{ axis: "x", position: 400, start: 100, end: 380 }]);
-    // Spacing gaps are a move-drag concept; resize never emits them.
     expect(result.gaps).toEqual([]);
   });
 
   it("never guides off the anchored edge — only dragged edges are candidates", () => {
-    // The static's left anchor (297) sits 3px from the moving LEFT edge (300),
-    // but an east drag anchors the left edge, so nothing may snap.
     const result = resolveStudioResizeGuides({
       moving: rect(300, 300, 100, 80),
       others: [rect(297, 500, 50, 80)],
@@ -188,7 +180,7 @@ describe("resolveStudioResizeGuides", () => {
 
   it("guides both axes independently on a corner drag", () => {
     const result = resolveStudioResizeGuides({
-      moving: rect(100, 100, 103, 77), // right 203, bottom 177
+      moving: rect(100, 100, 103, 77),
       others: [rect(200, 300, 80, 80), rect(400, 180, 80, 100)],
       threshold: THRESHOLD,
       edges: { x: 1, y: 1 },

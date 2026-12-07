@@ -12,9 +12,7 @@ export type ChatHistoryRecord = Readonly<{
   title: string;
   chatPath: string;
   lastModified: number;
-  /** Null for chats saved before the count was recorded in frontmatter. */
   messageCount: number | null;
-  /** Routes the chat to its backend; absent for older saved chats. */
   agentConversationId?: string;
 }>;
 
@@ -24,7 +22,6 @@ type SearchTextEntry = Readonly<{
   text: string;
 }>;
 
-/** Upper bound on cached search text, in characters, across all chats. */
 const SEARCH_TEXT_CACHE_CHARACTERS = 8_000_000;
 const SEARCH_TEXT_READ_TIMEOUT_MS = 5_000;
 
@@ -33,7 +30,6 @@ type HistoryHost = Pick<SystemSculptPlugin, "app" | "settings">
 
 const indexes = new WeakMap<object, ChatHistoryIndex>();
 
-/** The plugin's shared chat history index. */
 export function chatHistoryIndex(plugin: HistoryHost): ChatHistoryIndex {
   let index = indexes.get(plugin);
   if (!index) {
@@ -43,7 +39,6 @@ export function chatHistoryIndex(plugin: HistoryHost): ChatHistoryIndex {
   return index;
 }
 
-/** The text a chat shows: attached images and files show as chips, not text. */
 function messageText(content: ChatMessage["content"]): string {
   if (typeof content === "string") return content;
   return (content ?? [])
@@ -66,13 +61,6 @@ async function withTimeout<T>(promise: Promise<T>, fallback: T): Promise<T> {
   }
 }
 
-/**
- * Chat history from Obsidian's metadata cache and file stats: listing never
- * reads or parses a transcript. Records cover every folder a chat may still
- * live in and are rebuilt after a chat file is created, changed, renamed or
- * deleted. Full-text search reads each chat once and keeps its message text
- * until the file changes.
- */
 export class ChatHistoryIndex {
   private readonly app: App;
   private readonly watching: boolean;
@@ -96,12 +84,6 @@ export class ChatHistoryIndex {
     register(this.app.metadataCache.on("changed", (file) => changed(file)));
   }
 
-  /**
-   * One record per chat id. A chat copied into a second chats folder, or
-   * duplicated beside itself, is listed once, from the file that opening the
-   * chat loads: the first folder, in the order `loadChat` searches, that
-   * holds `<id>.md`.
-   */
   public list(): readonly ChatHistoryRecord[] {
     const directories = this.directories();
     const key = directories.join("\n");
@@ -126,11 +108,6 @@ export class ChatHistoryIndex {
     return value;
   }
 
-  /**
-   * The lowercased message text of one chat for full-text search. Read once
-   * per file version. A corrupt chat searches as empty text; a read that fails
-   * or times out also searches as empty now and is tried again next time.
-   */
   public async searchText(chatPath: string): Promise<string> {
     const file = this.app.vault.getAbstractFileByPath(chatPath);
     if (!(file instanceof TFile)) return "";

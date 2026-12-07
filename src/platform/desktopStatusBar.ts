@@ -1,11 +1,5 @@
 const HOST_STATUS_BAR_SELECTOR = ".status-bar";
 
-/**
- * How many pixels of an element's bottom edge Obsidian's floating desktop
- * status bar covers. The bar is fixed to the window's bottom right, above
- * whatever pane sits there; bottom-anchored controls reserve this much room.
- * Returns 0 when the bar is hidden (mobile, or turned off) or elsewhere.
- */
 export function statusBarBottomOverlap(element: HTMLElement): number {
   const ownerDocument = element.ownerDocument;
   const bar = ownerDocument.querySelector<HTMLElement>(HOST_STATUS_BAR_SELECTOR);

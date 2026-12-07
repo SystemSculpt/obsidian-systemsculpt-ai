@@ -12,7 +12,6 @@ type Entry = NativeChatSession & {
   closing?: Promise<void>;
 };
 
-/** Plugin-owned native connections and their original vault transcript, not an agent runtime. */
 export class NativeChatSessions {
   private readonly entries = new Map<string, Entry>();
   private disposed = false;
@@ -49,7 +48,6 @@ export class NativeChatSessions {
     return status === 'running' || status === 'waiting';
   }
 
-  /** Only relinquishes presentation; a running turn keeps its connection and save target. */
   async release(session: LocalAgentChatSession, viewer: object): Promise<void> {
     for (const [chatId, entry] of this.entries) {
       if (entry.session !== session) continue;

@@ -1,9 +1,3 @@
-/**
- * VectorSearch - presentation of a scored index record as a search result.
- *
- * Scoring itself runs over the packed per-generation matrix (SemanticMatrix);
- * this module only turns a winning record into the result shape views render.
- */
 
 import type { EmbeddingVector, SearchResult } from "../types";
 

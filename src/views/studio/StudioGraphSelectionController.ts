@@ -72,10 +72,6 @@ type StudioGraphSelectionHost = {
   onNodeDragHoverGroupChange?: (groupId: string | null, draggedNodeIds: string[]) => void;
   onNodeDropToGroup?: (groupId: string | null, draggedNodeIds: string[]) => void;
   onGraphZoomChanged?: (zoom: number, context: StudioGraphZoomChangeContext) => void;
-  /**
-   * The diagram layer's half of the one canvas selection: a marquee sweeps
-   * shapes with nodes, and a node drag carries the selected shapes along.
-   */
   beginDiagramMarquee?: () => void;
   selectDiagramInBounds?: (bounds: GraphBounds, additive: boolean) => void;
   getSelectedShapeIds?: () => string[];
@@ -97,12 +93,6 @@ export class StudioGraphSelectionController {
   private resizeTargets: { revision: number; nodeId: string; others: StudioGuideRect[] } | null = null;
   private graphZoom = STUDIO_GRAPH_DEFAULT_ZOOM;
   private graphZoomMode: StudioGraphZoomMode = "interactive";
-  /**
-   * The scroll box's coverage in world px. The world origin sits at
-   * (-left, -top) inside the box: `box px = world px + origin`. Grows in
-   * viewport-sized chunks as the view or content approaches an edge, so the
-   * canvas feels infinite while the DOM stays a few screens large.
-   */
   private worldExtent: StudioWorldExtent | null = null;
   private graphWorldEl: HTMLElement | null = null;
   private graphViewportEl: HTMLElement | null = null;
@@ -316,20 +306,16 @@ export class StudioGraphSelectionController {
     this.host.onNodePositionsChanged?.(options);
   }
 
-  /** World px added to a position to reach scroll-box px. */
   getWorldOrigin(): GraphPoint {
     return { x: -(this.worldExtent?.left ?? 0), y: -(this.worldExtent?.top ?? 0) };
   }
 
-  /** The viewport's visible rectangle in world px. */
   getViewportWorldRect(): StudioWorldRect | null {
     const viewport = this.graphViewportEl;
     if (!viewport) {
       return null;
     }
     const measurable = viewport.clientWidth > 0 && viewport.clientHeight > 0;
-    // Hidden leaves report zero scroll offsets and ignore scroll writes. Keep
-    // their last/requested world position until the scroll box is laid out.
     if (!measurable) {
       this.viewportPositionNeedsRestore = true;
     } else if (this.viewportPositionNeedsRestore) {
@@ -345,19 +331,16 @@ export class StudioGraphSelectionController {
     return { left, top, right: left + width, bottom: top + height };
   }
 
-  /** World coordinate under the viewport's top-left corner, for persistence. */
   getViewportWorldTopLeft(): GraphPoint | null {
     const rect = this.getViewportWorldRect();
     return rect ? { x: rect.left, y: rect.top } : null;
   }
 
-  /** World coordinate at the viewport's centre. */
   getViewportCenterWorldPoint(): GraphPoint | null {
     const rect = this.getViewportWorldRect();
     return rect ? { x: (rect.left + rect.right) * 0.5, y: (rect.top + rect.bottom) * 0.5 } : null;
   }
 
-  /** Scroll so the viewport's top-left corner sits at a world coordinate, growing the box first. */
   setViewportWorldTopLeft(x: number, y: number): void {
     const viewport = this.graphViewportEl;
     if (!viewport) {
@@ -377,11 +360,6 @@ export class StudioGraphSelectionController {
     viewport.scrollTop = (y + origin.y) * zoom;
   }
 
-  /**
-   * Grow the scroll box when the view or the content nears its edge. The
-   * scroll position is compensated by the origin shift so nothing moves on
-   * screen. Returns true when the extent changed.
-   */
   ensureWorldCoverage(options?: { view?: StudioWorldRect; compensateScroll?: boolean }): boolean {
     const viewport = this.graphViewportEl;
     const view = options?.view ?? this.getViewportWorldRect();
@@ -415,7 +393,6 @@ export class StudioGraphSelectionController {
     return true;
   }
 
-  /** Apply the extent and origin to the scroll box, the world layer, and the edge layer. */
   private syncWorldGeometry(): void {
     const extent = this.worldExtent;
     if (!extent) {
@@ -430,7 +407,6 @@ export class StudioGraphSelectionController {
       this.graphWorldEl.style.transform = `translate(${origin.x}px, ${origin.y}px)`;
     }
     if (this.graphEdgesLayerEl) {
-      // The SVG lives in the world layer and must cover the whole scroll box.
       this.graphEdgesLayerEl.style.left = `${-origin.x}px`;
       this.graphEdgesLayerEl.style.top = `${-origin.y}px`;
       this.graphEdgesLayerEl.setAttribute("viewBox", `${-origin.x} ${-origin.y} ${extent.width} ${extent.height}`);
@@ -528,9 +504,6 @@ export class StudioGraphSelectionController {
     const selectionHeight = Math.max(1, bounds.bottom - bounds.top);
     const requestedMode = options?.mode ?? "interactive";
     const fittedZoom = Math.min(availableWidth / selectionWidth, availableHeight / selectionHeight);
-    // Overview is an orientation aid, not a magnifier. A small graph should
-    // be centered at its natural scale instead of ballooning on a wide phone,
-    // tablet, or desktop window. Selection fitting remains free to zoom in.
     const rawTargetZoom = requestedMode === "overview"
       ? Math.min(1, fittedZoom)
       : fittedZoom;
@@ -561,7 +534,6 @@ export class StudioGraphSelectionController {
     return true;
   }
 
-  /** Client (screen) point → world px. */
   graphPointFromClient(clientX: number, clientY: number): GraphPoint | null {
     const viewport = this.graphViewportEl;
     if (!viewport) {
@@ -622,8 +594,6 @@ export class StudioGraphSelectionController {
       const zoom = this.graphZoom || 1;
 
       marquee.classList.add("is-active");
-      // Marquee is rendered inside the scrollable viewport content layer, so
-      // coordinates are scroll-box px: world plus origin, times zoom.
       const origin = this.getWorldOrigin();
       marquee.style.left = `${(x1 + origin.x) * zoom}px`;
       marquee.style.top = `${(y1 + origin.y) * zoom}px`;
@@ -647,7 +617,6 @@ export class StudioGraphSelectionController {
         : marqueeSelected;
       this.selectedNodeIds = nextSelection;
       this.refreshNodeSelectionClasses();
-      // The same sweep collects shapes: one marquee, one selection.
       this.host.selectDiagramInBounds?.(
         { left: x1, top: y1, right: x2, bottom: y2 },
         additive
@@ -710,8 +679,6 @@ export class StudioGraphSelectionController {
     let lastClientY = startY;
 
     const flushPanFrame = (): void => {
-      // Incremental: the scroll box may grow (and its scroll be compensated)
-      // between frames, so pan by the pointer delta since the last frame.
       viewport.scrollLeft -= pendingClientX - lastClientX;
       viewport.scrollTop -= pendingClientY - lastClientY;
       lastClientX = pendingClientX;
@@ -852,7 +819,6 @@ export class StudioGraphSelectionController {
     }
   }
 
-  /** Zoom keeping the viewport centre fixed in world space. */
   zoomGraphAtViewportCenter(
     nextZoom: number,
     options?: { mode?: StudioGraphZoomMode; settled?: boolean; scheduleSettle?: boolean }
@@ -871,7 +837,6 @@ export class StudioGraphSelectionController {
     );
   }
 
-  /** Scroll so a world point lands at a viewport-local pixel, growing the box first. */
   private scrollWorldPointToLocal(world: GraphPoint, localX: number, localY: number): void {
     const viewport = this.graphViewportEl;
     if (!viewport) {
@@ -920,8 +885,6 @@ export class StudioGraphSelectionController {
       return;
     }
 
-    // Some mouse drivers already translate Shift + wheel into deltaX. Keep
-    // that horizontal gesture; otherwise route the vertical wheel sideways.
     const horizontalDelta = event.shiftKey ? event.deltaX || event.deltaY : event.deltaX;
     const verticalDelta = event.shiftKey ? 0 : event.deltaY;
     const deltaX = this.normalizeWheelDelta(horizontalDelta, event.deltaMode, viewport.clientWidth);
@@ -934,7 +897,6 @@ export class StudioGraphSelectionController {
     this.getViewportWorldRect();
     viewport.scrollLeft += deltaX;
     viewport.scrollTop += deltaY;
-    // A tab can hide before the view's deferred scroll capture runs.
     this.getViewportWorldRect();
   }
 
@@ -958,11 +920,6 @@ export class StudioGraphSelectionController {
     element.style.transform = `translate(${node.position.x}px, ${node.position.y}px)`;
   }
 
-  /**
-   * Node half of a drag that started on a shape. Mirrors what the diagram
-   * controller does for a drag that starts on a node card: snapshot origins,
-   * write positions from them, then refresh what the DOM already shows.
-   */
   beginSelectionTranslation(): void {
     const project = this.host.getCurrentProject();
     this.nodeTranslationOrigins = new Map();
@@ -1080,7 +1037,6 @@ export class StudioGraphSelectionController {
       mode?: StudioGraphProjectMutationOptions["mode"];
       forceChanged?: boolean;
     }): boolean => {
-      // Shared screen→canvas math with the resize frame — one zoom division.
       const { deltaX, deltaY } = resolveStudioCanvasDelta({
         startClientX: startX,
         startClientY: startY,
@@ -1092,8 +1048,6 @@ export class StudioGraphSelectionController {
       return this.host.commitProjectMutation(
         "node.position",
         (currentProject) => {
-          // Selected shapes ride the same pointer delta, in the same mutation,
-          // so a mixed selection stays put relative to itself.
           let changed = this.host.translateDiagramSelection?.(currentProject, delta) === true;
           for (const dragNodeId of dragNodeIds) {
             const dragNode = this.findNode(currentProject, dragNodeId);
@@ -1124,8 +1078,6 @@ export class StudioGraphSelectionController {
         dragged = true;
         startEvent.preventDefault();
         captureHistoryOnNextMutation = true;
-        // Shape origins are captured here, not on pointerdown: the press may
-        // still have been about to clear the diagram selection.
         this.host.beginDiagramTranslation?.();
         snapMovement = this.createMovementSnap(dragNodeIds, this.host.getSelectedShapeIds?.() || []);
         this.host.onNodeDragStateChange?.(true);
@@ -1213,7 +1165,6 @@ export class StudioGraphSelectionController {
     });
   }
 
-  /** Show nearby edge alignment while resizing; never adjust the dragged edge. */
   showNodeResizeGuides(
     nodeId: string,
     moving: StudioGuideRect,
@@ -1313,7 +1264,6 @@ export class StudioGraphSelectionController {
       threshold: STUDIO_GUIDE_THRESHOLD_PX / resolveStudioGraphSafeZoom(this.graphZoom) }));
   }
 
-  /** Arrow geometry flushes after the drag preview; use its current cached label boxes. */
   refreshAlignmentGuides(): void {
     if (this.alignmentGuideResult) this.renderAlignmentGuides(this.alignmentGuideResult, this.alignmentGuideMovingRect);
   }
@@ -1330,7 +1280,6 @@ export class StudioGraphSelectionController {
         this.geometry.getNodeRects(), this.geometry.getShapeRects(), this.geometry.getArrowLabelRects(), moving ? [moving] : [],
       ], viewport);
     } catch {
-      // Guide rendering must never break an in-flight drag.
     }
   }
 
@@ -1352,7 +1301,6 @@ export class StudioGraphSelectionController {
     try {
       this.onSelectionChange?.();
     } catch {
-      // Selection updates must never break graph interactions.
     }
   }
 

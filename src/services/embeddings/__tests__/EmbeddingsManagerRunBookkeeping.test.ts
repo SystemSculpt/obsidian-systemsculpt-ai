@@ -169,7 +169,6 @@ describe("EmbeddingsManager run bookkeeping", () => {
     });
 
     expect(queue.snapshot().map((item) => item.path)).toEqual([files[1].path]);
-    // New vectors ride the coalesced checkpoint instead of an immediate rewrite (#341).
     expect(manager.markPortableIndexChanged).toHaveBeenCalledTimes(1);
     expect(manager.flushPortableIndex).not.toHaveBeenCalled();
     expect(manager.getLifecycleSnapshot()).toMatchObject({
@@ -269,10 +268,8 @@ describe("EmbeddingsManager run bookkeeping", () => {
 
     await manager.processVault();
 
-    // Every claim is durable before the first network request, in one write.
     expect(writesBeforeNetwork).toBe(1);
     expect(durableBeforeNetwork).toBe(fileCount);
-    // One write for failures, one for completions: never one per file.
     expect(queueWrites.count).toBeLessThanOrEqual(3);
     expect(queue.failureCount).toBe(failed.length);
     expect(queue.size).toBe(failed.length);

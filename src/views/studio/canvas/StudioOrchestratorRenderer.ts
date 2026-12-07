@@ -10,7 +10,6 @@ import { activityPhaseFromWorkflowStatus, activityPhaseFromWorkflowStepStatus } 
 const drafts = new Map<string, string>();
 const report = (error: unknown): void => { new Notice(error instanceof Error ? error.message : 'Workflow action failed.'); };
 
-/** The model-authored plan is a live canvas surface; input elements survive activity updates. */
 export function renderStudioOrchestrator(root: HTMLElement, options: {
   runs: StudioAgentRuns; projectId: string; projectPath: string; centerId: string;
   execution: (root: HTMLElement) => () => void;

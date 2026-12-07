@@ -10,17 +10,11 @@ import type {
 import { SystemSculptStudioView } from "../SystemSculptStudioView";
 import { StudioGraphHistory } from "../StudioGraphHistory";
 
-// Spy on the actual CJS module object so the view's `new Notice(...)` call
-// sites (compiled to property access on the module) are intercepted.
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const obsidian = require("obsidian");
 
 const viewPrototype = (SystemSculptStudioView as any).prototype;
 
-// Real view methods driven against a synthetic context, mirroring the
-// prototype-context pattern in studio-view-remove-honesty.test.ts. Each name
-// listed here resolves `this.<name>(...)` calls inside the methods under
-// test to the real implementation.
 const REAL_VIEW_METHODS = [
   "createNodeFromDefinition",
   "currentProjectOrThrow",
@@ -247,7 +241,6 @@ describe("SystemSculptStudioView empty text node cleanup (tldraw parity)", () =>
       createTextNodeDefinition(),
       { position: { x: 80, y: 120 }, autoEditText: true }
     );
-    // Picked from the style bar while the box was still empty.
     harness.context.handleNodeConfigValueChange(createdNode.id, "textStyle", "meme", { mode: "discrete", captureHistory: true });
     harness.context.handleNodeConfigValueChange(createdNode.id, "textColor", "#ff3b30", { mode: "discrete", captureHistory: true });
     harness.context.stopTextNodeEdit(createdNode.id);
@@ -450,15 +443,12 @@ describe("SystemSculptStudioView empty text node cleanup (tldraw parity)", () =>
       nodes: [createTextNode("node_text", "hello")],
       editingNodeIds: ["node_text"],
     });
-    // History is synced to the loaded project, as after any real session start.
     harness.context.resetProjectHistory(harness.context.currentProject);
 
-    // The user clears the text (a continuous keystroke commit), then ends the edit.
     harness.context.handleNodeConfigValueChange("node_text", "value", "", { mode: "continuous" });
     harness.context.stopTextNodeEdit("node_text");
 
     expect(harness.nodeIds()).toEqual([]);
-    // The whole clear-and-auto-delete interaction lands as one undo entry.
 
     const undone = harness.context.undoGraphHistory();
 

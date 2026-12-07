@@ -46,8 +46,6 @@ function createPlugin(overrides: Record<string, unknown> = {}) {
   } as any;
 }
 
-// begin() starts a polling interval; cancel every service after each test so
-// no interval outlives its suite (the shared setup provides a real window).
 const createdServices: AccountConnectService[] = [];
 
 afterEach(() => {
@@ -434,8 +432,6 @@ describe("AccountConnectService browser sign-in", () => {
 });
 
 describe("AccountConnectService background polling", () => {
-  // The shared test setup provides a window whose timers delegate to the
-  // global timers, so Jest's fake timers drive the polling interval.
   beforeEach(() => {
     jest.clearAllMocks();
     request.mockReset();
@@ -574,7 +570,6 @@ describe("AccountConnectService background polling", () => {
     expect(outcomes).toEqual([]);
     await expect(service.handleProtocolCallback({ state: firstState, code: "old" }))
       .resolves.toEqual({ kind: "error", reason: "state-mismatch" });
-    // The superseded sign-in's link is a real verification failure.
     expect(outcomes).toEqual([{ kind: "error", reason: "state-mismatch" }]);
 
     let finishExchange!: (response: Response) => void;
@@ -584,7 +579,6 @@ describe("AccountConnectService background polling", () => {
     finishExchange(jsonResponse(200, successPayload));
     await expect(manual).resolves.toEqual({ kind: "error", reason: "expired" });
     expect(plugin.updateSettings).not.toHaveBeenCalled();
-    // The user cancelled that sign-in, so its late result is not shown.
     expect(outcomes).toEqual([{ kind: "error", reason: "state-mismatch" }]);
   });
 
@@ -640,8 +634,8 @@ describe("AccountConnectService background polling", () => {
     resolvePoll(jsonResponse(200, successPayload));
 
     await expect(manual).resolves.toMatchObject({ kind: "signed-in" });
-    expect(request).toHaveBeenCalledTimes(1); // the poll was the only request
-    expect(outcomes).toEqual([expect.objectContaining({ kind: "signed-in" })]); // presented once
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(outcomes).toEqual([expect.objectContaining({ kind: "signed-in" })]);
     expect(plugin.updateSettings).toHaveBeenCalledTimes(1);
     expect(plugin.validateLicenseKeyDetailed).toHaveBeenCalledTimes(1);
     expect(service.hasPendingRequest()).toBe(false);
@@ -671,8 +665,6 @@ describe("AccountConnectService background polling", () => {
     await service.begin("sign-in");
     await jest.advanceTimersByTimeAsync(3_500);
 
-    // The request may yet deliver the one-time license key, so it gets no
-    // client deadline; only the poll's hold on the in-flight slot is bounded.
     const pollInput = request.mock.calls[0][0];
     expect(pollInput.timeoutMs).toBeNull();
     await jest.advanceTimersByTimeAsync(15_000 + 3_500);
@@ -697,8 +689,6 @@ describe("AccountConnectService background polling", () => {
 });
 
 describe("AccountConnectService sign-in requests that answer late or never", () => {
-  // Drives the production request client over native requests the plugin
-  // cannot abort, only stop waiting for: they may answer late, or never.
   const nativeRequest = requestUrl as jest.Mock;
   const native = (status: number, payload: unknown) => ({
     status,
@@ -721,18 +711,12 @@ describe("AccountConnectService sign-in requests that answer late or never", () 
     nativeRequest.mockReset();
   });
 
-  /** A native answer the test delivers later; until then the request is in flight. */
   function late() {
     let land!: (value: unknown) => void;
     const answer = new Promise((resolve) => { land = resolve; });
     return { respond: () => answer, land };
   }
 
-  /**
-   * Serves /auth/poll and /auth/exchange from their own queues. A poll with
-   * nothing queued finds no unused code, which is also what the server says
-   * once an earlier request burned it.
-   */
   function serve(polls: Array<() => Promise<unknown>>, exchanges: Array<() => Promise<unknown>> = []) {
     nativeRequest.mockImplementation(({ url }: { url: string }) => {
       const queue = url === `${API_BASE_URL}/auth/poll` ? polls : exchanges;
@@ -759,12 +743,10 @@ describe("AccountConnectService sign-in requests that answer late or never", () 
     await jest.advanceTimersByTimeAsync(3_500);
     expect(nativeCalls("/auth/poll")).toHaveLength(1);
 
-    // The hung poll holds the slot: later ticks do not stack requests on it.
     await jest.advanceTimersByTimeAsync(14_999);
     expect(nativeCalls("/auth/poll")).toHaveLength(1);
     expect(outcomes).toHaveLength(0);
 
-    // Its deadline releases the slot, and the next tick completes sign-in.
     await jest.advanceTimersByTimeAsync(1 + 3_500);
     expect(nativeCalls("/auth/poll")).toHaveLength(2);
     expect(outcomes).toEqual([expect.objectContaining({ kind: "signed-in" })]);
@@ -801,16 +783,13 @@ describe("AccountConnectService sign-in requests that answer late or never", () 
     let settled = false;
     const manual = service.submitManualCode("manual-code").finally(() => { settled = true; });
 
-    // The poll outlives its slot; the exchange then runs and is told the code
-    // is used, because the server burned it for that poll.
     await jest.advanceTimersByTimeAsync(15_000);
     expect(nativeCalls("/auth/exchange")).toHaveLength(1);
     expect(settled).toBe(false);
 
-    // The poll's answer lands late and completes the sign-in exactly once.
     poll.land(native(200, successPayload));
     await expect(manual).resolves.toMatchObject({ kind: "signed-in", email: "user@example.com" });
-    expect(outcomes).toEqual([expect.objectContaining({ kind: "signed-in" })]); // presented once
+    expect(outcomes).toEqual([expect.objectContaining({ kind: "signed-in" })]);
     expect(plugin.updateSettings).toHaveBeenCalledTimes(1);
     expect(plugin.settings.licenseKey).toBe("skss-connected");
     expect(service.hasPendingRequest()).toBe(false);
@@ -828,8 +807,6 @@ describe("AccountConnectService sign-in requests that answer late or never", () 
     await expect(manual).resolves.toEqual({ kind: "error", reason: "unconfirmed" });
     expect(service.hasPendingRequest()).toBe(true);
 
-    // The retry: the browser page for the same request mints a fresh code,
-    // and the resumed polling redeems it.
     expect(await service.reopen()).toBe(true);
     expect(parseConnectUrl(openedUrls[1]).challenge).toBe(parseConnectUrl(openedUrls[0]).challenge);
     serve([() => Promise.resolve(native(200, successPayload))]);
@@ -859,8 +836,6 @@ describe("AccountConnectService sign-in requests that answer late or never", () 
 
     await service.begin("sign-in");
     await jest.advanceTimersByTimeAsync(3_500);
-    // The slot is released after 15 s; the next tick polls and finds no
-    // unused code, since the first poll burned it.
     await jest.advanceTimersByTimeAsync(15_000 + 3_500);
     expect(nativeCalls("/auth/poll")).toHaveLength(2);
     expect(outcomes).toHaveLength(0);
@@ -907,14 +882,12 @@ describe("AccountConnectService sign-in requests that answer late or never", () 
     await jest.advanceTimersByTimeAsync(30_000);
     await expect(firstAttempt).resolves.toEqual({ kind: "error", reason: "network" });
 
-    // The retry is told the code is used: the first exchange burned it.
     const retry = service.submitManualCode("manual-code");
     await jest.advanceTimersByTimeAsync(1_000);
     expect(nativeCalls("/auth/exchange")).toHaveLength(2);
 
     first.land(native(200, successPayload));
     await expect(retry).resolves.toMatchObject({ kind: "signed-in" });
-    // The late success completes the sign-in once, through the retry that adopted it.
     expect(outcomes).toEqual([
       { kind: "error", reason: "network" },
       expect.objectContaining({ kind: "signed-in" }),
@@ -939,11 +912,6 @@ describe("AccountConnectService sign-in requests that answer late or never", () 
   });
 });
 
-/**
- * Leaving the sign-in screen stops the poll timer (#359); a return to the app
- * polls once. The node test window has no events, so these tests install
- * event targets for the window and document.
- */
 describe("AccountConnectService abandoned sign-in", () => {
   const windowEvents = new EventTarget();
   const documentEvents = Object.assign(new EventTarget(), { hidden: false });
@@ -975,7 +943,6 @@ describe("AccountConnectService abandoned sign-in", () => {
   });
 
   afterEach(() => {
-    // End every sign-in while the host events it listens to still exist.
     createdServices.splice(0).forEach((service) => service.cancelPending());
     restoreHost();
     jest.useRealTimers();
@@ -1057,7 +1024,6 @@ describe("AccountConnectService abandoned sign-in", () => {
     expect(next.service.hasPendingRequest()).toBe(true);
     expect(stored).not.toBeNull();
 
-    // An answer delivered to the unloaded instance must not complete either sign-in.
     finishPoll(jsonResponse(200, successPayload));
     await jest.advanceTimersByTimeAsync(0);
     expect(firstPlugin.updateSettings).not.toHaveBeenCalled();
@@ -1201,7 +1167,6 @@ describe("AccountConnectService abandoned sign-in", () => {
     );
     expect(outcomes).toHaveLength(1);
 
-    // A finished sign-in leaves no timer or return listeners behind.
     window.dispatchEvent(new Event("focus"));
     await jest.advanceTimersByTimeAsync(10 * 30_000);
     expect(request).toHaveBeenCalledTimes(4);
@@ -1251,7 +1216,6 @@ describe("AccountConnectService abandoned sign-in", () => {
     await jest.advanceTimersByTimeAsync(0);
     window.dispatchEvent(new Event("focus"));
     service.pollInBackground();
-    // Within the exchange's own wait for its answer.
     await jest.advanceTimersByTimeAsync(25_000);
     expect(request).toHaveBeenCalledTimes(1);
     expect(request.mock.calls[0][0].url).toBe(`${API_BASE_URL}/auth/exchange`);

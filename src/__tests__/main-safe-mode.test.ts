@@ -56,7 +56,6 @@ describe("SystemSculptPlugin safe mode + version gate (#212)", () => {
     expect(recovery).toHaveLength(1);
     expect(recovery[0].name).toMatch(/safe mode/i);
 
-    // A second fatal report must not double-register the command.
     plugin.enterSafeMode("again");
     expect(
       plugin._commands.filter((c: { id: string }) => c.id === "systemsculpt-show-load-diagnostics")
@@ -85,8 +84,6 @@ describe("SystemSculptPlugin safe mode + version gate (#212)", () => {
       throw new Error("simulated fatal init failure");
     });
 
-    // Must resolve, not reject — a fatal init can never bubble to Obsidian's
-    // "Failed to load plugin"; it degrades to safe mode instead.
     await expect(plugin.onload()).resolves.toBeUndefined();
 
     expect(plugin.safeMode).toBe(true);

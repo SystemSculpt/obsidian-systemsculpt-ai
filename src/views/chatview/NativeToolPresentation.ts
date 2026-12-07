@@ -40,7 +40,6 @@ export type NativeToolPresentation = Readonly<{
   agentName: string;
   groupKind: string;
   groupCount: number;
-  /** Distinct notes or folders the group counts, so a repeated path counts once. */
   groupItems?: readonly string[];
 }>;
 
@@ -69,7 +68,6 @@ function resolvedPath(part: AgentToolPart, path: string): ReturnType<typeof nati
 function displayPath(part: AgentToolPart, path: string): string {
   return resolvedPath(part, path).displayPath;
 }
-/** Spec 3.5 meta: "in vault", or the vault-relative / ~-relative folder. */
 function cwdMeta(part: AgentToolPart, cwd: string | undefined): string {
   const display = displayPath(part, cwd ?? (part.native!.vaultRoot === "." ? "." : part.native!.workingDirectory));
   return `in ${display === "Vault root" ? "vault" : display}`;
@@ -116,7 +114,6 @@ function duration(ms: unknown): string {
   return typeof ms === "number" && ms > 0 ? ms < 60_000 ? `${Math.round(ms / 1000)} s` : `${Math.round(ms / 60_000)} min` : "a moment";
 }
 
-/** Native metadata stays separate from hosted-tool names, policy, and summaries. */
 export function nativeToolPresentation(part: AgentToolPart): NativeToolPresentation | null {
   if (!part.native) return null;
   const input = record(part.input);
@@ -151,10 +148,8 @@ export function nativeToolPresentation(part: AgentToolPart): NativeToolPresentat
       studio_run_workflow: ["Run", "Ran", "Running", workflow, "play"],
       studio_list_outputs: ["List outputs of", "Listed outputs of", "Listing outputs of", workflow, "layout-dashboard"],
     } as const)[systemsculpt];
-    // A refused call (no subscription, no credits) finished normally but did nothing.
     const result = part.state === "succeeded" ? decodeSystemSculptToolOutput(part.output?.data) : null;
     const refused = result?.ok === false;
-    // Needing a subscription or credits is an expected gate, not a failure.
     const gate = refused && result?.link?.label === "Subscribe" ? "Needs a subscription" : refused && result?.link?.label === "Buy credits" ? "Needs credits" : null;
     if (gate) return presentation(verb, verb, running, `${target} · ${gate}`, icon, `systemsculpt:${systemsculpt}`);
     return presentation(verb, refused ? `Couldn't ${verb.toLowerCase()}` : completed, running, target, icon, `systemsculpt:${systemsculpt}`);
@@ -179,7 +174,6 @@ export function nativeToolPresentation(part: AgentToolPart): NativeToolPresentat
     case "WebFetch": return presentation("Read", "Read", "Opening", host(text(input.url)), "globe-2", "web", { approval: `fetch ${host(text(input.url))}` });
     case "WebSearch":
     case "webSearch": {
-      // Codex reports opening a page and finding in it as web searches; title them as what happened.
       const action = record(input.action);
       const url = text(action.url);
       if (url && action.type === "openPage") return presentation("Open", "Opened", "Opening", host(url), "globe-2", "web", { approval: "open a web page" });
@@ -219,7 +213,6 @@ export function nativeToolPresentation(part: AgentToolPart): NativeToolPresentat
     case "imageGeneration": return presentation("Generate", "Generated", "Generating", "image", "image", "image");
     case "imageView": {
       const image = codexImageLocalPath(input.path);
-      // Codex names its generated files by internal id, so those read as "image".
       const name = image && !isCodexGeneratedImagePath(image) ? basename(image) : "image";
       return presentation("View", "Viewed", "Viewing", name, "image", "image-view", image ? { path: image } : {});
     }
@@ -281,7 +274,6 @@ function permissionDetails(part: AgentToolPart, value: unknown): Detail[] {
   if (network.enabled === false) details.push({ label: "Access", value: "Keep internet access disabled" });
   const files = record(permissions.fileSystem);
   for (const path of strings(files.read)) details.push({ label: "Access", value: `Read ${displayPath(part, path)}` });
-  // The verb already says the path leaves the vault, so the row doesn't repeat it.
   const writeRow = (value: unknown, display: string): string => {
     const path = typeof value === "string" ? value : record(value).type === "path" ? text(record(value).path) : undefined;
     const target = path ? resolvedPath(part, path) : undefined;
@@ -322,7 +314,6 @@ function previewDetails(part: AgentToolPart): Detail[] {
   const own = systemSculptToolName(part.name);
   if (own) {
     const input = systemSculptArguments(part);
-    // What the person is agreeing to: the prompt or workflow, and whether it spends credits.
     add("Prompt", input.prompt);
     const workflow = text(input.path);
     if (workflow) details.push({ label: "Workflow", value: displayPath(part, workflow), path: resolvedPath(part, workflow).vaultPath ?? undefined });
@@ -430,7 +421,6 @@ function renderTodos(container: HTMLElement, part: AgentToolPart): void {
   }
 }
 
-/** The questions asked. Answers stay out: a secret answer never reaches the conversation. */
 function renderQuestions(container: HTMLElement, part: AgentToolPart): void {
   const list = container.createEl("ol", { cls: "ss-tool-questions" });
   for (const question of records(record(part.input).questions)) {
@@ -444,7 +434,6 @@ function renderQuestions(container: HTMLElement, part: AgentToolPart): void {
   if (!list.childElementCount) list.remove();
 }
 
-/** `Links: [{"title","url"}]` inside Claude Code's WebSearch result. */
 function webSearchLinks(output: string): { links: ToolCardLink[]; rest: string } {
   const match = /Links:\s*(\[[\s\S]*?\])\s*(?:\n|$)/u.exec(output);
   if (!match) return { links: [], rest: output };
@@ -470,7 +459,6 @@ function pathRows(part: AgentToolPart, lines: readonly string[]): { path: string
   });
 }
 
-/** Native calls the chat has no specific card for: Claude Code's MCP and subagent tools, Codex's MCP and agent calls. */
 function renderGeneric(app: App, card: HTMLElement, part: AgentToolPart): void {
   const input = record(part.input);
   const toolKind = kind(part);
@@ -492,7 +480,6 @@ function renderGeneric(app: App, card: HTMLElement, part: AgentToolPart): void {
   else if (output) renderTerminal(card, { output });
 }
 
-/** A finished or running native call: one card per kind, with the same blocks every tool uses. */
 async function renderResolvedNative(app: App, card: HTMLElement, part: AgentToolPart, component?: Component): Promise<void> {
   if (renderSystemSculptToolCard(app, card, part)) return;
   const input = record(part.input);
@@ -512,7 +499,6 @@ async function renderResolvedNative(app: App, card: HTMLElement, part: AgentTool
     case "Glob":
     case "Grep": {
       const path = text(input.file_path) ?? text(input.path);
-      // The title already names the pattern; the card adds where it looked.
       const fields: ToolCardField[] = [];
       if (path && toolKind !== "Read") {
         const resolved = resolvedPath(part, path);
@@ -526,7 +512,6 @@ async function renderResolvedNative(app: App, card: HTMLElement, part: AgentTool
       } else if (toolKind === "LS") {
         renderTerminal(card, { output });
       } else if (output) {
-        // Grep and Glob list one path per line; content matches keep their own lines.
         const lines = output.trim().split("\n");
         const looksLikePaths = lines.every(line => !line.includes(":") || /^[A-Za-z]:[\\/]/u.test(line) || line.startsWith("Found "));
         if (looksLikePaths) renderPathList(app, card, pathRows(part, lines));
@@ -538,7 +523,6 @@ async function renderResolvedNative(app: App, card: HTMLElement, part: AgentTool
     case "webSearch": {
       const action = record(input.action);
       const queries = strings(action.queries).length ? strings(action.queries) : [text(input.query) ?? text(action.query)].filter((value): value is string => Boolean(value));
-      // One query is already the title; several are listed.
       const fields: ToolCardField[] = queries.length > 1 ? [{ label: "Searches", value: queries.join("\n") }] : [];
       const url = text(action.url);
       if (url) fields.push({ label: "Page", value: url, url });
@@ -562,7 +546,6 @@ async function renderResolvedNative(app: App, card: HTMLElement, part: AgentTool
     }
     case "imageGeneration":
     case "imageView": {
-      // Codex's own image tools: the saved vault copy, like every generated image.
       const image = codexImageMedia(part);
       if (image) renderMedia(app, card, [image.media]);
       if (toolKind === "imageGeneration" && text(input.revisedPrompt)) renderFields(app, card, [{ label: "Prompt", value: text(input.revisedPrompt)! }]);
@@ -596,7 +579,6 @@ async function renderResolvedNative(app: App, card: HTMLElement, part: AgentTool
   }
 }
 
-/** Renders only the preview. Approval controls and raw Details belong to the caller. */
 export async function renderNativeToolPreview(app: App, host: HTMLElement, part: AgentToolPart, component?: Component): Promise<boolean> {
   if (!part.native) return false;
   delete host.dataset.changeSize;
@@ -644,7 +626,6 @@ export async function renderNativeToolPreview(app: App, host: HTMLElement, part:
   return true;
 }
 
-/** "image", or "3 images": what a batch saved once it finished, else what it asked for. */
 export function imageCountTarget(part: AgentToolPart, input: Record<string, unknown>): string {
   const saved = part.state === "succeeded" ? decodeSystemSculptToolOutput(part.output?.data)?.media?.length : undefined;
   const count = saved || (typeof input.count === "number" ? input.count : 1);

@@ -19,15 +19,12 @@ function detached(value: StudioGraphHistorySnapshot): StudioGraphHistorySnapshot
 function rebase(base: StudioGraphHistorySnapshot, target: StudioGraphHistorySnapshot, canvas: StudioGraphHistorySnapshot): StudioProjectV1 {
   if (equal(base, canvas)) return target.project;
   const project = reconcileStudioProject(base.project, target.project, canvas.project, { preferLocalConflicts: true }).project;
-  // The portable file dialect derives edge IDs from endpoints. A history
-  // transition must retain in-memory IDs used by the active canvas selection.
   const key = (edge: StudioProjectV1["graph"]["edges"][number]) => JSON.stringify([edge.fromNodeId, edge.fromPortId, edge.toNodeId, edge.toPortId]);
   const ids = new Map([...target.project.graph.edges, ...canvas.project.graph.edges].map(edge => [key(edge), edge.id]));
   for (const edge of project.graph.edges) edge.id = ids.get(key(edge)) ?? edge.id;
   return project;
 }
 
-/** Per-view local edit transactions, rebased onto the current shared canvas. */
 export class StudioGraphHistory {
   private applying = false;
   private current: StudioGraphHistorySnapshot | null = null;
@@ -49,21 +46,17 @@ export class StudioGraphHistory {
     this.current = project ? snapshot(project, selectedNodeIds) : null;
   }
 
-  /** Synchronize an externally adopted project without recording it as a local edit. */
   synchronize(project: StudioProjectV1, selectedNodeIds: string[]): void {
     this.assertNotApplying();
     this.current = snapshot(project, selectedNodeIds, this.current?.project);
   }
 
-  /** Called only for an actual local mutation; unrelated peer edits are not history. */
   recordEdit(before: StudioGraphHistorySnapshot, after: StudioGraphHistorySnapshot, group?: string | symbol): void {
     this.assertNotApplying();
     const previous = snapshot(before.project, before.selectedNodeIds, this.current?.project);
     const next = snapshot(after.project, after.selectedNodeIds, previous.project);
     if (previous.project === next.project) return;
     const grouped = group && this.latestEditGroup === group && this.latestEdit === this.undoEdits[this.undoEdits.length - 1] ? this.latestEdit : null;
-    // Rebase only when another writer intervened. Ordinary continued input
-    // shares the first before snapshot and copies only changed JSON branches.
     const prior = grouped
       ? snapshot(rebase(grouped.after, grouped.before, previous), grouped.before.selectedNodeIds, grouped.before.project)
       : previous;
@@ -89,14 +82,12 @@ export class StudioGraphHistory {
     if (group === undefined || this.latestEditGroup === group) this.latestEditGroup = null;
   }
 
-  /** Finish a deferred local edit, such as an active text editing session. */
   checkpoint(project: StudioProjectV1, selectedNodeIds: string[]): void {
     this.assertNotApplying();
     if (!this.current) { this.synchronize(project, selectedNodeIds); return; }
     this.recordEdit(this.current, { project, selectedNodeIds });
   }
 
-  /** Keep the local canvas recoverable after accepting a competing file edit. */
   preserve(project: StudioProjectV1, selectedNodeIds: string[]): void {
     this.assertNotApplying();
     if (this.current) this.recordEdit({ project, selectedNodeIds }, this.current);
@@ -110,7 +101,6 @@ export class StudioGraphHistory {
     return this.navigate("redo", restore, canvas);
   }
 
-  /** Apply empty-node cleanup without a nested checkpoint, canceling a net-zero creation. */
   completeRemoval(remove: () => StudioGraphHistorySnapshot | null, canvas?: StudioGraphHistorySnapshot, group?: string): boolean {
     const before = canvas ? snapshot(canvas.project, canvas.selectedNodeIds, this.current?.project) : this.current;
     const removed = this.apply(remove);
@@ -133,9 +123,6 @@ export class StudioGraphHistory {
     const edit = from[from.length - 1];
     const liveCurrent = canvas ?? this.current;
     if (!edit || !liveCurrent) return null;
-    // Restoring now patches the shared project identity in place so mounted
-    // cards keep stable entity handles. Freeze the inverse before restore;
-    // otherwise that in-place patch also mutates the redo snapshot.
     const current = snapshot(liveCurrent.project, liveCurrent.selectedNodeIds, this.current?.project);
     const target = direction === "undo" ? edit.before : edit.after;
     const base = direction === "undo" ? edit.after : edit.before;
@@ -143,8 +130,6 @@ export class StudioGraphHistory {
     const restored = this.apply(() => restore(detached({ project: candidate, selectedNodeIds: target.selectedNodeIds })));
     if (!restored) return null;
     const accepted = snapshot(restored.project, restored.selectedNodeIds, target.project);
-    // Record the actual applied transition for its inverse, including any
-    // normalization by the host, while retaining independent peer changes.
     this.push(to, direction === "undo"
       ? { before: accepted, after: current }
       : { before: current, after: accepted });

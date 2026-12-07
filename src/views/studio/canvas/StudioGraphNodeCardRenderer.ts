@@ -32,20 +32,10 @@ import { nodeActivityFromRunState } from '../activity/StudioActivity';
 import { applyStudioNodeActivity } from '../activity/StudioActivityDomApplier';
 import { createStudioCardLock } from './StudioCardLock';
 
-/**
- * One card per node, one primary surface per kind (see StudioNodeSurface):
- * media is the card, text is chromeless, code shows its source, forms show
- * their fields with the result beneath, panels own their body. No tabs.
- */
 export type StudioGraphNodeCardHandle = {
   element: HTMLElement;
   updateGeometry: (node: RenderStudioGraphNodeCardOptions["node"]) => void;
-  /** Present while the card hosts an editor that must follow outside changes instead of remounting. */
   syncNode?: (node: RenderStudioGraphNodeCardOptions["node"]) => void;
-  /**
-   * Applies a run starting or ending in place. Absent on cards that must
-   * remount instead: a command center shows other nodes' run status.
-   */
   setBusy?: (busy: boolean) => void;
   dispose: () => void;
 };
@@ -79,7 +69,6 @@ export function renderStudioGraphNodeCard(options: RenderStudioGraphNodeCardOpti
   const surface = resolveStudioNodeSurface(node, { hasMedia: Boolean(definition && media && mediaSrc), placeholder });
   nodeEl.dataset.surface = surface.kind;
   const activity = options.nodeActivity ?? (placeholder ? { phase: 'active', label: 'Generating', detail: '', progress: null } as const : nodeActivityFromRunState(nodeRunState, 'running'));
-  // The selected media model decides which inputs exist on this card.
   const mediaPlan = options.resolveMediaNodeInputPlan?.(node) ?? null;
   const portGating = { hiddenInputPortIds: new Set(mediaPlan?.hiddenInputPortIds ?? []), inputPortNotes: mediaPlan?.inputPortNotes ?? {},
     connectedInputPortIds: new Set((options.inboundEdges ?? []).map(edge => edge.toPortId)) };
@@ -88,14 +77,13 @@ export function renderStudioGraphNodeCard(options: RenderStudioGraphNodeCardOpti
     if (disposed) return;
     disposed = true;
     for (const teardown of teardowns) {
-      try { teardown(); } catch { /* One detached surface must not block the remaining card cleanup. */ }
+      try { teardown(); } catch {}
     }
   };
   const handle: StudioGraphNodeCardHandle = {
     element: nodeEl,
     updateGeometry: (nextNode) => {
       nodeEl.style.transform = `translate(${nextNode.position.x}px, ${nextNode.position.y}px)`;
-      // Intrinsic text owns its measured glyph width, including on selection refresh.
       if (!isStudioTextNodeAutoWidth(nextNode)) {
         nodeEl.style.width = `${resolveStudioGraphNodeWidth(nextNode)}px`;
       }
@@ -121,7 +109,6 @@ export function renderStudioGraphNodeCard(options: RenderStudioGraphNodeCardOpti
     readInitialSize: () => { const aspect = aspectContentEl?.offsetHeight ?? 0; return { width: resolveStudioGraphNodeWidth(node), height: aspect > 0 ? aspect : nodeEl.offsetHeight > 0 ? nodeEl.offsetHeight : Math.max(minimum, 1) }; },
   })); };
 
-  // ── Text: chromeless Markdown that edits in place ──
   if (surface.kind === 'text') {
     const registerEditorTeardown = options.registerTextNodeEditorTeardown
       ? (nodeId: string, teardown: Parameters<NonNullable<typeof options.registerTextNodeEditorTeardown>>[1]): void => {
@@ -159,7 +146,6 @@ export function renderStudioGraphNodeCard(options: RenderStudioGraphNodeCardOpti
     return finish();
   }
 
-  // ── Media: the image or video is the card; actions ride below it ──
   if (surface.kind === 'media' && definition && media) {
     nodeEl.dataset.chromeLayout = 'media'; nodeEl.dataset.mediaKind = media.kind;
     const content = nodeEl.createDiv({ cls: 'ss-studio-media-content' });
@@ -167,7 +153,6 @@ export function renderStudioGraphNodeCard(options: RenderStudioGraphNodeCardOpti
     renderNodePorts({ nodeEl: content, node, definition, graphInteraction, interactionLocked: locked, ...portGating });
     const imageBoard = options.imageBoard;
     if (imageBoard && media.kind === 'image' && node.kind === 'studio.media_ingest' && imageBoard.isEditing(node.id)) {
-      // Edited in place: the stage takes the picture's spot and the editor's toolbar stands in for the card actions.
       nodeEl.addClass('is-image-editing');
       const workspaceEl = nodeEl.closest<HTMLElement>('.ss-studio-graph-workspace');
       const editor = mountStudioImageBoardEditor({ app: imageBoard.app, readAsset: imageBoard.readAsset, storeAsset: imageBoard.storeAsset,
@@ -193,13 +178,11 @@ export function renderStudioGraphNodeCard(options: RenderStudioGraphNodeCardOpti
         if (path) { event.stopPropagation(); options.onRevealPathInFinder(path); }
       });
     }
-    // The activity chip lives inside the media content for this layout.
     const chip = content.querySelector<HTMLElement>(':scope > .ss-studio-node-activity');
     if (chip) nodeEl.appendChild(chip);
     return finish();
   }
 
-  // ── Code, form, and panel cards share the compact header chrome ──
   nodeEl.addClass('ss-studio-surface-card');
   const unavailable = definition?.requiredHostCapabilities.some(capability => !hasHostCapability(capability, nodeEl));
   let sourceBody: ReturnType<typeof renderStudioNodeSourceBody> | null = null;

@@ -30,7 +30,6 @@ export class StudioGraphConnectionEngine {
   private readonly edgeContextMenu = new StudioSimpleContextMenuOverlay();
   private readonly portInteraction: StudioPortInteraction;
   private renderer: StudioEdgeRenderer | null = null;
-  /** Latest cable phases from the activity snapshot, kept across re-renders. */
   private readonly edgeActivity = new Map<string, StudioEdgeActivityPhase>();
   private graphCanvasEl: HTMLElement | null = null;
   private graphViewportEl: HTMLElement | null = null;
@@ -40,10 +39,6 @@ export class StudioGraphConnectionEngine {
   private edgeLayerHandler: ((event: MouseEvent) => void) | null = null;
   private storeUnsub: (() => void) | null = null;
   private edgeLayerResizeObserver: ResizeObserver | null = null;
-  // Last good per-port pin offset (card-local world px), keyed
-  // `nodeId:direction:portId`. Persists across renders so a render while the
-  // leaf is hidden/unlaid-out still resolves precise anchors from the last
-  // measurement instead of dropping the edge.
   private readonly portOffsetCache = new Map<string, StudioPortLocalOffset>();
   private reuseMeasuredPortOffsets = false;
   private portOffsetsMeasuredForDrag = false;
@@ -115,7 +110,6 @@ export class StudioGraphConnectionEngine {
     this.portInteraction.registerViewport(viewport);
   }
 
-  /** The world layer: positioned children live in world px and its rect marks the world origin on screen. */
   registerCanvasElement(canvas: HTMLElement): void {
     this.graphCanvasEl = canvas;
     this.portInteraction.registerCanvas(canvas);
@@ -132,7 +126,6 @@ export class StudioGraphConnectionEngine {
       resolveEdgeActivity: (edgeId) => this.edgeActivity.get(edgeId) ?? "idle",
     });
     this.storeUnsub = this.store.subscribe((change) => {
-      // A pending connection's moves redraw its preview; the cables didn't move.
       if (change === "drag") this.renderer?.renderPreview();
       else if (!this.settingEdges) this.renderer?.render();
     });
@@ -140,11 +133,6 @@ export class StudioGraphConnectionEngine {
     this.observeCanvasForEdgeReresolve();
   }
 
-  // The edge layer resolves port anchors via getBoundingClientRect at render
-  // time. When the Studio leaf renders while hidden/unlaid-out (plugin reload,
-  // tab restore), those rects are zero, so resolvePortAnchorPoint bails and no
-  // lines are drawn even though the ports (dots) show as connected. Re-render
-  // once the canvas gains a real box so anchors resolve against actual geometry.
   private observeCanvasForEdgeReresolve(): void {
     this.disconnectEdgeLayerResizeObserver();
     const canvas = this.graphCanvasEl;
@@ -215,13 +203,6 @@ export class StudioGraphConnectionEngine {
     return this.portInteraction.consumeSuppressedOutputClick(nodeId, portId);
   }
 
-  /**
-   * `translating` marks a drag frame: cards only moved, so the edges, the pin
-   * states and each pin's offset inside its card are unchanged. The first such
-   * frame after a full render measures (a card may have grown since, say an
-   * image loaded); the rest of the drag reuses those offsets instead of
-   * reading layout.
-   */
   renderEdgeLayer(options?: { translating?: boolean }): void {
     const project = this.host.getCurrentProject();
     if (!project || !this.graphEdgesLayerEl || !this.graphCanvasEl) {
@@ -240,7 +221,6 @@ export class StudioGraphConnectionEngine {
       return;
     }
     this.portOffsetsMeasuredForDrag = false;
-    // The render below draws the new edges; the store's listener needn't draw them first.
     this.settingEdges = true;
     try {
       this.store.setEdges(
@@ -259,10 +239,6 @@ export class StudioGraphConnectionEngine {
     this.renderer?.render();
   }
 
-  /**
-   * Cable phases from the activity applier. Existing groups are patched in
-   * place; groups the renderer creates later read the remembered phase.
-   */
   setEdgeActivity(edges: ReadonlyMap<string, StudioEdgeActivityUpdate>): void {
     for (const edgeId of [...this.edgeActivity.keys()]) {
       if (!edges.has(edgeId)) this.edgeActivity.delete(edgeId);
@@ -432,12 +408,6 @@ export class StudioGraphConnectionEngine {
     this.autoCreateHintEl.style.top = `${Math.round(anchorY)}px`;
   }
 
-  // Resolve port anchors in canvas WORLD coordinates, primarily from the data
-  // model (node.position + width) — the same coordinates the visible cards are
-  // positioned with — so edges never depend on whether a pin can be measured at
-  // render time. DOM measurement only refines the per-port vertical offset and
-  // is cached, so a render while hidden/unlaid-out still draws precise edges.
-  // One resolver serves one render, over one index of the current nodes.
   private createPortAnchorResolver(): EdgePortAnchorResolver {
     const nodes = new Map<string, StudioNodeInstance>();
     for (const node of this.host.getCurrentProject()?.graph.nodes ?? []) nodes.set(node.id, node);
@@ -467,10 +437,6 @@ export class StudioGraphConnectionEngine {
     return this.portOffsetCache.get(key) ?? null;
   }
 
-  // Measure a pin's centre offset relative to its own card, in world px. Returns
-  // null when the pin/card isn't found or isn't laid out (rect collapsed), so
-  // the caller falls back to the cached or constant offset. Reads the pin from
-  // the element registry first (robust), then the selector as a fallback.
   private measurePortLocalOffset(
     nodeId: string,
     direction: PortDirection,

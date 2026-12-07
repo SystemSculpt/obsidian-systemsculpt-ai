@@ -92,8 +92,6 @@ const boundedOrdinal = (maximum: number) => (value: unknown): number | undefined
   return ordinal !== undefined && ordinal <= maximum ? ordinal : undefined;
 };
 
-// This closed inventory owns accepted scalars, exported names, and persistence
-// privacy. Callers never enumerate input objects or supply projection callbacks.
 const LIFECYCLE_FIELDS: readonly LifecycleField[] = [
   ["sequence", "sequence", positiveInteger],
   ["timestamp", null, value => Number.isSafeInteger(value) && (value as number) >= 0 ? value as number : undefined],
@@ -146,8 +144,6 @@ type LifecycleProjection = Readonly<{
   fields: Omit<SupportDiagnosticEvent, "timestamp" | "severity">;
 }>;
 
-// Provenance, not Object.isFrozen: arbitrary frozen objects can still contain
-// getters or private fields. Only our scalar projections may bypass admission.
 const lifecycleProjections = new WeakMap<object, LifecycleProjection>();
 const supportSnapshots = new WeakSet<object>();
 
@@ -166,7 +162,6 @@ export function lifecycleSupportSnapshot(
   return event;
 }
 
-/** Read every allowlisted input once, then derive disk and in-memory views. */
 export function projectLifecycleMetadata(
   input: Record<string, unknown>,
   stamp?: () => Readonly<{ sequence: number; timestamp: number }>,
@@ -198,8 +193,6 @@ export function projectLifecycleMetadata(
       const { sequence, timestamp } = stamp();
       metadata.sequence = persisted.sequence = fields.sequence = sequence;
       metadata.timestamp = timestamp;
-      // The lifecycle clock was historically accepted as-is; disk projection
-      // accepts only the same bounded integer timestamps as raw logger callers.
       if (Number.isSafeInteger(timestamp) && timestamp >= 0) persisted.timestamp = timestamp;
     }
     const projection = Object.freeze({
@@ -210,12 +203,10 @@ export function projectLifecycleMetadata(
     lifecycleProjections.set(projection.metadata, projection);
     return projection;
   } catch {
-    // Hostile getters and revoked proxies cannot affect the product lifecycle.
     return null;
   }
 }
 
-/** Snapshot public events without reading arbitrary properties or getters twice. */
 export function snapshotSupportDiagnosticEvent(event: SupportDiagnosticEvent): SupportDiagnosticEvent | null {
   try {
     if (supportSnapshots.has(event)) return event;

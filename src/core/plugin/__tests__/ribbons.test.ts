@@ -264,7 +264,6 @@ describe("RibbonManager", () => {
     });
   });
 
-  // #134/#214: a late lazy caller must not re-add icons after unloading.
   it("does not register ribbons when the plugin is already unloading (#134)", async () => {
     const { app, plugin } = createPlugin();
     plugin.isPluginUnloading = jest.fn(() => true);

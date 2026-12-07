@@ -24,7 +24,6 @@ import {
   toolLifecycleCaptures,
 } from "./toolLifecycleState";
 
-/** Public driver actions for live chat tool-lifecycle capture and assertions. */
 
 export { startToolLifecycleCapture, toolLifecycleReport } from "./toolLifecycleCapture";
 export { canonicalToolCallId, toolLifecycleCaptures, toolRowSnapshot } from "./toolLifecycleState";

@@ -39,8 +39,6 @@ export function normalizeFailedTerminalReceipt(
     || !isThinAgentFailureCode(candidate.terminalFailureCode)
     || typeof candidate.terminalRetryable !== "boolean"
   ) return null;
-  // Native agents have no hosted incident/report identity. Keep their error
-  // text separate from the assistant's answer and from content-free diagnostics.
   if (/^local_(?:claude|codex)_(?:failed|usage_limit)$/u.test(candidate.terminalFailureCode)) {
     if (typeof candidate.terminalFailureMessage !== "string"
       || candidate.terminalReportId !== undefined
@@ -82,7 +80,6 @@ export function normalizeFailedTerminalReceipt(
 }
 
 
-/** Carry local report receipts only onto still-present failed or unanswered turns. */
 export function preserveContentFreeLocalFailedReceipts(
   incoming: readonly ChatMessage[],
   local: readonly ChatMessage[],

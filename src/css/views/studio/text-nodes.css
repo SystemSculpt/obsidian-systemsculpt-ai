@@ -1,9 +1,3 @@
-/* ------------------------------------------------------------------ *
- * Text nodes (kind "studio.text") — tldraw-style: no card chrome, just
- * the text. A hairline outline appears on hover, an accent outline on
- * selection, and the toolbar/resize handle follow the same progressive
- * disclosure as the shared node chrome.
- * ------------------------------------------------------------------ */
 .ss-studio-node-card.ss-studio-text-node-card {
   background-color: transparent;
   border-color: transparent;
@@ -11,21 +5,12 @@
   box-shadow: none;
 }
 
-/* Hover and selection read through an outline, since the card has no
- * border: a light accent hairline on hover, a solid accent frame when
- * selected (tldraw parity), both clear of the text. */
 .ss-studio-node-card.ss-studio-text-node-card:hover { border-color: transparent; box-shadow: none; outline: 1px solid color-mix(in srgb, var(--ss-accent) 55%, transparent); outline-offset: 2px; }
 .ss-studio-node-card.ss-studio-text-node-card.is-selected { border-color: transparent; box-shadow: none; outline: 2px solid var(--ss-accent); outline-offset: 2px; }
 
-/* tldraw parity: text hugs its glyphs until a width is dragged, then wraps
- * at it. StudioGraphTextNodeMeasure.ts sets the exact width after render;
- * this rule covers the first paint and editing (max: the auto token). */
 .ss-studio-node-card.ss-studio-text-node-card.is-auto-width { width: max-content; min-width: var(--ss-space-6); max-width: var(--ss-studio-text-node-auto-max-width); }
 .ss-studio-text-node-card.is-auto-width.is-editing-text .ss-studio-text-node-content { min-width: 14em; }
 
-/* Text-node height is intrinsic: the card auto-grows with its reflowed
- * content, so the display div and editing textarea both size to content —
- * no fixed heights anywhere in the chain. */
 .ss-studio-text-node-content {
   position: relative;
 }
@@ -45,8 +30,6 @@
   width: 100%;
   max-width: 100%;
   min-width: 0;
-  /* Keep block padding in sync with STUDIO_TEXT_NODE_VERTICAL_CHROME_PX.
-   * The end inset only clears the output pin that rides the right edge. */
   padding: var(--ss-space-1);
   padding-inline-end: var(--ss-space-3);
   overflow-wrap: anywhere;
@@ -65,13 +48,8 @@
   color: var(--ss-ink-muted);
 }
 
-/* The editor blends into the canvas: same box and font metrics as the
- * display surface; the card's selection outline carries the focus state.
- * overflow: hidden keeps the scrollHeight-driven auto-grow jitter-free. */
 .ss-studio-text-node-editor {
   overflow: hidden;
-  /* min-height: 0 defeats theme-level textarea floors that would otherwise
-   * pad short text with dead space below the last line. */
   min-height: 0;
   background: transparent;
   border: none;
@@ -89,9 +67,6 @@
   box-shadow: none;
 }
 
-/* Rendered-markdown display: the resting card shows the value the way a
- * note preview would — real headings, tables, checklists — so the source
- * pre-wrap rule gives way to normal block flow. */
 .ss-studio-text-node-display.is-markdown {
   white-space: normal;
 }
@@ -104,21 +79,10 @@
   margin-bottom: 0;
 }
 
-/* Studio's compact renderer is not wrapped in Obsidian's full
- * `.markdown-rendered` surface, so its code would otherwise fall back to the
- * browser's generic monospace face while live preview uses the configured
- * Obsidian monospace stack. That glyph-width difference can make inline code
- * wrap only while editing. Keep both fenced and inline code on the same face. */
 .ss-studio-text-node-display.is-markdown code {
   font-family: var(--font-monospace);
 }
 
-/* MarkdownRenderer expects a full note-preview wrapper to position its code
- * controls and size code type. A Studio text node is intentionally not a note
- * page, so establish the same code contract here. The preview gets one code
- * row of block padding on each side; those two rows correspond exactly to the
- * opening and closing fence rows retained by live preview. This keeps code
- * blocks aligned for any number of source lines, not only a fixed sample. */
 .ss-studio-text-node-display.is-markdown pre {
   --ss-studio-text-node-code-row: max(
     calc(1.104762em + 2.9167px),
@@ -158,15 +122,12 @@
   line-height: inherit;
 }
 
-/* Pair Obsidian's smaller live-preview inline-code type and box model so glyphs
- * and wrap boundaries stay stable on edit. */
 :is(.ss-studio-text-node-display, #ss-specificity-boost).is-markdown :not(pre) > code {
   padding: 0.15em 0.3em;
   color: var(--code-normal);
   background-color: var(--code-background);
   border: var(--code-border-width) solid var(--code-border-color);
   border-radius: var(--ss-radius-studio-code);
-  /* Same prefixed property as Obsidian's own inline-code rule. */
   -webkit-box-decoration-break: clone;
   overflow-wrap: anywhere;
   white-space: break-spaces;
@@ -175,8 +136,6 @@
   line-height: var(--ss-leading-base);
 }
 
-/* Pair the compact preview and native widget cell grids without importing the
- * full note page's margins or minimum column widths. */
 .ss-studio-text-node-display.is-markdown table,
 .ss-studio-text-node-live-editor .cm-table-widget table {
   border-spacing: 0;
@@ -223,12 +182,10 @@
   background-color: var(--background-modifier-hover);
 }
 
-/* Live preview shares the text-node box; only its cursor signal is unique. */
 .ss-studio-text-node-live-editor {
   cursor: text;
 }
 
-/* Keep MarkdownEmbed behavior without its note frame or fixed content height. */
 .ss-studio-text-node-live-editor.markdown-embed {
   margin: 0;
   background: transparent;
@@ -240,7 +197,6 @@
   height: auto;
 }
 
-/* Strip note-page framing while retaining the native markdown editor. */
 .ss-studio-text-node-live-editor .markdown-source-view {
   padding: 0;
   background: transparent;
@@ -251,7 +207,6 @@
 :is(.ss-studio-text-node-live-editor, #ss-specificity-boost) .cm-editor .cm-scroller,
 :is(.ss-studio-text-node-live-editor, #ss-specificity-boost) .cm-editor .cm-sizer,
 :is(.ss-studio-text-node-live-editor, #ss-specificity-boost) .cm-editor .cm-content {
-  /* Keep every native layer on the node's font/leading contract. */
   font-size: var(--ss-studio-text-node-font-size, inherit);
   line-height: var(--ss-leading-base);
 }
@@ -266,7 +221,6 @@
   padding: 0;
 }
 
-/* Kill the readable-line-width sizer margins a full note view would get. */
 .ss-studio-text-node-live-editor .cm-editor .cm-sizer {
   max-width: none;
   margin: 0;
@@ -278,13 +232,10 @@
   caret-color: var(--ss-ink);
 }
 
-/* Keep line-number gutters in note editors, never canvas annotations. */
 :is(.ss-studio-text-node-live-editor, #ss-specificity-boost) .cm-gutters {
   display: none;
 }
 
-/* Match native source-row spacing to the rendered block rhythm. Empty rows
- * carry the class from StudioTextNodeEmptyLines.ts. */
 :is(.ss-studio-text-node-live-editor, #ss-specificity-boost) .cm-content > .HyperMD-header:first-child {
   padding-top: 0;
 }
@@ -306,11 +257,6 @@
   line-height: max(1em, var(--p-spacing, 1rem));
 }
 
-/* Obsidian expands editable table widgets past their content column with
- * an important `margin: 0 calc(-1 * var(--size-4-4))`. Canvas text nodes instead
- * use the exact preview width: zero the spacing variable on the widget itself
- * so that native margin resolves to 0, then restore it for the widget's
- * contents. */
 :is(.ss-studio-text-node-live-editor, #ss-specificity-boost) {
   --ss-studio-text-node-size-4-4: var(--size-4-4);
 }
@@ -349,9 +295,6 @@
   border: var(--table-border-width) solid var(--table-border-color);
 }
 
-/* The native widget adds its own table-cell box around the rendered cell.
- * These compensating insets keep editable tables pixel-aligned with preview
- * tables across the full supported text-node font-size range. */
 :is(.ss-studio-text-node-live-editor, #ss-specificity-boost) .cm-table-widget .table-cell-wrapper {
   padding: var(--ss-text-studio-table-cell-block)
     var(--ss-text-studio-table-cell-inline);
@@ -376,10 +319,6 @@
   pointer-events: auto;
 }
 
-/* Live preview keeps the opening/closing fences as logical CodeMirror rows.
- * The rendered surface above turns its block padding into the same two rows;
- * this shared piecewise metric stays aligned at small, default, and large
- * node fonts while every additional source line advances by one equal row. */
 :is(.ss-studio-text-node-live-editor, #ss-specificity-boost) .HyperMD-codeblock {
   padding-inline-start: var(--size-4-4);
   padding-inline-end: 0;
@@ -389,9 +328,6 @@
   );
 }
 
-/* Plain list rows use the normal text rhythm. Checkbox controls establish a
- * slightly taller rendered row, so only task lines receive the compensating
- * inset; applying it to every list item makes mixed lists drift on each bullet. */
 :is(.ss-studio-text-node-live-editor, #ss-specificity-boost) .HyperMD-list-line {
   line-height: var(--ss-leading-base);
 }

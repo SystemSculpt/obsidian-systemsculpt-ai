@@ -309,10 +309,8 @@ describe("InitializationTracer", () => {
           timeoutMs: 50,
         });
 
-        // Let timeout fire
         jest.advanceTimersByTime(100);
 
-        // Now complete after timeout
         phase.complete();
 
         const lateEntries = logger.entries.filter((e) => e.message === "init:late");
@@ -329,7 +327,6 @@ describe("InitializationTracer", () => {
         phase.fail(new Error("Too late"));
         const countAfter = logger.entries.length;
 
-        // No new entries should be added
         expect(countAfter).toBe(countBefore);
       });
 
@@ -341,7 +338,6 @@ describe("InitializationTracer", () => {
         phase.fail(new Error("Second"));
         const countAfter = logger.entries.length;
 
-        // No new entries should be added
         expect(countAfter).toBe(countBefore);
       });
     });

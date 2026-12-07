@@ -63,7 +63,6 @@ export function extractCanvasText(raw: string, options: CanvasTextExtractionOpti
   for (const node of nodes) {
     if (!isRecord(node)) continue;
 
-    // Prefer the meaningful, user-visible strings.
     append(node.title);
     append(node.label);
     append(node.text);

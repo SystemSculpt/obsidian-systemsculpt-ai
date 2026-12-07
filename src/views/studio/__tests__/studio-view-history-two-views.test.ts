@@ -11,7 +11,6 @@ it.each(["local edits", "untouched peer", "independent peer edit", "grouped fiel
   const app = new App();
   app.scope = new Scope();
   Object.assign(app.workspace, { requestSaveLayout: jest.fn() });
-  // Missing host methods in the shared Obsidian mock, not Studio internals.
   const hostPrototype = ItemView.prototype as unknown as { setState?: () => Promise<void> };
   const originalSetState = hostPrototype.setState;
   hostPrototype.setState = async () => {};
@@ -36,7 +35,6 @@ it.each(["local edits", "untouched peer", "independent peer edit", "grouped fiel
   const views = [new SystemSculptStudioView(new WorkspaceLeaf(app), plugin as any), new SystemSculptStudioView(new WorkspaceLeaf(app), plugin as any)];
   let active = views[0];
   jest.spyOn(app.workspace, "getActiveViewOfType").mockImplementation(() => active as any);
-  // Keys reach only the active view, through Obsidian's keymap and its view scope.
   const keymap = installObsidianKeymap(app, () => active);
   try {
     for (const view of views) {

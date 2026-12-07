@@ -9,14 +9,6 @@ type ActiveBinding<TSession> = {
   unsubscribe: (() => void) | null;
 };
 
-/**
- * Owns the one session allowed to publish into a conversation workspace.
- *
- * Replacement and close share a serialized detach barrier. No caller can
- * attach a session separately or claim that another session finished detaching.
- * A failed detach keeps every subsequent replacement closed, and the callback
- * identity gate makes late transport events inert even if unsubscribe throws.
- */
 export class AgentConversationSessionBinding<
   TSnapshot,
   TSession extends AgentConversationSessionPort<TSnapshot>,
@@ -37,7 +29,6 @@ export class AgentConversationSessionBinding<
     return this.enqueue(async () => {
       await this.detachActive();
       const next = createSession();
-      // A navigation superseded during detach must not acquire presentation.
       if (next) this.attach(next);
       return next;
     });
@@ -47,7 +38,6 @@ export class AgentConversationSessionBinding<
     return this.enqueue(() => this.detachActive());
   }
 
-  /** Stops presentation callbacks without claiming that detach completed. */
   public unsubscribe(): void {
     const binding = this.active;
     if (!binding) return;
@@ -55,7 +45,7 @@ export class AgentConversationSessionBinding<
     const unsubscribe = binding.unsubscribe;
     binding.unsubscribe = null;
     try { unsubscribe?.(); }
-    catch { /* The identity gate remains closed even if cleanup throws. */ }
+    catch {}
   }
 
   private attach(session: TSession): void {

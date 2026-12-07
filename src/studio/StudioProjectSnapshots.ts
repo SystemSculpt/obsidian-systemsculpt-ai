@@ -14,8 +14,6 @@ export function cloneStudioProjectSnapshot(project: StudioProjectV1): StudioProj
   return JSON.parse(JSON.stringify(project)) as StudioProjectV1;
 }
 
-/** Capture detached JSON, reusing unchanged branches from an owned snapshot.
- * Callers must keep the returned snapshot and its shared branches immutable. */
 export function captureStudioProjectSnapshot(project: StudioProjectV1, previous?: StudioProjectV1): StudioProjectV1 {
   return captureJson(project, previous) as StudioProjectV1;
 }

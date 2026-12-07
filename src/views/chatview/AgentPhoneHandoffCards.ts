@@ -46,13 +46,11 @@ const STATE_LABELS: Record<PhoneHandoffPresentation["state"], string> = {
 };
 
 function setText(element: HTMLElement, text: string): void {
-  // Unchanged text retains selection and does not reannounce on every inbox refresh.
   if (element.textContent !== text) element.textContent = text;
 }
 
 let handoffHeadingSequence = 0;
 
-/** Presents inbox snapshots inside an existing PluginSurface; never owns execution. */
 export class AgentPhoneHandoffCards {
   private readonly root: HTMLElement;
   private readonly list: HTMLElement;
@@ -99,8 +97,6 @@ export class AgentPhoneHandoffCards {
       previous = card.element;
     }
     this.root.hidden = items.length === 0;
-    // Reordering a retained node can blur it. Restore only that focus, never take
-    // focus from the composer or another surface, and never scroll on refresh.
     if (hadFocus && focused && this.root.contains(focused) && owner.activeElement === owner.body
       && !focused.closest("[hidden]") && !focused.hasAttribute("disabled")) {
       focused.focus({ preventScroll: true });
@@ -128,8 +124,6 @@ export class AgentPhoneHandoffCards {
     const details = element.createEl("details", { cls: "systemsculpt-agent-phone-handoff-details" });
     const summary = details.createEl("summary", { attr: { "data-testid": "chat.phone-handoff.details" } });
     const unavailable = details.createDiv({ cls: "systemsculpt-agent-phone-handoff-unavailable" });
-    // Full, inert Markdown is the review evidence. Do not render embeds, execute
-    // source HTML, or fetch remote content simply because a handoff arrived.
     const source = details.createEl("pre", { cls: "systemsculpt-agent-phone-handoff-source" });
     const sourceLink = details.createEl("a", {
       cls: "systemsculpt-agent-phone-handoff-link",

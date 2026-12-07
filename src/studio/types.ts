@@ -2,12 +2,6 @@ import type { HostCapability } from "../platform/hostCapabilities";
 import type { FileSource } from "../platform/fileSource";
 import type { ManagedFileSource } from "../services/managed/ManagedFileSource";
 
-/**
- * Vault path of the generated agent reference document. Every serialized v2
- * project carries this path in its "docs" field so an agent that opens a
- * project anywhere in the vault can find the format guide and the node kind
- * reference without either being embedded in the project file.
- */
 export const STUDIO_AGENT_DOCS_PATH = "SystemSculpt/Studio/AGENTS.md" as const;
 
 export const STUDIO_PROJECT_EXTENSION = ".systemsculpt" as const;
@@ -81,11 +75,6 @@ type StudioNodePosition = {
 
 export type StudioNodeSize = {
   width: number;
-  /**
-   * Explicit rendered height. Optional: kinds with intrinsic height (text —
-   * content reflow) or aspect-driven height (image/video media cards) persist
-   * width only and let the DOM derive the height.
-   */
   height?: number;
 };
 
@@ -139,7 +128,6 @@ type StudioNodeConfigSelectPresentation =
   | "dropdown"
   | "button_group"
   | "searchable_dropdown"
-  /** A catalog modal with search, sorting, favorites, and per-model detail. */
   | "model_picker_modal";
 export type StudioNodeConfigDynamicOptionsSource =
   | "image_generation_models"
@@ -195,13 +183,7 @@ export type StudioNodeInstance = {
   version: string;
   title: string;
   position: StudioNodePosition;
-  /** Organizational parent; never an execution dependency. */
   parentId?: string;
-  /**
-   * Rendered card size on the canvas. Layout geometry is canvas data (like
-   * position), not node config; absent means "use the kind's default size"
-   * from src/studio/StudioNodeGeometry.ts.
-   */
   size?: StudioNodeSize;
   config: Record<string, StudioJsonValue>;
   continueOnError?: boolean;
@@ -216,20 +198,13 @@ export type StudioEdge = {
   toPortId: string;
 };
 
-/**
- * A group frames whatever the user selected, so it can hold nodes, diagram
- * shapes, or both. It stays in `graph` because it is pure presentation for the
- * canvas either way, and the compiler ignores it.
- */
 export type StudioNodeGroup = {
   id: string;
   name: string;
   color?: string;
   nodeIds: string[];
   shapeIds?: string[];
-  /** Generated cards belonging to this producer; only this container arranges itself. */
   outputForNodeId?: string;
-  /** Manual container displacement relative to the producer right edge. */
   outputOffset?: { x: number; y: number };
 };
 
@@ -241,7 +216,6 @@ type StudioGraph = {
   layout?: StudioGraphLayout;
 };
 
-/** Presentation constraints; absent means the existing free-placement canvas. */
 export type StudioGraphLayout = {
   mode: "manual" | "managed";
   pinnedNodeIds?: string[];
@@ -251,12 +225,6 @@ export type StudioGraphLayout = {
   sectionGap?: number;
 };
 
-/**
- * Diagram layer — the tldraw half of Studio, stored beside the graph and
- * never part of it. A shape is not a node: no kind, no version, no ports, no
- * config, no registry definition, and no path into the compiler or runtime.
- * Behavior lives in src/studio/StudioShapes.ts.
- */
 export type StudioShapeKind =
   | "rectangle"
   | "ellipse"
@@ -270,20 +238,15 @@ export type StudioShapeInstance = {
   id: string;
   shape: StudioShapeKind;
   position: StudioNodePosition;
-  /** Both dimensions are explicit: a shape is drawn, never content-sized. */
   size: { width: number; height: number };
   label: string;
-  /** Reserved for shape properties (fill, stroke, font). Preserved verbatim. */
   style?: Record<string, StudioJsonValue>;
 };
 
-/** Visual connector between nodes or shapes; never an executable graph edge. */
 export type StudioShapeArrow = {
   id: string;
-  /** Canvas item IDs (node or shape); field names retained for saved-project compatibility. */
   fromShapeId: string;
   toShapeId: string;
-  /** Optional text drawn at the arrow's midpoint. */
   label?: string;
 };
 
@@ -321,10 +284,6 @@ export type StudioProjectV1 = {
     minPluginVersion: string;
   };
   graph: StudioGraph;
-  /**
-   * Canvas diagram layer. Optional because projects persisted before shapes
-   * existed have none; src/studio/StudioShapes.ts is the only reader/writer.
-   */
   diagram?: StudioDiagram;
   permissionsRef: {
     policyVersion: number;
@@ -367,7 +326,6 @@ export type StudioRunProvenanceV1 = {
   projectPath: string;
   projectId: string;
   createdAt: string;
-  /** SHA-256 of the scoped graph and effective permission policy admitted for this run. */
   graphHash: string;
   policyHash: string;
   executeNodeIds: string[];
@@ -450,7 +408,6 @@ export type StudioVideoFrameInput = {
   load: () => Promise<ArrayBuffer>;
 };
 
-/** Progress the server publishes while a video job runs. */
 type StudioVideoGenerationProgress = {
   status: string;
   typicalDurationMs?: number;
@@ -462,7 +419,6 @@ export type StudioVideoGenerationRequest = {
   projectPath: string;
   signal: AbortSignal;
   buildPayload: () => Promise<{
-    /** Server catalog model ID. Required: video generation has no server default. */
     model: string;
     prompt: string;
     durationSeconds?: number;
@@ -486,7 +442,6 @@ export type StudioImageGenerationRequest = {
   projectPath: string;
   signal: AbortSignal;
   buildPayload: () => Promise<{
-    /** Server catalog model ID; blank means the server default. */
     model?: string;
     prompt: string;
     count?: number;
@@ -501,7 +456,6 @@ export type StudioImageGenerationRequest = {
 
 export type StudioImageGenerationResult = {
   images: StudioAssetRef[];
-  /** Model the server ran and the job's cost, for runners and agents. */
   model: string;
   usage: { usd: number; estimated: boolean };
   operation: StudioManagedOperationRef;
@@ -610,7 +564,6 @@ export type StudioRunOptions = {
   entryNodeIds?: string[];
   forceNodeIds?: string[];
   onEvent?: StudioRunEventHandler;
-  /** Aborts the run, as closing Studio does. */
   signal?: AbortSignal;
 };
 

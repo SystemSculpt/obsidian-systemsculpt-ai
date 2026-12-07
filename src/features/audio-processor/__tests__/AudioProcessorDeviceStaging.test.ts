@@ -235,7 +235,7 @@ describe("AudioProcessorDeviceStaging", () => {
     const original = source(new Uint8Array([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]));
     const staged = await staging.stage("audio_job_io", original);
     expect(original.readSlice).toHaveBeenCalledTimes(3);
-    expect(digest).toHaveBeenCalledTimes(5); // Job identity, three chunks, one recovery manifest.
+    expect(digest).toHaveBeenCalledTimes(5);
     expect(adapter.binaryReadSizes).toEqual([]);
     await expect(staged.readSlice(4, 8)).resolves.toEqual(new Uint8Array([4, 5, 6, 7]).buffer);
     expect(adapter.binaryReadSizes).toEqual([4]);

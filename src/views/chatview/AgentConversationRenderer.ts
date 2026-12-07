@@ -96,13 +96,9 @@ export type AgentConversationRendererOptions = Readonly<{
   onUseHosted?: () => void | Promise<void>;
   onOpenCredits?: () => void | Promise<void>;
   onViewPlans?: (error?: ManagedAgentError) => void | Promise<void>;
-  /** Opens the $9 Monthly checkout. */
   onMonthlyOffer?: () => void | Promise<void>;
-  /** Only a starter account gets Subscribe; any other account sees plans instead. */
   showMonthlyOffer?: () => boolean;
-  /** A failed renewal: the credits error offers Update card instead (T-5348). */
   showPaymentFix?: () => boolean;
-  /** Opens the billing portal to fix the card. */
   onUpdateCard?: () => void | Promise<void>;
   onRetryFailedTurn?: (messageId: string) => void | Promise<void>;
   onPrepareIncidentReport?: (reportId: string, retry?: boolean) => Promise<boolean>;
@@ -157,11 +153,6 @@ type IncidentDisclosureState = {
   open: boolean;
 };
 
-/*
- * What a rendered history row was built from. Frozen transcript messages
- * stand for themselves, so an unchanged row costs identity checks rather than
- * serializing every message on each history render.
- */
 type HistoricalRowIdentity = Readonly<{
   messages: readonly unknown[];
   presentation: string;
@@ -207,10 +198,8 @@ type HistoricalReplacementInteraction = Readonly<{
   selection: PreservedDomSelection | null;
 }>;
 
-/** Projects durable messages plus the active normalized agent run into native DOM. */
 let turnHeadingSequence = 0;
 
-// One formatter for every row; building one per message is measurable on 500-message chats.
 let cachedMessageTimeFormat: Intl.DateTimeFormat | null = null;
 function messageTimeFormat(): Intl.DateTimeFormat {
   cachedMessageTimeFormat ??= new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
@@ -278,18 +267,15 @@ export class AgentConversationRenderer extends Component {
         "aria-atomic": "false",
       },
     });
-    // Delegate from the stable root: streamed Markdown reconciliation clones links.
     const openSourceLink = (event: MouseEvent): void => {
       if (event.defaultPrevented || (event.type === "click" ? event.button !== 0 : event.button !== 1)) return;
       const target = event.target as Element | null;
       const link = target?.closest?.("a.internal-link");
-      // An embedded image in an answer opens its vault file, like a link to it.
       const image = !link && target?.tagName === "IMG" ? target.closest?.(".internal-embed.image-embed") : null;
       const linked = link?.getAttribute("data-href") ?? link?.getAttribute("href") ?? (image ? embedTarget(image) : null);
       if (!linked) return;
       event.preventDefault();
       event.stopPropagation();
-      // A reply linking an image Codex saved outside the vault opens the vault copy.
       const href = codexImageVaultPath(linked) ?? linked;
       void this.options.app.workspace.openLinkText(href, this.options.sourcePath(), Keymap.isModEvent(event));
     };
@@ -383,7 +369,6 @@ export class AgentConversationRenderer extends Component {
     });
   }
 
-  /** The mounted live response; settlement transfers it to history and clears this reference. */
   public get activeResponseElement(): HTMLElement | null {
     return this.active.responseElement;
   }
@@ -450,7 +435,6 @@ export class AgentConversationRenderer extends Component {
     this.approvals.focusFirst();
   }
 
-  /** Resets per-run timing while keeping current content-free DOM state counts. */
   public resetIncidentRenderMetrics(): void {
     this.incidentMetricsGeneration += 1;
     this.incidentRenderPassCount = 0;
@@ -459,7 +443,6 @@ export class AgentConversationRenderer extends Component {
     this.incidentMaxRenderDurationMs = 0;
   }
 
-  /** Returns a frozen scalar-only projection without inspecting rendered text. */
   public captureIncidentSnapshot(): AgentConversationRendererIncidentSnapshot {
     let disclosureCount = 0;
     let openDisclosureCount = 0;
@@ -506,7 +489,6 @@ export class AgentConversationRenderer extends Component {
     });
   }
 
-  /** Uses maintained reconciliation state to prove that a failed surface committed. */
   public hasCommittedFailureSurface(turnId: string): boolean {
     if (!this.renderingEnabled || !turnId) return false;
     if (this.committedFailedTurnIds.has(turnId)) return true;
@@ -755,7 +737,6 @@ export class AgentConversationRenderer extends Component {
           ? [historicalToolPart(part.data)] : []);
         const media = this.renderTurnMediaBlock(body, historicalTools,
           turnParts.flatMap((part) => part.type === "content" && typeof part.data === "string" ? [part.data] : []).join("\n"));
-        // Same place as the live turn settled it: under the folded work, above the reply.
         const fold = body.querySelector<HTMLElement>(":scope > details[data-agent-turn-fold]");
         if (media && fold && fold.nextElementSibling !== media) fold.after(media);
         this.renderTurnChanges(body, historicalTools);
@@ -849,10 +830,6 @@ export class AgentConversationRenderer extends Component {
     if (!hasInlineEdit) this.inlineEditor.deactivate();
   }
 
-  /**
-   * Commits a completed turn while reusing its live row and keyed part nodes.
-   * This keeps Markdown, selection, focus, and disclosure identity intact.
-   */
   public async settleHistory(messages: readonly ChatMessage[], turnId: string): Promise<void> {
     const generation = this.lifecycleGeneration;
     if (!this.active.canAdopt(turnId)) {
@@ -892,14 +869,12 @@ export class AgentConversationRenderer extends Component {
     row?.querySelector<HTMLButtonElement>('[data-focus-key="edit-message"]')?.focus();
   }
 
-  /** Durable message parts are the chronology source for managed chats. */
   private orderedDurableParts(message: ChatMessage): MessagePart[] {
     if (!message.messageParts?.length) return [];
     return MessagePartNormalizer.toParts(message)
       .filter((part) => ["reasoning", "content", "tool_call"].includes(part.type));
   }
 
-  /** Fingerprint only the projection that can change a rendered part node. */
   private historicalPartDisplayFingerprint(part: MessagePart): string {
     if (part.type === "reasoning") {
       return JSON.stringify({ type: part.type, summary: part.data });
@@ -1030,7 +1005,6 @@ export class AgentConversationRenderer extends Component {
         const summary = summarizeAgentActivity(entry.items.flatMap(part => historicalAgentPart(part) ?? []));
         overflow.element.dataset.activitySummary = summary.label;
         overflow.element.dataset.failedCount = String(summary.failedCount);
-        // A finished turn folds completely; only a running one keeps its newest line.
         overflow.element.dataset.activitySettled = "";
         this.setActivityOverflowItems(
           overflow.element,
@@ -1115,8 +1089,6 @@ export class AgentConversationRenderer extends Component {
     const header = element.querySelector<HTMLElement>(":scope > summary")!;
     const duration = formatAgentActivityDuration(elapsedMs);
     const label = cancelled ? this.workedLabel(elapsedMs, true) : summary.label;
-    // Keep the action summary while closed; once open, name the whole-turn
-    // container instead of repeating the activity labels below it.
     header.dataset.closedLabel = unbreakableActivityLabel(label);
     header.dataset.openLabel = cancelled ? header.dataset.closedLabel : "Activity";
     this.syncCompletedActivityLabel(element);
@@ -1239,7 +1211,6 @@ export class AgentConversationRenderer extends Component {
     if (!state) return;
     const count = Number(element.dataset.hiddenCount);
     const expanded = this.activityOverflowExpanded(element);
-    // Same as the turn summary: "· 2 failed" never strands its dot at a line end.
     const label = unbreakableActivityLabel((element.dataset.activitySummary ?? this.activityOverflowLabel(
       Number.isFinite(count) ? count : 0,
       state.latestNode,
@@ -1250,8 +1221,6 @@ export class AgentConversationRenderer extends Component {
       state.icon.dataset.iconName = "circle-alert";
       state.icon.classList.remove("is-animated");
     } else this.updateActivityOverflowIcon(state.icon, state.latestNode);
-    // A pending approval blocks the turn, so the drawer must reveal it instead
-    // of parking it behind a disclosure the user has no reason to open.
     const awaitingApproval = [
       ...state.previousNodes,
       ...(state.latestNode ? [state.latestNode] : []),
@@ -1308,10 +1277,6 @@ export class AgentConversationRenderer extends Component {
     return duration ? `Worked for ${duration}` : "Worked";
   }
 
-  /**
-   * A durable cancelled turn without activity keeps a static "Stopped"
-   * marker so an interrupted response never reads as silently complete.
-   */
   private renderDurableCancelledTail(body: HTMLElement): void {
     const status = body.createDiv({
       cls: "systemsculpt-agent-tail-status is-cancelled",
@@ -1657,10 +1622,6 @@ export class AgentConversationRenderer extends Component {
     });
   }
 
-  /*
-   * Stable part nodes are reconciled above. Only the changed part subtree is
-   * refreshed, so adding a tool does not remount earlier text or disclosures.
-   */
   private async renderPart(
     node: HTMLElement,
     part: AgentPart,
@@ -1824,14 +1785,11 @@ export class AgentConversationRenderer extends Component {
     this.lifecycleGeneration += 1;
     const detachMigration = this.element.onWindowMigrated?.(() => this.active.windowMigrated());
     if (detachMigration) this.register(detachMigration);
-    // Action rows stay invisible until a turn is hovered or focused, so their
-    // icons are drawn then rather than for every row of a long chat.
     const reveal = (event: Event) => this.drawPendingActionIcons(event.target);
     this.registerDomEvent(this.element, "pointerover", reveal);
     this.registerDomEvent(this.element, "focusin", reveal);
   }
 
-  /** Fine pointers reveal actions on hover/focus; touch shows them faintly at once. */
   private defersActionIcons(): boolean {
     try {
       const media = getSurfaceOwnerWindow(this.element).matchMedia?.("(pointer: coarse)");

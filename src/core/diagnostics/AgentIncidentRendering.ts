@@ -9,7 +9,6 @@ type Field = readonly [input: string, persisted: string, rule: ScalarRule];
 const COUNT = AGENT_INCIDENT_MAX_RENDER_COUNT;
 const DURATION = AGENT_INCIDENT_MAX_RENDER_DURATION_MS;
 
-// One closed policy for live snapshots, content-free projection, and disk validation.
 const ROOT: readonly Field[] = [
   ["renderState", "render_state", ["idle", "frame_pending", "queued", "rendering", "rendering_with_pending"]],
   ["renderPassCount", "render_pass_count", COUNT],
@@ -70,7 +69,6 @@ function projectFields(input: object, fields: readonly Field[], persisted: boole
 
 function snapshot(input: AgentIncidentRenderingInput, persisted: boolean): Record<string, unknown> | null {
   try {
-    // Read live getters once. Never enumerate content-bearing live objects.
     const renderer = input.renderer;
     const scroller = input.scroller;
     if (!renderer || !scroller) return null;
@@ -84,7 +82,6 @@ function snapshot(input: AgentIncidentRenderingInput, persisted: boolean): Recor
   }
 }
 
-/** Coordinator snapshot keeps invalid scalars for the recorder to reject as before. */
 export function copyRenderingInput(input: AgentIncidentRenderingInput): AgentIncidentRenderingInput | undefined {
   return (snapshot(input, false) ?? undefined) as AgentIncidentRenderingInput | undefined;
 }
@@ -93,7 +90,6 @@ export function projectRenderingSnapshot(input: AgentIncidentRenderingInput): Ag
   return snapshot(input, true) as AgentIncidentRenderingSnapshot | null;
 }
 
-/** Disk values have already crossed the canonical JSON boundary: no getters or proxies. */
 export function isRenderingSnapshot(value: unknown): boolean {
   const validObject = (candidate: unknown, fields: readonly Field[], extraKeys: readonly string[] = []): candidate is Record<string, unknown> => {
     if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) return false;

@@ -5,13 +5,10 @@ import { LOCAL_AGENTS, type LocalAgentId } from './LocalAgents';
 export type LocalAgentLaunchConfig = {
   configPath: string;
   home: string;
-  /** A string preference from the machine-local file, with `~/` expanded. */
   setting: (key: string, fallback: string) => string;
-  /** The inherited environment with the usual CLI install folders on PATH. */
   environment: Record<string, string | undefined>;
 };
 
-/** Reads `~/.config/systemsculpt/<name>.json`. Never reads an agent's own credentials or history. */
 export async function readLocalAgentLaunchConfig(name: LocalAgentId, label: string): Promise<LocalAgentLaunchConfig> {
   const [fs, os, path] = await Promise.all([desktopHost.fs(), desktopHost.os(), desktopHost.path()]);
   const home = os.homedir();
@@ -30,10 +27,8 @@ export async function readLocalAgentLaunchConfig(name: LocalAgentId, label: stri
     if (typeof value !== 'string' || !value.trim() || /[\r\n\0]/.test(value)) throw new Error(`Invalid ${label} ${key} in ${configPath}.`);
     return value.startsWith('~/') ? path.join(home, value.slice(2)) : value.trim();
   };
-  // Detection and native child processes share this PATH, including node for env shebangs.
   const environment: Record<string, string | undefined> = { ...desktopHost.environment() };
   const platform = os.platform(), windows = platform === 'win32';
-  // Node passes only the first case-insensitive PATH key to Windows children.
   const pathKey = windows ? Object.keys(environment).sort().find(key => key.toUpperCase() === 'PATH') : 'PATH';
   const inheritedPath = (pathKey ? environment[pathKey] : '') || '';
   if (windows) for (const key of Object.keys(environment)) if (key.toUpperCase() === 'PATH') delete environment[key];
@@ -58,7 +53,6 @@ export async function readLocalAgentLaunchConfig(name: LocalAgentId, label: stri
     path.join(home, '.claude', 'local'),
   ];
   setPath([...existingFolders, ...installFolders]);
-  // Optional version-manager I/O must not delay an installation that already worked.
   if (existingBinary) return launch;
   const nvm = environment.NVM_DIR || (windows ? environment.NVM_HOME || path.join(roaming, 'nvm') : path.join(home, '.nvm'));
   const fnmRoots = environment.FNM_DIR ? [environment.FNM_DIR] : windows ? [path.join(roaming, 'fnm')]
@@ -69,7 +63,6 @@ export async function readLocalAgentLaunchConfig(name: LocalAgentId, label: stri
     return !!stat?.isFile() && (windows || (stat.mode & 0o111) !== 0);
   };
   const newestBin = async (root: string, installation = '') => {
-    // Only list version directory names; never source shell startup files or read agent stores.
     const versions = (await fs.readdir(root, { withFileTypes: true }).catch(() => []))
       .filter(entry => entry.isDirectory() && /^v?\d+\.\d+\.\d+$/.test(entry.name))
       .map(entry => entry.name).sort((left, right) => right.localeCompare(left, 'en', { numeric: true }));
@@ -89,10 +82,8 @@ export async function readLocalAgentLaunchConfig(name: LocalAgentId, label: stri
   return launch;
 }
 
-/** Resolves the same machine-local binary and PATH a native run uses. Never starts it. */
 export async function resolveLocalAgentBinary(agent: LocalAgentId, launch?: LocalAgentLaunchConfig, workingDirectory?: string): Promise<string | null> {
   const { setting, environment, home } = launch ?? await readLocalAgentLaunchConfig(agent, LOCAL_AGENTS[agent]);
-  // Codex starts its app-server from home; Claude Code starts in the task's cwd.
   return resolveBinary(setting('binary', agent), environment, agent === 'codex' ? home : workingDirectory);
 }
 
@@ -102,7 +93,6 @@ async function resolveBinary(binary: string, environment: Record<string, string 
   const relativePath = !path.isAbsolute(binary) && (binary.includes('/') || (windows && binary.includes('\\')));
   if (relativePath && (!cwd || !path.isAbsolute(cwd))) return null;
   const command = relativePath ? path.resolve(cwd!, binary) : binary;
-  // npm also writes an extensionless POSIX shell companion; Windows must prefer .cmd.
   const extensions = windows && !path.extname(command) ? [...(environment.PATHEXT || '.COM;.EXE;.BAT;.CMD').split(';').filter(Boolean), ''] : [''];
   const folders = path.isAbsolute(command) ? [''] : (environment.PATH || '').split(path.delimiter).filter(Boolean);
   for (const folder of folders) for (const extension of extensions) {
@@ -115,27 +105,22 @@ async function resolveBinary(binary: string, environment: Record<string, string 
   return null;
 }
 
-// Recognize complete npm shims, not a command fragment in an arbitrary batch file.
-// Extra setup, interpreter flags, or commands must not silently lose their semantics.
 const NPM_SHIM_HEADER = ['@ECHO off', 'GOTO start', ':find_dp0', 'SET dp0=%~dp0', 'EXIT /b', ':start', 'SETLOCAL', 'CALL :find_dp0', ''].join('\n');
 const NPM_NODE_SHIM_HEADER = NPM_SHIM_HEADER + [
   '', 'IF EXIST "%dp0%\\node.exe" (', '  SET "_prog=%dp0%\\node.exe"', ') ELSE (', '  SET "_prog=node"',
   '  SET PATHEXT=%PATHEXT:;.JS;=;%', ')', '', '',
 ].join('\n');
 
-/** Prepare native argv without a shell. npm .cmd shims run their installed script through Node. */
 export async function resolveLocalAgentCommand(binary: string, args: string[], environment: Record<string, string | undefined>, cwd: string): Promise<{ binary: string; args: string[] }> {
   const os = await desktopHost.os();
   if (os.platform() !== 'win32') return { binary, args };
   const resolved = await resolveBinary(binary, environment, cwd);
-  // A missing relative shim must not be read against Obsidian's own process cwd.
   if (!resolved) return { binary, args };
   if (!/\.(cmd|bat)$/i.test(resolved)) return { binary: resolved, args };
   const [fs, path] = await Promise.all([desktopHost.fs(), desktopHost.path()]);
   const source = (await fs.readFile(resolved, 'utf8')).replace(/\r\n/g, '\n').trim();
   const nodeTarget = source.startsWith(NPM_NODE_SHIM_HEADER)
     ? /^endLocal & goto #_undefined_# 2>NUL \|\| title %COMSPEC% & "%_prog%" {2}"%dp0%\\([^"\r\n\0]+)" %\*$/.exec(source.slice(NPM_NODE_SHIM_HEADER.length))?.[1] : undefined;
-  // Newer Claude npm installs expose a native .exe through npm's no-shebang shim.
   const nativeTarget = source.startsWith(NPM_SHIM_HEADER) ? /^"%dp0%\\([^"\r\n\0]+)" {3}%\*$/.exec(source.slice(NPM_SHIM_HEADER.length))?.[1] : undefined;
   const target = nodeTarget ?? nativeTarget;
   if (!target) {
@@ -147,6 +132,5 @@ export async function resolveLocalAgentCommand(binary: string, args: string[], e
   const localNode = path.join(directory, 'node.exe');
   const node = (await fs.stat(localNode).catch(() => null))?.isFile() ? localNode : await resolveBinary('node.exe', environment, cwd);
   if (!node) throw new Error(`Cannot find node.exe for ${resolved}. Install Node.js or add it to PATH.`);
-  // Absolute script path prevents Node option injection. No quoting, interpolation, or cmd.exe.
   return { binary: node, args: [script, ...args] };
 }

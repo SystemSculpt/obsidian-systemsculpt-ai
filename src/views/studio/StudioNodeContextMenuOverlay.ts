@@ -10,13 +10,9 @@ import { isMobileLayout } from "../../platform/mobileLayout";
 import { readMobileHostLayout } from "../../platform/mobileHostLayout";
 
 const CONTEXT_MENU_WIDTH = 360;
-// Menu chrome estimates for anchoring before first layout. These are overlay
-// dimensions, not node geometry — deliberately independent of
-// src/studio/StudioNodeGeometry.ts node constants.
 const CONTEXT_MENU_MIN_HEIGHT = 120;
 const CONTEXT_MENU_FALLBACK_HEIGHT = 280;
 const CONTEXT_MENU_MOBILE_EDGE_GAP = 8;
-// Match the existing compact-pane CSS breakpoint on desktop as well as mobile.
 const CONTEXT_MENU_COMPACT_WIDTH = 480;
 let nodeContextMenuInstanceId = 0;
 
@@ -107,7 +103,7 @@ export class StudioNodeContextMenuOverlay {
     this.lifecycle?.show(() => {
       if (this.searchInputEl && !isMobileLayout(this.rootEl)) {
         try { this.searchInputEl.focus({ preventScroll: true }); }
-        catch { try { this.searchInputEl.focus(); } catch { /* Host may reject focus. */ } }
+        catch { try { this.searchInputEl.focus(); } catch {} }
       }
       this.applyLayout();
     });

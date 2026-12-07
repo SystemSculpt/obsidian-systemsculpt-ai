@@ -53,16 +53,13 @@ it("measures pins on a full render and on a drag's first frame, then reuses thos
   expect(line().startsWith("M 280 100")).toBe(true);
   expect(source.classList.contains("is-linked")).toBe(true);
 
-  // The card grew after that render (an image loaded): its pin moved down 20 px.
   source.getBoundingClientRect = () => { reads += 1; return rect(275, 115, 10, 10); };
-  // The first drag frame measures once, so the cable lands on the moved pin.
   reads = 0;
   project.graph.nodes[0].position = { x: 20, y: 10 };
   engine.renderEdgeLayer({ translating: true });
   expect(reads).toBe(4);
   expect(line().startsWith("M 300 130")).toBe(true);
 
-  // Later drag frames: node A moved again; nothing is measured and the cable follows.
   reads = 0;
   project.graph.nodes[0].position = { x: 40, y: 30 };
   engine.renderEdgeLayer({ translating: true });
@@ -70,7 +67,6 @@ it("measures pins on a full render and on a drag's first frame, then reuses thos
   expect(reads).toBe(0);
   expect(line().startsWith("M 320 150")).toBe(true);
 
-  // The next full render measures again.
   engine.renderEdgeLayer();
   expect(reads).toBe(4);
   world.remove();
@@ -133,8 +129,6 @@ it("draws an armed connection's moves as one preview redraw per frame and leaves
 
   frames.shift()!(0);
 
-  // One frame: the world is measured once and the preview is redrawn once, to
-  // the last point. Only the preview's source pin is measured, not the cable's two.
   expect(worldReads).toHaveBeenCalledTimes(1);
   expect(pinReads).toBe(2);
   const previewPaths = previewWrites.mock.calls.filter(([name]) => name === "d").map(([, d]) => d);

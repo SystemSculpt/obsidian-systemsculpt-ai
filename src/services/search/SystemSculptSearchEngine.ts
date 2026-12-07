@@ -63,11 +63,8 @@ export interface SearchResponse {
   embeddings: EmbeddingsIndicator;
 }
 
-/** A note's indexed text, read again for one search. */
 interface NoteText {
-  /** Truncated, lowercased content (frontmatter stripped), as indexed. */
   body: string;
-  /** Truncated, original casing for excerpts. */
   raw: string;
 }
 
@@ -78,9 +75,7 @@ interface QueryTerm {
   fuzzy: Set<string>;
 }
 
-/** The notes a query term's tokens reach, with the fields each was found in. */
 interface TermMatches {
-  /** Matching notes in posting order: exact tokens first, then prefix, then fuzzy. */
   docs: number[];
   exact: Uint8Array;
   prefix: Uint8Array;
@@ -112,7 +107,6 @@ interface SearchableEmbeddingsManager {
   }>>;
   isReady?: () => boolean;
   hasAnyEmbeddings?: () => boolean;
-  /** Changes whenever indexed vectors change. */
   getIndexRevision?: () => number;
   getLifecycleSnapshot?: () => { updatedAt: number };
   getStats?: () => {
@@ -137,7 +131,6 @@ export class SystemSculptSearchEngine {
   private indexPromise: Promise<void> | null = null;
   private contentIndexReady = false;
   private indexGeneration = 0;
-  /** Content revision shared by modal candidates and kept agent-tool scans. */
   private vaultRevision = 0;
   private scheduledIndexHandle: number | null = null;
   private dirtyPaths: Set<string> = new Set();
@@ -157,9 +150,7 @@ export class SystemSculptSearchEngine {
   private readonly INDEX_BUILD_YIELD_EVERY = 128;
   private readonly RECENT_PREVIEW_CONCURRENCY = 2;
   private readonly MAX_RECENT_PREVIEW_FILE_BYTES = 1024 * 1024;
-  /** Smart mode skips semantic search for one- and two-character prefixes. */
   private readonly MIN_SEMANTIC_QUERY_CHARS = 3;
-  /** How long the index outlives the last open search before it is freed. */
   private readonly IDLE_RELEASE_MS = 5 * 60_000;
   private embeddingsIndicatorCache: { key: string; indicator: EmbeddingsIndicator } | null = null;
   private readonly UNICODE_TOKEN_PATTERN = /[\p{L}\p{N}\p{M}]+/gu;
@@ -171,13 +162,6 @@ export class SystemSculptSearchEngine {
     this.registerVaultWatchers();
   }
 
-  /**
-   * Run a search across the vault. `semantic: false` keeps a smart search
-   * lexical-only; the search modal uses it for fast per-keystroke results
-   * and adds semantic hits once typing pauses. The semantic leg runs until it
-   * answers or `signal` aborts: the caller already has word results on
-   * screen, so a slow managed query is worth waiting for.
-   */
   async search(
     query: string,
     options?: { mode?: SearchMode; sort?: SortMode; limit?: number; signal?: AbortSignal; semantic?: boolean },
@@ -255,8 +239,6 @@ export class SystemSculptSearchEngine {
     }
 
     const lexStart = performance.now();
-    // One index snapshot for the whole search: a commit by an overlapping
-    // search builds a new index rather than renumbering this one.
     const bodies = new NoteBodyMatcher(this.textIndex, (note) => this.readNoteText(note));
     const lexicalHits = await this.runLexicalSearch(terms, phrase, limit, sort, bodies);
     const lexMs = performance.now() - lexStart;
@@ -266,10 +248,6 @@ export class SystemSculptSearchEngine {
     let usedEmbeddings = false;
 
     let embeddingsIndicator = this.getEmbeddingsIndicator();
-    // Smart and semantic searches should lazily bootstrap the embeddings
-    // manager so a fresh session (or delayed autostart / auto-processing off)
-    // can still produce semantic hits instead of silently falling back to
-    // lexical-only. Lexical-only searches intentionally skip the bootstrap.
     if (mode !== "lexical" && embeddingsIndicator.enabled && !this.getExistingEmbeddingsManager()) {
       this.ensureEmbeddingsManager();
       embeddingsIndicator = this.getEmbeddingsIndicator();
@@ -283,7 +261,6 @@ export class SystemSculptSearchEngine {
       semMs = performance.now() - semStart;
       usedEmbeddings = semanticHits.length > 0;
     } else if (mode === "semantic" && (!embeddingsIndicator.enabled || !embeddingsIndicator.available)) {
-      // Explicit semantic request but embeddings not ready; keep usedEmbeddings false and rely on lexical fallback
     }
 
     const results = this.mergeResults(lexicalHits, semanticHits, limit, sort);
@@ -308,17 +285,9 @@ export class SystemSculptSearchEngine {
     };
   }
 
-  /**
-   * Recent files snapshot for empty queries
-   */
   async getRecent(limit = 25): Promise<SearchHit[]> {
     this.refreshEligibilityIfChanged();
     await this.prepareStudioDocuments();
-    // Reuse indexed previews below requires the index to match on-disk state.
-    // When the content index is already built, flush any modify/create events
-    // that set dirtyPaths so we don't serve stale snippets for modified
-    // notes. The modal only hydrates rows that lack an excerpt, so a stale
-    // indexed.preview would otherwise persist until the next full search.
     if (this.contentIndexReady) {
       await this.refreshDirtyIndex();
     }
@@ -373,7 +342,6 @@ export class SystemSculptSearchEngine {
           this.recentPreviewCache.set(file.path, { key: cacheKey, preview });
         }
       } catch {
-        // Skip failed preview hydration.
       }
     });
 
@@ -386,12 +354,6 @@ export class SystemSculptSearchEngine {
     return this.vaultRevision;
   }
 
-  /**
-   * Narrow a tool's already-authorized files with the same postings the modal
-   * uses. Only complete raw-text coverage proves a negative. Long notes,
-   * properties, transformed documents, failed reads and arbitrary regexes fall
-   * back to direct scanning, so the modal's prefix index cannot hide a match.
-   */
   async getContentCandidates(
     files: readonly TFile[],
     literals: readonly string[] | null,
@@ -445,11 +407,6 @@ export class SystemSculptSearchEngine {
     await this.ensureIndex();
   }
 
-  /**
-   * Keeps the content index while a search surface is open. Once the last
-   * holder lets go and IDLE_RELEASE_MS pass unused, the index is freed; the
-   * next search builds it again, as on first use.
-   */
   hold(): () => void {
     this.holders += 1;
     this.clearIdleRelease();
@@ -584,7 +541,6 @@ export class SystemSculptSearchEngine {
       const built = await this.buildIndex(files, false, generation);
       if (built && generation === this.indexGeneration) {
         this.contentIndexReady = true;
-        // Only the title-only search before the index is ready uses these.
         this.metadataTokenCache.clear();
       }
     });
@@ -620,7 +576,6 @@ export class SystemSculptSearchEngine {
     this.scheduledIndexHandle = window.setTimeout(() => {
       this.scheduledIndexHandle = null;
       void this.startIndexing().catch(() => {
-        // Explicit searches can retry indexing.
       });
     }, 0);
   }
@@ -632,7 +587,6 @@ export class SystemSculptSearchEngine {
     }
   }
 
-  /** Applies vault changes to the index, one refresh at a time. */
   private refreshDirtyIndex(): Promise<void> {
     const refresh = this.refreshQueue.then(() => this.applyDirtyPaths());
     this.refreshQueue = refresh.catch(() => undefined);
@@ -652,7 +606,6 @@ export class SystemSculptSearchEngine {
         await this.buildIndex(filesToRefresh, true, this.indexGeneration);
       }
     }
-    // Deletes and renames drop notes at once; their postings go here.
     this.textIndex = this.textIndex.commit();
   }
 
@@ -665,7 +618,6 @@ export class SystemSculptSearchEngine {
         if (!doc || generation !== this.indexGeneration) return;
         index.upsert(doc.note, doc.tokens);
       } catch {
-        // Skip failed file
       }
     });
 
@@ -676,11 +628,8 @@ export class SystemSculptSearchEngine {
     return true;
   }
 
-  /** Tokens and list metadata for one note. Only a short preview of its text is kept. */
   private async indexFile(file: TFile): Promise<{ note: IndexedNote; tokens: NoteTokens } | null> {
     if (this.isStudioFile(file) && !this.studioDocuments.has(file.path)) {
-      // A vault event invalidated a source while it was being read. Retry it on
-      // the next refresh instead of committing an empty content snapshot.
       this.dirtyPaths.add(file.path);
       return null;
     }
@@ -691,7 +640,6 @@ export class SystemSculptSearchEngine {
     try {
       if (!this.isStudioFile(file)) content = await this.app.vault.cachedRead(file);
     } catch {
-      // Keep filename/path search available even when note text is unreadable.
       readSucceeded = false;
     }
     const extracted = this.getIndexText(file, content);
@@ -701,8 +649,6 @@ export class SystemSculptSearchEngine {
     const tokens: NoteTokens = new Map();
     for (const token of metadata.titleTokens) tokens.set(token, TITLE_FIELD);
     for (const token of metadata.pathTokens) tokens.set(token, (tokens.get(token) ?? 0) | PATH_FIELD);
-    // Body tokens keep single-character runs so substring checks can be
-    // answered from the index; word matching ignores them, as before.
     for (const token of body.toLowerCase().match(this.UNICODE_TOKEN_PATTERN) ?? []) {
       tokens.set(token, (tokens.get(token) ?? 0) | BODY_FIELD);
     }
@@ -723,7 +669,6 @@ export class SystemSculptSearchEngine {
     };
   }
 
-  /** The note's indexed text, read again: the index keeps no note bodies. */
   private async readNoteText(note: IndexedNote): Promise<NoteText> {
     const content = this.isStudioFile(note.file) ? "" : await this.safeRead(note.file);
     const extracted = this.getIndexText(note.file, content);
@@ -753,7 +698,6 @@ export class SystemSculptSearchEngine {
     return this.studioDocuments.get(file.path)?.size ?? file.stat?.size ?? 0;
   }
 
-  /** Resolve stable Studio links before ranking, without building the note index. */
   private async prepareStudioDocuments(): Promise<void> {
     const generation = this.studioGeneration;
     const files = this.getEligibleFiles().filter((file) => this.isStudioFile(file) && !this.studioDocuments.has(file.path));
@@ -772,7 +716,6 @@ export class SystemSculptSearchEngine {
         if (target instanceof TFile) source = target;
         text = extractStudioText(resolved.raw, { maxChars: this.MAX_INDEX_CHARS });
       } catch {
-        // Broken entries remain searchable by filename, without indexing raw JSON.
       }
       if (generation !== this.studioGeneration) return;
       this.studioDocuments.set(file.path, {
@@ -785,8 +728,6 @@ export class SystemSculptSearchEngine {
   }
 
   private invalidateStudioDocuments(file: { path: string }, oldPath?: string): void {
-    // A projection can change without touching its public entry. Invalidate before
-    // filtering out internal Studio files so linked content and recency stay fresh.
     if (![file.path, oldPath].some((path) => path?.toLowerCase().endsWith(STUDIO_PROJECT_EXTENSION))) return;
     for (const entry of this.getEligibleFiles()) {
       if (!this.isStudioFile(entry)) continue;
@@ -809,15 +750,6 @@ export class SystemSculptSearchEngine {
     return this.eligibleFilesCache;
   }
 
-  /**
-   * If the exclusion rules changed since the last search, blow away the
-   * content/token indexes so the next search sees newly-included files and
-   * forgets newly-excluded ones. The shared exclusion signature covers
-   * Obsidian's "Excluded files", which change without a plugin settings event.
-   * Track the new signature so subsequent changes are still detected — nulling
-   * it here previously let the guard short-circuit later edits until an
-   * unrelated event repopulated it.
-   */
   private refreshEligibilityIfChanged(): void {
     const signature = searchVaultExclusions(this.plugin).signature;
     if (this.eligibleFilesCacheSignature === null || this.eligibleFilesCacheSignature === signature) {
@@ -897,8 +829,6 @@ export class SystemSculptSearchEngine {
     return this.stripFrontmatter(content);
   }
 
-  /** Markdown shows as its words; canvas and Studio text is already plain. */
-  /** Embedded chunks are raw note text; show them as the note's words. */
   private semanticExcerpt(file: TFile, excerpt: unknown): string | undefined {
     if (typeof excerpt !== "string" || !excerpt) return undefined;
     return this.isMarkdownFile(file) ? markdownExcerptText(excerpt) : excerpt;
@@ -934,7 +864,6 @@ export class SystemSculptSearchEngine {
     const docs = Array.from(pool);
     this.lastLexicalInspect = docs.length;
 
-    // Body checks that tokens can't settle read each note once, up front.
     const bodyNeedles = [phrase, ...queryTerms.filter((term) => this.isUnmatchedTerm(term)).map((term) => term.value)];
     await bodies.load(docs.filter((docId) => bodyNeedles.some((needle) => bodies.needsText(docId, needle))), this.CONTENT_CONCURRENCY);
 
@@ -942,7 +871,7 @@ export class SystemSculptSearchEngine {
       .map((docId) => this.scoreDocument(docId, queryTerms, matches, phrase, bodies))
       .filter((r): r is SearchHit => r !== null)
       .sort((a, b) => this.compareHits(a, b, sort))
-      .slice(0, limit * 2); // keep extra for merge step
+      .slice(0, limit * 2);
 
     return scored;
   }
@@ -1036,11 +965,6 @@ export class SystemSculptSearchEngine {
 
     if (total > 0) return total;
 
-    // Non-tokenizable terms (e.g. emoji, single characters, symbol-only) have
-    // empty exact/prefix/fuzzy sets, so token-based scoring always returns 0
-    // even when the candidate pool added the doc via substring fallback. Score
-    // these by substring so mixed queries like "launch 🚀" still credit docs
-    // that only contain the non-tokenizable portion.
     if (this.isUnmatchedTerm(term)) {
       if (note.lowerTitle.includes(term.value)) total += 9;
       if (note.lowerPath.includes(term.value)) total += 4;
@@ -1050,7 +974,6 @@ export class SystemSculptSearchEngine {
     return total;
   }
 
-  /** A term no indexed token matches, scored by substring instead. */
   private isUnmatchedTerm(term: QueryTerm): boolean {
     return term.exact.size === 0 && term.prefix.size === 0 && term.fuzzy.size === 0 && term.value.length > 0;
   }
@@ -1079,7 +1002,6 @@ export class SystemSculptSearchEngine {
       const prefix = new Set<string>();
       const fuzzy = new Set<string>();
 
-      // Single-character body runs are indexed for substring checks only.
       if (value.length > 1 && index.hasToken(value)) {
         exact.add(value);
       }
@@ -1125,7 +1047,6 @@ export class SystemSculptSearchEngine {
     return matches;
   }
 
-  /** Every note the term's exact, prefix and fuzzy tokens reach, with their fields. */
   private matchTerm(index: SearchTextIndex, term: QueryTerm): TermMatches {
     const count = index.docCount;
     const seen = new Uint8Array(count);
@@ -1191,16 +1112,7 @@ export class SystemSculptSearchEngine {
 
   private needsSubstringFallback(value: string): boolean {
     if (!value) return false;
-    // Prefix expansion in buildQueryTerms requires length >= 3, so 1- and
-    // 2-char tokenizable terms (e.g. "fr" while typing "fresh") would
-    // otherwise have no candidates once the content index is ready. The
-    // `matches[index].docs.length === 0` gate in the caller still avoids
-    // running a substring scan when the term has exact token coverage.
     if (value.length < 3) return true;
-    // Token index stores punctuation-stripped tokens, so a query term
-    // containing separators (e.g. "orange-juice", "don't") can never hit the
-    // token index directly — the body still contains the substring, so fall
-    // back to the substring scan to recover the match.
     if (/[^\p{L}\p{N}\p{M}]/u.test(value)) return true;
     return containsNonAscii(value) || this.tokenizeSearchText(value).size === 0;
   }
@@ -1349,7 +1261,6 @@ export class SystemSculptSearchEngine {
       .map(([docId]) => docId);
   }
 
-  /** Excerpts for the word results shown, from each note's text read again. */
   private async attachExcerpts(
     results: SearchHit[],
     terms: string[],
@@ -1399,7 +1310,6 @@ export class SystemSculptSearchEngine {
     const contextRadius = 90;
     let start = Math.max(0, bestIdx - contextRadius);
     let end = Math.min(source.length, bestIdx + targetTerm.length + contextRadius);
-    // Cut at spaces so an excerpt never starts or ends inside a word.
     if (start > 0 && /\S/.test(source[start - 1])) {
       const space = source.indexOf(" ", start);
       if (space !== -1 && space < bestIdx) start = space + 1;
@@ -1417,9 +1327,6 @@ export class SystemSculptSearchEngine {
   private async runSemanticSearch(query: string, limit: number, signal?: AbortSignal): Promise<SearchHit[]> {
     const manager = this.getExistingEmbeddingsManager();
     if (!manager || signal?.aborted) return [];
-    // One controller for the whole semantic leg: the caller's cancellation
-    // aborts the managed query and the vector scan behind it, instead of
-    // leaving them running after the results were dropped.
     const controller = new AbortController();
     const onAbort = () => controller.abort();
     signal?.addEventListener("abort", onAbort, { once: true });
@@ -1485,13 +1392,6 @@ export class SystemSculptSearchEngine {
     return sort === "recency" ? recency || relevance : relevance || recency;
   }
 
-  /**
-   * Word and meaning scores are separate evidence that a note is the one being
-   * looked for, so they combine as a probabilistic OR: a note found both ways
-   * ranks above a note found either way alone with the same score, and a note
-   * found one way keeps that score. A weighted average would let a weak word
-   * match pull a good meaning match below notes found by meaning alone.
-   */
   private mergeResults(lexical: SearchHit[], semantic: SearchHit[], limit: number, sort: SortMode): SearchHit[] {
     const entries = new Map<string, { lex?: SearchHit; sem?: SearchHit }>();
     for (const hit of lexical) entries.set(hit.path, { lex: hit });
@@ -1517,11 +1417,6 @@ export class SystemSculptSearchEngine {
     return merged.sort((a, b) => this.compareHits(a, b, sort)).slice(0, limit);
   }
 
-  /**
-   * Readiness summary shown with results. Counting indexed notes walks every
-   * eligible file, so the answer is cached until the index revision or the
-   * lifecycle snapshot changes.
-   */
   public getEmbeddingsIndicator(): EmbeddingsIndicator {
     const enabled = this.plugin.settings.embeddingsEnabled === true;
     if (!enabled) {
@@ -1563,12 +1458,6 @@ export class SystemSculptSearchEngine {
     return manager && typeof manager.searchSimilar === "function" ? manager : null;
   }
 
-  /**
-   * Invoke the plugin's lazy embeddings-manager factory if it exists. Used for
-   * explicit semantic searches so a missing manager doesn't silently degrade to
-   * lexical-only results. Errors (missing license or managed-service failure) are
-   * swallowed because the subsequent indicator check will report them.
-   */
   private ensureEmbeddingsManager(): void {
     const plugin = this.plugin as {
       getOrCreateEmbeddingsManager?: () => SearchableEmbeddingsManager;
@@ -1577,7 +1466,6 @@ export class SystemSculptSearchEngine {
     try {
       plugin.getOrCreateEmbeddingsManager();
     } catch {
-      // Bootstrap failures are surfaced through the embeddings indicator.
     }
   }
 
@@ -1615,13 +1503,6 @@ export class SystemSculptSearchEngine {
 const WORD_PATTERN = /^[\p{L}\p{N}\p{M}]+$/u;
 const WORD_RUNS_PATTERN = /[\p{L}\p{N}\p{M}]{2,}/gu;
 
-/**
- * Answers "does this note's indexed body contain this text" for one search,
- * as `body.includes` did when the index kept bodies. A word (letters, digits
- * and marks only) is answered from the index. Other text is narrowed to the
- * notes holding each of its words, then checked against the note's text, read
- * at most once per search and dropped with the matcher.
- */
 class NoteBodyMatcher {
   private wordMasks = new Map<string, Uint8Array>();
   private candidateMasks = new Map<string, Uint8Array | null>();
@@ -1632,14 +1513,12 @@ class NoteBodyMatcher {
     private readonly read: (note: IndexedNote) => Promise<NoteText>,
   ) {}
 
-  /** True when only the note's text can settle `contains(docId, needle)`. */
   needsText(docId: number, needle: string): boolean {
     if (!needle || WORD_PATTERN.test(needle) || this.texts.has(docId)) return false;
     const candidates = this.candidates(needle);
     return candidates === null || candidates[docId] === 1;
   }
 
-  /** Reads the notes' text; `contains` and `text` answer from it afterwards. */
   async load(docIds: number[], concurrency: number): Promise<void> {
     const pending = Array.from(new Set(docIds)).filter((docId) => !this.texts.has(docId));
     let next = 0;
@@ -1674,7 +1553,6 @@ class NoteBodyMatcher {
     return mask;
   }
 
-  /** Notes holding every word of `needle` that is two or more characters long; null when it has none. */
   private candidates(needle: string): Uint8Array | null {
     if (this.candidateMasks.has(needle)) return this.candidateMasks.get(needle)!;
     let candidates: Uint8Array | null = null;

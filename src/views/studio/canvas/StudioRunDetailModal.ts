@@ -6,7 +6,6 @@ import { createStudioAction } from '../StudioAction';
 const statusLabels: Record<StudioAgentRun['status'], string> = { queued: 'Queued', running: 'Working', waiting: 'Needs input', completed: 'Done', failed: 'Failed', stopped: 'Stopped', interrupted: 'Interrupted' };
 const shortId = (id: string): string => id.slice(-8);
 const report = (error: unknown): void => { new Notice(error instanceof Error ? error.message : 'The run action failed.'); };
-/** Mark stopped changes only the saved record; the machine running it, if any, is not reached. */
 export const markStoppedHint = (machine: string): string => `Only ${machine || 'its machine'} can stop it. This updates the saved record only; if it is still running there, it reappears.`;
 
 export class StudioRunDetailModal extends StandardModal {

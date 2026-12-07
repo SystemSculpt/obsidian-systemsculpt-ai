@@ -1,23 +1,12 @@
-/**
- * SystemSculpt CSS — import manifest.
- *
- * Layered architecture: foundation (tokens → surfaces → motion), primitives,
- * shared components, modals, views, then platform adjustments last.
- * Every sheet consumes tokens from foundation/tokens.css; no hardcoded
- * colors, radii, font sizes, shadows, or durations outside it.
- */
 
-/* Foundation */
 @import 'foundation/tokens.css';
 @import 'foundation/surface.css';
 @import 'foundation/motion.css';
 
-/* Primitives */
 @import 'primitives/buttons.css';
 @import 'primitives/feedback.css';
 @import 'primitives/surface-primitives.css';
 
-/* Shared components */
 @import 'components/hover-shell.css';
 @import 'components/context-selection.css';
 @import 'components/chat-attachments.css';
@@ -27,7 +16,6 @@
 @import 'components/diff-viewer.css';
 @import 'components/audio-note-callouts.css';
 
-/* Modal system */
 @import 'modals/modal.css';
 @import 'modals/janitor.css';
 @import 'modals/credits-balance.css';
@@ -38,8 +26,6 @@
 @import 'modals/search.css';
 @import 'modals/misc-modals.css';
 
-/* Views */
-/* Agent workspace: ordered from shell through responsive composer states. */
 @import 'views/agent-workspace/shell.css';
 @import 'views/agent-workspace/conversation.css';
 @import 'views/agent-workspace/code.css';
@@ -51,7 +37,6 @@
 @import 'views/agent-workspace/history.css';
 @import 'views/settings.css';
 @import 'views/similar-notes.css';
-/* Studio canvas: ordered from surface foundations through floating overlays. */
 @import 'views/studio/theme.css';
 @import 'views/studio/workspace.css';
 @import 'views/studio/connections.css';
@@ -63,7 +48,6 @@
 @import 'views/studio/text-nodes.css';
 @import 'views/studio/shapes.css';
 @import 'views/studio/menus.css';
-/* Studio node editors: component bodies, overlays, responsive rules, details. */
 @import 'views/studio/editor-text.css';
 @import 'views/studio/editor-notes.css';
 @import 'views/studio/editor-dropdowns.css';
@@ -77,31 +61,19 @@
 @import 'views/studio/source-cards.css';
 @import 'views/studio/run-board.css';
 @import 'views/studio/command-center.css';
-/* Run-state visuals for every Studio surface; last so a phase always wins. */
 @import 'views/studio/activity.css';
 
-/* Post-cascade invariant: feature sheets may alter action geometry or tone,
- * but every canonical action retains the same keyboard focus treatment. */
 .ss-surface .ss-button:focus-visible {
   outline: none;
   box-shadow: var(--ss-ring);
 }
 
-/* Chat includes native disclosures, links, a listbox and text fields. Keep
- * their keyboard focus visible even when local chrome has its own shadow.
- * The solid outline also survives forced-colors mode (shadows do not).
- * Use the surface contract's specificity boost: icon variants use multiple
- * :not() classes and must not erase the ring with their resting shadow.
- * The message box is the one exception: its card draws its focus
- * (composer.css), so focus shows once. */
 :is(.ss-surface.systemsculpt-agent-workspace, #ss-specificity-boost) :focus-visible:not(.systemsculpt-agent-prompt-input) {
   outline: 2px solid var(--ss-ink-accent);
   outline-offset: 2px;
   box-shadow: var(--ss-ring);
 }
 
-/* Feature sheets may compact desktop chrome, but they must not shrink the
- * canonical action target back below a finger-sized hit area on touch input. */
 @media (pointer: coarse) {
   .ss-surface .ss-button {
     min-height: var(--ss-touch-target);

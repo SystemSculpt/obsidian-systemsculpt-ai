@@ -102,7 +102,7 @@ it("rejects regrouping owned outputs and validates unique producer ownership", (
   expect(() => assertValidStudioProjectAgentDocumentStructure(JSON.parse(serializeStudioProject(project)))).toThrow(/duplicates an output/);
   expect(sanitizeGraphGroups(project)).toBe(true);
   expect(project.graph.groups?.filter(g => g.outputForNodeId === source.id)).toHaveLength(1);
-  expect(group.nodeIds).toHaveLength(1); // Sanitization builds a replacement, leaving old references alone.
+  expect(group.nodeIds).toHaveLength(1);
   expect(project.graph.groups?.find(g => g.outputForNodeId === source.id)?.nodeIds).toHaveLength(2);
 });
 

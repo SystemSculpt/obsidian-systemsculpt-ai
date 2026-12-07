@@ -39,15 +39,9 @@ export class EmbeddingsView extends ItemView {
   private unsubscribeIndexLifecycle: (() => void) | null = null;
   private lastIndexSnapshot: Readonly<SemanticIndexSnapshot> | null = null;
   private deletedSourcePath: string | null = null;
-  /** The semantic query of the last completed chat search. */
   private lastChatQueryHash: string | null = null;
   private readonly searchRuns: SimilaritySearchRunCoordinator;
-  private readonly SEARCH_DELAY = 300; // 300ms delay
-  /**
-   * Any finished index run may have produced a better match for the current
-   * note. Re-querying is an in-memory scan, so it follows every run, once
-   * a burst of runs has settled.
-   */
+  private readonly SEARCH_DELAY = 300;
   private readonly INDEX_SETTLED_REFRESH_DELAY = 2_000;
   
   constructor(leaf: WorkspaceLeaf, plugin: SystemSculptPlugin) {
@@ -100,8 +94,6 @@ export class EmbeddingsView extends ItemView {
     this.bindIndexLifecycle();
     this.registerEvents();
     
-    // Immediately evaluate the current active file/chat to populate results on open
-    // so users don't need to refocus the editor to see similar notes.
     this.debouncedCheckActiveFile();
   }
   
@@ -135,14 +127,11 @@ export class EmbeddingsView extends ItemView {
   }
   
   private registerEvents(): void {
-    // Listen for active leaf changes
     this.registerEvent(
       this.app.workspace.on('active-leaf-change', (leaf) => {
         if (leaf?.view?.getViewType?.() === EMBEDDINGS_VIEW_TYPE) {
           this.forceRefreshNextCheck = true;
         }
-        // If the user brought this view to front, resume the exact deferred
-        // source. Other leaf changes invalidate it and re-evaluate context.
         if (leaf?.view?.getViewType?.() === EMBEDDINGS_VIEW_TYPE && this.searchRuns.hasPending()) {
           this.searchRuns.reconcileVisibility();
         } else {
@@ -151,7 +140,6 @@ export class EmbeddingsView extends ItemView {
       })
     );
     
-    // Also listen for direct file-open events which can fire without a leaf switch
     this.registerEvent(
       this.app.workspace.on('file-open', (file) => {
         if (file instanceof TFile && file.path === this.deletedSourcePath) {
@@ -162,7 +150,6 @@ export class EmbeddingsView extends ItemView {
       })
     );
 
-    // Refresh results when managed indexing settings change.
     this.registerEvent(
       this.app.workspace.on("systemsculpt:settings-updated", (_oldSettings, _newSettings, changedKeys) => {
         if (!changedKeys.some(key => ["embeddingsEnabled", "embeddingsExclusions", "chatsDirectory", "savedChatsDirectory"].includes(key))) return;
@@ -172,18 +159,13 @@ export class EmbeddingsView extends ItemView {
       })
     );
     
-    // Listen for layout changes so we can run any pending searches when the view becomes visible
     this.registerEvent(
       this.app.workspace.on('layout-change', () => {
         this.searchRuns.reconcileVisibility();
       })
     );
     
-    // Edits to the open note keep the current results on screen. Its
-    // re-embed finishes an index run, and that run re-queries (see
-    // bindIndexLifecycle), so typing never sends a query per autosave.
 
-    // A rename matters only when it moves the current note or one of its results.
     this.registerEvent(
       this.app.vault.on("rename", (file, oldPath: string) => {
         if (this.isDragging) return;
@@ -197,17 +179,14 @@ export class EmbeddingsView extends ItemView {
       this.app.vault.on("delete", (file) => this.handleVaultDelete(file))
     );
     
-    // Listen for chat updates
     this.registerEvent(
       this.app.workspace.on('systemsculpt:chat-loaded', (chatId: string) => {
-        // When a chat is loaded or updated, refresh if it's the current chat
         if (this.currentChatView && this.currentChatView.chatId === chatId) {
           this.debouncedSearchCurrentChat();
         }
       })
     );
     
-    // Durable transcript changes are emitted only after the vault write commits.
     this.registerEvent(
       this.app.workspace.on(CHAT_TRANSCRIPT_COMMITTED_EVENT, (event: ChatTranscriptCommittedEvent) => {
         if (this.currentChatView && this.currentChatView.chatId === event?.chatId) {
@@ -216,8 +195,6 @@ export class EmbeddingsView extends ItemView {
       })
     );
     
-    // File context is plugin state, not document state. The workspace event
-    // bus keeps this synchronized even when either view lives in a popout.
     this.registerEvent(
       this.app.workspace.on(
         FILE_CONTEXT_STATE_CHANGED_EVENT,
@@ -258,7 +235,6 @@ export class EmbeddingsView extends ItemView {
         this.forceRefreshNextCheck = true;
         this.debouncedCheckActiveFile();
       } else if (reconciliationSettled) {
-        // Hidden views defer the search until they are shown again.
         this.forceRefreshNextCheck = true;
         this.searchRuns.scheduleTask(() => this.checkActiveFile(), this.INDEX_SETTLED_REFRESH_DELAY);
       }
@@ -271,12 +247,10 @@ export class EmbeddingsView extends ItemView {
   
   private debouncedSearchCurrentChat(): void {
     if (!this.currentChatView) return;
-    // A chat save fires more than once per turn; only a changed query needs a search.
     if (this.hashContent(this.extractChatContent(this.currentChatView)) === this.lastChatQueryHash) return;
     this.searchRuns.schedule(chatSimilaritySource(this.currentChatView), this.SEARCH_DELAY * 2);
   }
 
-  /** True when any path is the current note, one of its results, or a folder holding one. */
   private touchesCurrentContext(paths: readonly string[]): boolean {
     return paths.some((path) => {
       if (!path) return false;
@@ -302,7 +276,6 @@ export class EmbeddingsView extends ItemView {
       return;
     }
 
-    // Deletes elsewhere matter only when they remove a shown result.
     if (!this.touchesCurrentContext([deletedPath])) return;
     this.searchRuns.cancel();
     const folder = `${deletedPath.replace(/\/$/, "")}/`;
@@ -353,9 +326,6 @@ export class EmbeddingsView extends ItemView {
   }
 
   private isViewVisible(): boolean {
-    // Consider the view visible if its leaf exists, is connected, not hidden,
-    // and has non-zero dimensions. This catches cases where the tab exists but
-    // is not the front tab in the ribbon.
     const leafEl = this.containerEl?.closest?.('.workspace-leaf');
     if (!leafEl) return false;
     const isHidden = leafEl.classList.contains('is-hidden');
@@ -366,12 +336,10 @@ export class EmbeddingsView extends ItemView {
   }
   
   private checkActiveFile(): void {
-    // Don't update view during drag operations to prevent clearing results
     if (this.isDragging) {
       return;
     }
     
-    // Check if embeddings are enabled - if not, show disabled state
     if (!this.plugin.settings.embeddingsEnabled) {
       this.searchRuns.cancel();
       this.showDisabledState();
@@ -379,15 +347,11 @@ export class EmbeddingsView extends ItemView {
     }
     
     let activeChatView = this.getActiveChatView();
-    // `workspace.getActiveFile()` can be null while focus is on non-file views (including this Similar Notes view).
-    // Prefer the active agent workspace when present; otherwise use the workspace file.
     let activeFile = activeChatView ? null : this.app.workspace.getActiveFile();
     if (activeFile?.path === this.deletedSourcePath) {
       activeFile = null;
     }
 
-    // If this Similar Notes view is the active leaf, keep the current context even when
-    // Obsidian reports no active file/chat (prevents stale results on deletes/renames).
     const activeLeaf = this.app.workspace.getMostRecentLeaf();
     const isEmbeddingsViewActive = activeLeaf?.view?.getViewType?.() === EMBEDDINGS_VIEW_TYPE;
     if (isEmbeddingsViewActive) {
@@ -399,7 +363,6 @@ export class EmbeddingsView extends ItemView {
       }
     }
     
-    // Check if we have a new file/chat or if we're re-focusing on a chat
     const hasNewFile = !!activeFile && activeFile !== this.currentFile;
     const hasNewChat = !!activeChatView && activeChatView !== this.currentChatView;
     const isRefocusingOnChat = !!activeChatView && activeChatView === this.currentChatView && !activeFile;
@@ -409,47 +372,37 @@ export class EmbeddingsView extends ItemView {
     
     if (hasNewFile) {
       if (!activeFile) return;
-      // Switch to a different file
       this.currentFile = activeFile;
-      this.currentChatView = null; // Clear chat since we're now on a file
+      this.currentChatView = null;
       this.updateFileName(activeFile.basename);
-      // Defer search slightly to allow editor to finish focusing and avoid jank
       this.searchRuns.schedule(fileSimilaritySource(activeFile), 50);
     } else if (hasNewChat) {
       if (!activeChatView) return;
-      // Switch to a different chat
       const chatTitle = activeChatView.getChatTitle();
       this.currentChatView = activeChatView;
-      this.currentFile = null; // Clear file since we're now on a chat
+      this.currentFile = null;
       this.updateFileName(chatTitle || 'Chat');
       this.searchRuns.schedule(chatSimilaritySource(activeChatView), 50);
     } else if (isRefocusingOnChat) {
       if (!activeChatView) return;
-      // Re-focusing on the same chat - check if content changed
-      // No logging for re-focus, only for content changes
       const chatContent = this.extractChatContent(activeChatView);
       const contentHash = this.hashContent(chatContent);
       if (forceRefresh || contentHash !== this.lastFileHash) {
-        // Content changed, refresh the results
         this.searchRuns.schedule(chatSimilaritySource(activeChatView), 50);
       }
     } else if (switchingFromNonContentView) {
-      // Switching from settings/file explorer back to content
       if (activeFile) {
-        // No need to log returning to same file
         this.currentFile = activeFile;
         this.currentChatView = null;
         this.updateFileName(activeFile.basename);
         this.searchRuns.schedule(fileSimilaritySource(activeFile), 50);
       } else if (activeChatView) {
-        // No need to log returning to same chat
         this.currentChatView = activeChatView;
         this.currentFile = null;
         this.updateFileName(activeChatView.getChatTitle() || 'Chat');
         this.searchRuns.schedule(chatSimilaritySource(activeChatView), 50);
       }
     } else if (forceRefresh) {
-      // Force refresh current context after an indexing setting or vault change.
       if (activeFile) {
         this.currentFile = activeFile;
         this.currentChatView = null;
@@ -462,7 +415,6 @@ export class EmbeddingsView extends ItemView {
         this.searchRuns.schedule(chatSimilaritySource(activeChatView), 50);
       }
     }
-    // If none of the above, preserve current state
   }
 
   private async searchForSimilar(file: TFile): Promise<void> {
@@ -551,7 +503,6 @@ export class EmbeddingsView extends ItemView {
     return buildChatSemanticQuery(chatView.getMessages() || []);
   }
 
-  /** Check whether a note is explicitly pinned for every chat message. */
   private isNoteInContext(notePath: string): boolean {
     if (!this.currentChatView || !this.currentChatView.contextManager) {
       return false;
@@ -559,7 +510,6 @@ export class EmbeddingsView extends ItemView {
     
     const pinnedFiles = this.currentChatView.contextManager.getPinnedFiles();
     
-    // Check both the direct path and wiki link format
     const wikiLink = `[[${notePath}]]`;
     const fileName = notePath.split('/').pop() || notePath;
     const fileNameWikiLink = `[[${fileName}]]`;
@@ -646,9 +596,6 @@ export class EmbeddingsView extends ItemView {
     }
   }
 
-  /**
-   * Show processing prompt - now uses unified state
-   */
   private showProcessingPrompt(): void {
     this.currentResults = [];
     this.presentation?.render({ state: 'index-required' });
@@ -673,15 +620,11 @@ export class EmbeddingsView extends ItemView {
     this.showProcessingPrompt();
   }
   
-  /**
-   * Start processing embeddings
-   */
   private async startProcessing(): Promise<void> {
     try {
       const manager = this.plugin.getOrCreateEmbeddingsManager();
       await manager.awaitReady();
       
-      // Ensure processing isn't suspended from prior scan/config actions
       await manager.resumeProcessing("prepare");
 
       if (manager.isCurrentlyProcessing()) {
@@ -718,17 +661,11 @@ export class EmbeddingsView extends ItemView {
     }
   }
   
-  /**
-   * Show processing status - simplified and user-friendly
-   */
   private showProcessingStatus(): void {
     this.currentResults = [];
     this.presentation?.render({ state: 'processing' });
   }
   
-  /**
-   * Update processing progress
-   */
   private updateProcessingStatus(progress: { current: number; total: number; currentFile?: string }): void {
     this.presentation?.updateProgress(progress);
   }
@@ -761,15 +698,12 @@ export class EmbeddingsView extends ItemView {
     }
   }
 
-  /**
-   * Simple hash function for content comparison
-   */
   private hashContent(content: string): string {
     let hash = 0;
     for (let i = 0; i < content.length; i++) {
       const char = content.charCodeAt(i);
       hash = ((hash << 5) - hash) + char;
-      hash = hash & hash; // Convert to 32-bit integer
+      hash = hash & hash;
     }
     return hash.toString();
   }

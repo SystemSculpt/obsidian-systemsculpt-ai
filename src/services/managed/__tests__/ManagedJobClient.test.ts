@@ -99,7 +99,6 @@ describe("ManagedJobClient exact wire contract", () => {
     const part = await client.documents.uploadPart("doc-1", 1, new Uint8Array(10).buffer); expect(part).toEqual({ partNumber: 1, etag: `"${"a".repeat(32)}"` }); expect(JSON.stringify(part)).not.toContain("signed");
     request.mockResolvedValueOnce(json({ result: { content: [], text: "x", markdown: "x", images: [], metadata: {} } }));
     await expect(client.documents.download("doc-1")).resolves.toMatchObject({ result: { text: "x" } });
-    // Only the completed-result transfer has the shared generous deadline.
     expect(request.mock.calls.at(-1)?.[0].timeoutMs).toBe(10 * 60_000);
     expect(request.mock.calls.slice(0, -1).every(([input]) => input.timeoutMs === undefined)).toBe(true);
   });

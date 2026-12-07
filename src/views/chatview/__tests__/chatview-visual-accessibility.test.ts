@@ -23,11 +23,6 @@ function rule(css: string, selector: string): string {
   return block[2];
 }
 
-// Obsidian 1.14.5 app.css default-theme inputs (no custom theme/accent):
-// color mappings and .theme-light/.theme-dark, lines 2939–3094. The HSL values
-// below resolve the host's 258 / 88% / 66% accent formulas without rounding.
-// Only host inputs are fixtures. Plugin colors, including all color-mix weights,
-// come from the production stylesheet so palette edits cannot bypass this gate.
 const themes: Record<string, Record<string, string>> = {
   light: {
     "--text-normal": "#222222", "--text-muted": "#5c5c5c", "--text-faint": "#ababab",
@@ -64,11 +59,9 @@ function contrast(foreground: Color, background: Color): number {
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 }
 
-// Obsidian's named colours, the usual picks for a custom accent.
 const customAccents = ["#e93147", "#ec7500", "#e0ac00", "#08b94e", "#00bfbc", "#086ddd", "#7852ee", "#d53984"];
 
 const textPairs = [
-  // Reading surfaces, hover/selection, history metadata, chips and approval diffs.
   ...["--ss-surface-0", "--ss-surface-1", "--ss-surface-2", "--ss-surface-3",
     "--ss-surface-sunken", "--ss-state-hover", "--ss-state-selected",
     "--ss-accent-tint", "--ss-success-tint", "--ss-danger-tint", "--ss-warning-tint"]
@@ -176,7 +169,6 @@ describe("ChatView text contrast (WCAG AA, default Obsidian themes)", () => {
     const css = readCss("views/agent-workspace/shell.css");
     expect(rule(css, ".systemsculpt-agent-workspace .ss-button--primary"))
       .toMatch(/background-color:\s*var\(--ss-agent-action\)/);
-    // :is has a comma, so inspect this selector as a complete rule.
     expect(css).toMatch(/\.ss-button--primary:is\(:hover, :active\)[^{]+\{[^}]*background-color:\s*var\(--ss-agent-action-hover\)/);
     for (const status of ["danger", "warning"]) {
       expect(css).toMatch(new RegExp(`background-color:\\s*var\\(--ss-${status}-tint\\);\\s*color:\\s*var\\(--ss-${status}\\)`));
@@ -189,7 +181,6 @@ describe("ChatView text contrast (WCAG AA, default Obsidian themes)", () => {
       ...host,
       ...declarations(rule(tokensCss, "body")),
       ...(theme === "light" ? declarations(rule(tokensCss, "body.theme-light")) : {}),
-      // ChatView overrides are scoped, not a palette change for other surfaces.
       ...declarations([...tokensCss.matchAll(/\.systemsculpt-agent-workspace\s*\{([^{}]*)\}/g)]
         .map(([, body]) => body).join("\n")),
     };
@@ -206,10 +197,6 @@ describe("ChatView text contrast (WCAG AA, default Obsidian themes)", () => {
       expect(ratio).toBeGreaterThanOrEqual(4.5);
     });
 
-    // The focused message box is drawn by its card's border alone (WCAG 1.4.11).
-    // Obsidian's accent picker sets --accent-h/s/l. 1.13 derives text accent
-    // hsl(h, s, l) and interactive accent hsl(h - 1, s × 1.01, l × 1.075) in
-    // light; hsl(h - 3, s × 1.02, l × 1.15) and hsl(h, s, l) in dark.
     test.each(["default", ...customAccents])("the focused composer border is at least 3:1 with the %s accent", (accent) => {
       const border = /border-color:\s*var\((--ss-[\w-]+)\)/
         .exec(rule(readCss("views/agent-workspace/composer.css"), ".systemsculpt-agent-prompt.is-focused"))?.[1];
@@ -238,7 +225,6 @@ describe("ChatView narrow run-line readability", () => {
       expect(label).toMatch(/overflow:\s*visible/);
       expect(label).toMatch(/overflow-wrap:\s*normal/);
     }
-    // Keep mode words intact ("Full access", not "Full / acces / s").
     expect(rule(css, ".systemsculpt-agent-run-line .systemsculpt-agent-run-segment.is-mode"))
       .toMatch(/min-width:\s*min-content/);
     expect(css).toMatch(/\.is-detail:not\(\[aria-haspopup\]\) \.systemsculpt-agent-run-label\s*\{\s*overflow-wrap:\s*anywhere/);
@@ -327,8 +313,6 @@ describe("ChatView touch input and disclosure targets", () => {
 describe("ChatView keyboard focus rules", () => {
   test("the post-cascade focus ring covers every interactive element, not just buttons", () => {
     const css = readCss("index.css");
-    // :is borrows ID specificity, beating resting icon-button shadows with
-    // multiple :not() classes as well as feature-specific focus rules.
     const selector = ":is(.ss-surface.systemsculpt-agent-workspace, #ss-specificity-boost) :focus-visible:not(.systemsculpt-agent-prompt-input)";
     const treatment = rule(css, selector);
     expect(treatment).toMatch(/outline:\s*2px solid var\(--ss-ink-accent\)/);
@@ -338,14 +322,12 @@ describe("ChatView keyboard focus rules", () => {
   });
 
   test("the message box shows focus once, on its card", () => {
-    // Only the composer textarea skips the chat-wide ring; its card draws focus instead.
     const index = readCss("index.css");
     expect(index.match(/:focus-visible:not\(([^)]*)\)/g)).toEqual([":focus-visible:not(.systemsculpt-agent-prompt-input)"]);
     const composer = readCss("views/agent-workspace/composer.css");
     const card = rule(composer, ".systemsculpt-agent-prompt.is-focused");
     expect(card).toMatch(/border-color:\s*var\(--ss-ink-accent\)/);
     expect(card).toMatch(/box-shadow:\s*var\(--ss-ring\)/);
-    // Forced colours drop the shadow and repaint the border; the outline survives.
     expect(composer).toMatch(/@media \(forced-colors: active\)\s*\{\s*\.systemsculpt-agent-prompt\.is-focused\s*\{\s*outline:\s*2px solid;/);
   });
 
@@ -353,7 +335,6 @@ describe("ChatView keyboard focus rules", () => {
     for (const [, selector, body] of readCss(path).matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
       if (!selector.includes(":focus-visible")) continue;
       expect(body).not.toMatch(/box-shadow:\s*none/);
-      // A local ring may use a shadow instead of an outline, but never neither.
       if (/outline:\s*(?:none|0)\s*;/.test(body)) {
         expect(body).toMatch(/box-shadow:\s*var\(--ss-ring\)/);
       }

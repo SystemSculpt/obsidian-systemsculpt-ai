@@ -1,7 +1,6 @@
 export type StudioTextNodeFocusTarget = {
   x: number;
   y: number;
-  /** Exact Markdown document offset resolved from the rendered preview. */
   sourceOffset?: number;
 };
 
@@ -18,7 +17,6 @@ type SourceRange = {
 
 type AlignedSource = {
   text: string;
-  /** Raw-source index for each UTF-16 code unit in the aligned text. */
   sourceIndices: number[];
 };
 
@@ -335,7 +333,6 @@ function alignWikiAliases(raw: string): AlignedSource | undefined {
     }
     matchedWiki = true;
     if (match[1] === "!") {
-      // Embedded notes/images replace the token with an unrelated surface.
       return undefined;
     }
     if (raw.slice(cursor, start).includes("[[")) {
@@ -346,12 +343,8 @@ function alignWikiAliases(raw: string): AlignedSource | undefined {
     if (inner.includes("[[")) {
       return undefined;
     }
-    // Within Markdown tables Obsidian requires the alias delimiter to be
-    // escaped (`\|`); it is still a wiki-alias delimiter, not literal text.
     const aliasSeparator = inner.indexOf("|");
     if (aliasSeparator < 0) {
-      // Simple unaliased targets render verbatim. Paths and subpaths have
-      // host-specific labels, so leave those to the mounted editor.
       if (/[/#^]/.test(inner)) {
         return undefined;
       }
@@ -387,8 +380,6 @@ function renderedOffsetToSourceOffset(
   if (!renderedText) {
     return raw ? undefined : range.start;
   }
-  // Entities and inline HTML transform text in ways that cannot be aligned
-  // monotonically by the lightweight syntax-skipping matcher.
   if (
     /<[A-Za-z!/][^>]*>|&(?:#[xX]?[0-9A-Fa-f]+|[A-Za-z][A-Za-z0-9]+);/.test(raw)
   ) {

@@ -197,7 +197,6 @@ describe('hosted mutation preparation parity and serialization', () => {
     const second = secondMode === 'append'
       ? secondInstance.writeFile({ path: hiddenPath, content: 'B', ifExists: 'append', createDirs: false })
       : secondMode === 'edit' ? secondInstance.editFile(edit) : secondInstance.multiEditFiles({ files: [edit] });
-    // Give a broken read-before-write implementation time to read stale bytes.
     await new Promise<void>(done => setImmediate(done));
     const readsWhileBlocked = h.adapter.read.mock.calls.length;
     release.resolve();

@@ -8,14 +8,11 @@ import { isRecord } from '../../utils/jsonRecord';
 import { nativeToolPath } from '../../utils/nativeToolPath';
 import type { LocalAgentToolUpdate } from './LocalAgentChatSession';
 
-/** Codex items that make or show an image. */
 const IMAGE_ITEMS = new Set(['imageGeneration', 'imageView']);
 const MARKER = 'systemsculpt_tool';
-/** Codex keeps its own copy of every generated image here. */
 const GENERATED_DIRECTORY = /[\\/]\.codex[\\/]generated_images[\\/]/u;
 const MAX_IMAGE_BYTES = 50 * 1024 * 1024;
 
-/** Whether a path is Codex's own copy of an image it generated. */
 export function isCodexGeneratedImagePath(path: string): boolean {
   return GENERATED_DIRECTORY.test(path);
 }
@@ -24,7 +21,6 @@ export function isCodexImageItem(item: unknown): boolean {
   return isRecord(item) && IMAGE_ITEMS.has(String(item.type));
 }
 
-/** Codex reports image paths as absolute paths or file:// URLs. */
 export function codexImageLocalPath(value: unknown): string | null {
   if (typeof value !== 'string' || !value.trim() || value.includes('\0')) return null;
   if (!value.startsWith('file://')) return value;
@@ -36,9 +32,7 @@ export function codexImageLocalPath(value: unknown): string | null {
   }
 }
 
-/** The vault copy Chat made of each Codex image, by the path Codex reported. */
 const vaultCopies = new Map<string, string>();
-/** Saved chats write the home folder as ~, so Codex's own images match by their place under generated_images. */
 function comparable(path: string): string {
   const portable = path.replace(/\\/gu, '/');
   const generated = /\/\.codex\/generated_images\/(.+)$/u.exec(portable);
@@ -47,7 +41,6 @@ function comparable(path: string): string {
 export function rememberCodexImage(sourcePath: string, vaultPath: string): void {
   vaultCopies.set(comparable(sourcePath), vaultPath);
 }
-/** The vault copy of a Codex image path, for links in the reply. */
 export function codexImageVaultPath(link: string): string | null {
   const path = codexImageLocalPath(link.startsWith('file://') ? link : safeDecode(link));
   return path ? vaultCopies.get(comparable(path)) ?? null : null;
@@ -58,12 +51,10 @@ function safeDecode(value: string): string {
 
 export type CodexImageMedia = Readonly<{ item: 'imageGeneration' | 'imageView'; media: SystemSculptMedia; sourcePath?: string }>;
 
-/** The vault image a finished Codex image item points at, live or from a saved chat. */
 export function codexImageMedia(part: AgentToolPart): CodexImageMedia | null {
   if (part.native?.agent !== 'codex' || part.state !== 'succeeded') return null;
   const item = isRecord(part.input) ? String(part.input.type) : '';
   if (item !== 'imageGeneration' && item !== 'imageView') return null;
-  // A live part holds the result itself; a saved chat nests it under data.
   const outer = isRecord(part.output?.data) ? part.output.data : {};
   const result = outer[MARKER] === 1 ? outer : isRecord(outer.data) && outer.data[MARKER] === 1 ? outer.data : null;
   const media = Array.isArray(result?.media) && isRecord(result.media[0]) ? result.media[0] : null;
@@ -75,22 +66,15 @@ export function codexImageMedia(part: AgentToolPart): CodexImageMedia | null {
   };
 }
 
-/**
- * Saves the images Codex makes into the vault so Chat can show and link them.
- * Codex writes generated images outside the vault; viewing one already in the
- * vault copies nothing.
- */
 export class CodexImageImporter {
   private readonly pending = new Map<string, Promise<string>>();
   constructor(private readonly app: App, private readonly now: () => Date = () => new Date()) {}
 
-  /** The update with the vault image as its output, or unchanged when there is none. */
   async present(update: LocalAgentToolUpdate, item: Record<string, unknown>, workingDirectory: string): Promise<LocalAgentToolUpdate> {
     if (update.state !== 'succeeded') return update;
     try {
       const found = item.type === 'imageGeneration' ? await this.generated(item) : await this.viewed(item, workingDirectory);
       if (!found) {
-        // A generation with no file must still end, or Chat would wait on "Saving image" all turn.
         return item.type === 'imageGeneration' ? { ...update, output: { summary: 'Codex returned no image file.' } } : update;
       }
       const media: SystemSculptMedia = { kind: 'image', path: found.path, mimeType: found.mimeType };
@@ -106,12 +90,10 @@ export class CodexImageImporter {
     const sourcePath = codexImageLocalPath(item.savedPath) ?? undefined;
     const inline = typeof item.result === 'string' && isBase64(item.result) ? item.result : null;
     if (!sourcePath && !inline) return null;
-    // Codex's saved file is preferred; the inline copy covers a file that can't be read.
     const load = async () => {
       if (!sourcePath) return base64ToBytes(inline!);
       try { return await this.readOutside(sourcePath); } catch (error) { if (inline) return base64ToBytes(inline); throw error; }
     };
-    // Codex rewrites the request into a long instruction prompt, so the file name stays plain.
     return this.copy(sourcePath ?? `codex-result:${String(item.id)}`, 'Codex image', load).then(copy => ({ ...copy, ...(sourcePath ? { sourcePath } : {}) }));
   }
 
@@ -121,12 +103,10 @@ export class CodexImageImporter {
     const key = comparable(sourcePath);
     const known = vaultCopies.get(key) ?? await this.pending.get(key)?.catch(() => undefined);
     if (known && this.app.vault.getAbstractFileByPath(known) instanceof TFile) return { path: known, mimeType: mimeOf(known), sourcePath };
-    // The person moved or deleted the copy, so it is copied again.
     if (known) { vaultCopies.delete(key); this.pending.delete(key); }
     const basePath = (this.app.vault.adapter as { getBasePath?: () => string }).getBasePath?.();
     const inVault = nativeToolPath(sourcePath, workingDirectory, workingDirectory, basePath).vaultPath;
     if (inVault) return this.app.vault.getAbstractFileByPath(inVault) instanceof TFile ? { path: inVault, mimeType: mimeOf(inVault) } : null;
-    // Only Codex's own generated images are copied in; other outside files stay where they are.
     if (!isCodexGeneratedImagePath(sourcePath)) return null;
     const real = await (await desktopHost.fs()).realpath(sourcePath).catch(() => null);
     if (!real || !isCodexGeneratedImagePath(real) || /[\\/]\.\.?[\\/]/u.test(real)) return null;

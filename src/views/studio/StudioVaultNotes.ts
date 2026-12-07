@@ -7,7 +7,6 @@ export function isStudioMarkdownFile(file: TAbstractFile | null | undefined): fi
   return file instanceof TFile && file.extension.toLowerCase() === "md";
 }
 
-/** Linked-note previews and reference maintenance share one vault-aware owner. */
 export class StudioVaultNotes {
   constructor(
     private readonly vault: Pick<Vault, "getAbstractFileByPath" | "cachedRead">,

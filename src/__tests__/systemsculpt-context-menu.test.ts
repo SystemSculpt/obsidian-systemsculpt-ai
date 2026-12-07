@@ -263,7 +263,6 @@ const bootstrap = (
     expect(activateSystemSculptStudioView).toHaveBeenCalledWith(
       "Projects/Client/New Studio Project.systemsculpt",
     );
-    // The opened project is the result.
     expect(Notice).not.toHaveBeenCalled();
   });
 
@@ -438,7 +437,6 @@ const bootstrap = (
         extractionPath: "site/extracted.md",
       })
     );
-    // The panel and the opened note show the result; no toast on top.
     expect(Notice).not.toHaveBeenCalled();
   });
 

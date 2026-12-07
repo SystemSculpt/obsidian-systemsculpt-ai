@@ -1,13 +1,8 @@
-/* Compact chrome shared by code, form, and panel surfaces (media and text
- * cards are chromeless). The surface policy lives in StudioNodeSurface.ts;
- * the source toolbar only appears while a source definition is showing. */
 .ss-studio-surface-card { background: var(--ss-surface-0); overflow: visible; }
 .ss-studio-surface-card .ss-studio-node-header { container: ss-studio-node-header / inline-size; display: flex; flex-wrap: wrap; align-items: center; min-height: 36px; padding: var(--ss-space-1) var(--ss-space-3); border-bottom: 1px solid var(--ss-line); gap: 8px; }
-.ss-studio-node-type { flex: 0 0 auto; font: var(--ss-text-xs) var(--ss-font-mono); text-transform: uppercase; letter-spacing: .07em; color: color-mix(in srgb, var(--ss-ink-accent) 70%, var(--ss-ink)); white-space: nowrap; } /* Accent ink mixed toward text clears 4.5:1 at 11px in both themes. */
+.ss-studio-node-type { flex: 0 0 auto; font: var(--ss-text-xs) var(--ss-font-mono); text-transform: uppercase; letter-spacing: .07em; color: color-mix(in srgb, var(--ss-ink-accent) 70%, var(--ss-ink)); white-space: nowrap; }
 .ss-studio-surface-card .ss-studio-node-title-input { flex: 1 1 0; min-width: 4ch; font-size: var(--ss-text-sm); font-weight: var(--ss-weight-semibold); height: 24px; padding: 0 4px; }
 .ss-studio-surface-card .ss-studio-node-header button { min-height: 24px; height: 24px; padding: 2px 6px; font-size: var(--ss-text-xs); }
-/* A node resized narrower than its header puts the kind on its own line, so
- * the title keeps room to read instead of shrinking to a sliver. */
 @container ss-studio-node-header (max-width: 339px) {
   .ss-studio-node-type { flex-basis: 100%; }
 }
@@ -39,8 +34,5 @@
   .ss-studio-surface-card .ss-studio-node-header button, .ss-studio-source-actions button { min-width: 44px; min-height: 44px; height: auto; }
   .ss-studio-surface-card .ss-studio-node-title-input { min-height: 44px; }
 }
-/* Port rows and their edge-straddling pins live in node-runtime.css. Labels
- * stay clear of the compact header: the inputs column starts flush left and
- * the outputs column ends flush right, so the pins ride the card border. */
 .ss-studio-node-result { min-width: 0; }
 .ss-studio-surface-card .ss-studio-node-source-toggle.is-selected { color: var(--ss-ink-accent); background: var(--ss-accent-tint); }

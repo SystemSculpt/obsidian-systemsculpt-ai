@@ -15,7 +15,6 @@ const FILE_TYPES = {
 
 type ContextFileType = keyof typeof FILE_TYPES;
 
-/** Pin files for every message, or add them to the message being written. */
 export type ContextSelectionPurpose = "pin" | "message";
 
 const PURPOSE_COPY = {
@@ -58,10 +57,8 @@ interface FileItem {
 }
 
 export interface ContextSelectionModalOptions {
-  /** Closing the owning view closes this picker and cancels its selection work. */
   signal?: AbortSignal;
   isFileAlreadyPinned?: (file: TFile) => boolean;
-  /** Defaults to pinning; "message" adds the files to one message instead. */
   purpose?: ContextSelectionPurpose;
   initialFilter?: ContextFilter;
   initialSearchQuery?: string;
@@ -69,7 +66,6 @@ export interface ContextSelectionModalOptions {
   autoFocusSearch?: boolean;
 }
 
-/** Keyboard-native, multi-select vault context picker on the shared modal shell. */
 export class ContextSelectionModal extends StandardModal {
   private readonly files: FileItem[];
   private filteredFiles: FileItem[] = [];
@@ -364,7 +360,6 @@ export class ContextSelectionModal extends StandardModal {
       return;
     }
 
-    // Native checkbox activation (including its label and keyboard) toggles before click bubbles.
     const checkbox = target?.closest<HTMLInputElement>("input[data-file-index]");
     if (!checkbox || checkbox.disabled) return;
     const item = this.filteredFiles[Number(checkbox.dataset.fileIndex)];

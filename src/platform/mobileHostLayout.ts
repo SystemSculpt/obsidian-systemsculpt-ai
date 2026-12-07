@@ -9,19 +9,15 @@ const HOST_MOBILE_NAV_SELECTOR = ".mobile-navbar-action";
 const MOBILE_LAYOUT_CLASS = "ss-mobile-layout";
 const MOBILE_NAV_VISIBLE_CLASS = "ss-mobile-navbar-visible";
 const MOBILE_NAV_HIDDEN_CLASS = "ss-mobile-navbar-hidden";
-/** A phone's navbar that Obsidian hid for now, as it does while the software keyboard is open. */
 const MOBILE_NAV_SUPPRESSED_CLASS = "ss-mobile-navbar-suppressed";
 
 const NAVBAR_VISIBILITY_ATTRIBUTES = ["aria-hidden", "class", "hidden", "style"];
 
 type MobileHostLayoutController = {
   document: Document;
-  /** Watches only body class changes, which toggle Obsidian's mobile emulation. */
   bodyObserver: MutationObserver | null;
-  /** Installed only in a mobile layout: finds the navbar, then follows it. */
   navbarObserver: MutationObserver | null;
   trackedNavbar: HTMLElement | null;
-  /** The observed ancestor chain of the tracked navbar, navbar first. */
   trackedChain: HTMLElement[];
   mobileActive: boolean;
   scheduledFrame: number | null;
@@ -72,8 +68,6 @@ function readVisibleNavbar(document: Document): HTMLElement | null {
 function updateOwnedClasses(document: Document): void {
   const mobile = isMobileLayout(document);
   const navbarVisible = mobile && readVisibleNavbar(document) !== null;
-  // Tablets never show the floating navbar, so its absence there says
-  // nothing about the keyboard.
   const navbarSuppressed = mobile && !navbarVisible && !isTabletLayout(document);
   document.body.classList.toggle(MOBILE_LAYOUT_CLASS, mobile);
   document.body.classList.toggle(MOBILE_NAV_VISIBLE_CLASS, navbarVisible);
@@ -144,7 +138,6 @@ function createController(document: Document): MobileHostLayoutController {
     return chain;
   };
 
-  /** True when the tracked navbar left the document or moved under other ancestors. */
   const trackedNavbarMoved = (): boolean => {
     const navbar = controller.trackedNavbar;
     if (!navbar) return false;
@@ -154,12 +147,6 @@ function createController(document: Document): MobileHostLayoutController {
       || chain.some((element, index) => element !== controller.trackedChain[index]);
   };
 
-  /**
-   * Discovery watches body descendants for the navbar's insertion. Once found,
-   * only the navbar and its ancestors are observed, without subtree: their
-   * visibility attributes, and their child lists to notice the navbar leaving
-   * or being moved under other ancestors, which re-tracks the new chain.
-   */
   function trackNavbar(): void {
     const observer = controller.navbarObserver;
     if (!observer) return;
@@ -230,8 +217,6 @@ function createController(document: Document): MobileHostLayoutController {
   }
 
   if (MutationObserverCtor) {
-    // No subtree: desktop typing, scrolling, and pane resizing never reach
-    // this observer. Only body class changes (mobile emulation) do.
     controller.bodyObserver = new MutationObserverCtor(() => controller.schedule());
     controller.bodyObserver.observe(document.body, {
       attributes: true,
@@ -242,11 +227,6 @@ function createController(document: Document): MobileHostLayoutController {
   return controller;
 }
 
-/**
- * Maps Obsidian's current mobile chrome into SystemSculpt-owned body classes.
- * Feature CSS consumes only these owned classes, keeping host DOM knowledge in
- * one replaceable adapter.
- */
 export function ensureMobileHostLayoutState(owner?: MobileLayoutOwner): void {
   const document = resolveMobileLayoutDocument(owner);
   if (!document?.body) {
@@ -259,7 +239,6 @@ export function ensureMobileHostLayoutState(owner?: MobileLayoutOwner): void {
   controllers.get(document)?.update();
 }
 
-/** Reads the current usable viewport boundary for a surface or pop-out. */
 export function readMobileHostLayout(owner?: MobileLayoutOwner): MobileHostLayoutSnapshot {
   const document = resolveMobileLayoutDocument(owner);
   const ownerWindow = document?.defaultView;

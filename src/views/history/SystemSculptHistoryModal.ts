@@ -10,14 +10,11 @@ import {
 import { hasHostCapability } from "../../platform/hostCapabilities";
 import type { SystemSculptHistoryEntry } from "./types";
 
-/** Rows rendered at once; "Show more" adds another page. */
 const HISTORY_ROW_PAGE = 100;
-/** Full-text search starts at this query length, after typing pauses. */
 const CONTENT_SEARCH_MIN_CHARACTERS = 2;
 const CONTENT_SEARCH_DEBOUNCE_MS = 250;
 const DESKTOP_CONTENT_SEARCH_CONCURRENCY = 8;
 const PORTABLE_CONTENT_SEARCH_CONCURRENCY = 1;
-/** A running text search shows the matches it has found at most this often. */
 const CONTENT_SEARCH_REFRESH_MS = 150;
 
 function normalizeQuery(query: string): string {
@@ -32,7 +29,6 @@ type ContentSearch = {
 
 interface SystemSculptHistoryModalOptions {
   loadEntries?: (signal?: AbortSignal) => Promise<SystemSculptHistoryEntry[]>;
-  /** Chat leaf that launched the modal; chat entries resume into it in place. */
   chatLeaf?: WorkspaceLeaf;
 }
 
@@ -105,10 +101,6 @@ export class SystemSculptHistoryModal extends StandardModal {
     });
   }
 
-  /**
-   * Titles filter on every keystroke. Message text is searched once typing
-   * pauses and the query has at least two characters.
-   */
   private handleQuery(query: string): void {
     const normalized = normalizeQuery(query);
     if (normalized !== this.activeQuery) {
@@ -129,7 +121,6 @@ export class SystemSculptHistoryModal extends StandardModal {
       return;
     }
     if (this.contentSearch?.query === query) {
-      // Searched already, or its search is still running.
       this.pendingContentQuery = this.contentSearch.complete ? null : query;
       return;
     }
@@ -148,10 +139,6 @@ export class SystemSculptHistoryModal extends StandardModal {
     this.contentSearchTimer = null;
   }
 
-  /**
-   * Matches show as they are found, so a slow or timed-out read never holds
-   * back the chats already matched.
-   */
   private async searchContent(query: string): Promise<void> {
     const task = this.beginAsyncTask("history-content-search");
     this.cancelContentRefresh();
@@ -173,7 +160,6 @@ export class SystemSculptHistoryModal extends StandardModal {
               this.scheduleContentRefresh();
             }
           } catch {
-            // An unreadable chat simply does not match.
           }
         }
       },
@@ -249,8 +235,6 @@ export class SystemSculptHistoryModal extends StandardModal {
           this.hideState();
         }
       },
-      // Row controls are handled here, through the option's own listener,
-      // instead of registering a listener per rendered row.
       onCommit: ({ item, event }) => {
         const target = event.target as HTMLElement | null;
         if (target?.closest?.(".systemsculpt-history-item-favorite")) {

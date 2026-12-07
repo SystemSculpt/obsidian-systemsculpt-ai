@@ -16,17 +16,12 @@ export type ChatHistoryRow = Readonly<{
 type RowsHost = Pick<SystemSculptPlugin, "app" | "settings">
   & Partial<Pick<SystemSculptPlugin, "registerEvent">>;
 
-/**
- * The conversations each on-machine agent ran in this vault, from the names of
- * its thread locators. Opening a chat routes it the same way.
- */
 export async function localAgentConversations(app: App): Promise<ReadonlyMap<LocalAgentId, ReadonlySet<string>>> {
   const agents = Object.keys(LOCAL_AGENTS) as LocalAgentId[];
   const ids = await Promise.all(agents.map((agent) => new CodexThreadLocator(app, agent).conversationIds()));
   return new Map(agents.map((agent, index) => [agent, ids[index]]));
 }
 
-/** Saved chats newest first, with each chat's backend and favorite state. */
 export async function listChatHistoryRows(plugin: RowsHost): Promise<ChatHistoryRow[]> {
   const conversations = await localAgentConversations(plugin.app);
   const favorites = new Set(plugin.settings.favoriteChats ?? []);

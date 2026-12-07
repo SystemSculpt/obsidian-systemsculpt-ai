@@ -1,24 +1,16 @@
 import type { AgentPart } from "../../chat/ChatConversation";
 import { gatedSystemSculptTurn, presentAgentTool, refusedSystemSculptCall } from "./AgentToolPresentation";
 
-/** refused: a SystemSculpt tool did nothing; not a failure, but not done either. gated: it needs a subscription or credits. */
-/** denied: the person declined an action, so the turn is not marked done with a check. */
 export type AgentActivitySummary = Readonly<{ label: string; failedCount: number; refused?: true; gated?: true; denied?: true }>;
 
-/** rows: how many activity rows the group stands for; "N more" counts rows, as the person sees them. */
 type ActivityGroup = { label: string; items: Set<string>; uncounted: number; rows: number };
 
 const groupSize = (group: ActivityGroup): number => group.items.size + group.uncounted;
 
-/** "· 2 failed" never strands its dot at a line end. */
 export function unbreakableActivityLabel(label: string): string {
   return label.replace(/ · /gu, " ·\u00a0");
 }
 
-/**
- * Writes a summary so that a count and its word ("5 more", "1 blocked") wrap
- * as one unit; the text itself is unchanged.
- */
 export function setActivityLabelText(element: HTMLElement, label: string): void {
   if (element.textContent === label && element.dataset.activityLabel === label) return;
   element.replaceChildren();
@@ -33,7 +25,6 @@ export function setActivityLabelText(element: HTMLElement, label: string): void 
   if (last < label.length) element.appendText(label.slice(last));
 }
 
-/** Count adjacent activity by action without repeating payloads or full paths. */
 export function summarizeAgentActivity(parts: readonly AgentPart[]): AgentActivitySummary {
   const groups = new Map<string, ActivityGroup>();
   let failedCount = 0, blockedCount = 0, uncertainCount = 0, refused = false, gated = false, denied = false;
@@ -52,23 +43,16 @@ export function summarizeAgentActivity(parts: readonly AgentPart[]): AgentActivi
       const tool = presentAgentTool(part);
       if (refusedSystemSculptCall(part)) refused = true;
       if (gatedSystemSculptTurn(part)) gated = true;
-      // Only completed or in-progress work counts toward "Edited 2 notes", and
-      // each note once. Denials are decisions, withdrawn requests never ran and
-      // failed or uncertain actions aren't completed changes: each keeps its
-      // own clause, and a withdrawn request is not a failure.
       if (tool.displayState === "denied") { denied = true; add("denied", `${tool.label} · Denied`); }
       else if (tool.displayState === "cancelled" || part.approvalDecision === "withdrawn") add("withdrawn", `${tool.label} · Withdrawn`);
-      // An uncertain result may have happened: it is never folded into "couldn't".
       else if (tool.displayState === "outcome-unknown") add("uncertain", `${tool.label} · Uncertain`);
       else if (tool.displayState === "failed") add("failed", tool.label);
-      // A gate (subscription, credits) and a refusal did nothing: neither joins the work that was done.
       else if (gatedSystemSculptTurn(part)) add("gated", tool.label);
       else if (refusedSystemSculptCall(part)) add("failed", tool.label);
       else add(tool.groupKind, tool.label.replace(/…$/u, ""), tool.groupItems, tool.groupCount);
       const refusal = refusedSystemSculptCall(part) && !gatedSystemSculptTurn(part);
       if (part.approvalDecision !== "withdrawn" && (refusal || ["failed", "partial", "outcome-unknown"].includes(tool.displayState))) {
         failedCount += 1;
-        // A guard's block and an uncertain result are not known failures: each keeps its own word.
         if (tool.icon === "shield-x") blockedCount += 1;
         else if (tool.displayState === "outcome-unknown") uncertainCount += 1;
       }
@@ -81,7 +65,6 @@ export function summarizeAgentActivity(parts: readonly AgentPart[]): AgentActivi
     if (kind === "gated") return count === 1 ? group.label : `${count} actions need a subscription or credits`;
     if (kind === "uncertain") return count === 1 ? group.label : `${count} actions uncertain`;
     if (kind === "failed") return count === 1 ? group.label : `Couldn't complete ${count} actions`;
-    // One read names its note (spec 3.2: "Read Plan.md, searched 2 patterns").
     if (kind === "read") return count === 1 ? group.label : `Read ${count} notes`;
     if (kind === "search") return `Searched ${count} pattern${count === 1 ? "" : "s"}`;
     if (kind === "command") return `Ran ${count} command${count === 1 ? "" : "s"}`;
@@ -97,8 +80,6 @@ export function summarizeAgentActivity(parts: readonly AgentPart[]): AgentActivi
   const visible = labels.slice(0, 3).map((label, index) => index ? label.charAt(0).toLowerCase() + label.slice(1) : label).join(", ");
   const more = Array.from(groups.values()).slice(3).reduce((count, group) => count + group.rows, 0);
   const failed = failedCount - blockedCount - uncertainCount;
-  // Uncertain work says so in its own clause; when that clause is past the
-  // three shown, its tally keeps the uncertainty visible.
   const uncertainHidden = Array.from(groups.keys()).indexOf("uncertain") >= 3;
   const outcomes = [[failed, "failed"], [blockedCount, "blocked"], [uncertainHidden ? uncertainCount : 0, "uncertain"]]
     .filter(([count]) => count).map(([count, word]) => ` · ${count} ${word}`).join("");
@@ -120,10 +101,6 @@ export type AgentActivityTimelineEntry<T> =
   | Readonly<{ kind: "item"; item: T }>
   | AgentActivitySequence<T>;
 
-/**
- * Groups only adjacent reasoning and tool rows. Text and errors remain in
- * exact chronology and split the inner overflow group.
- */
 export function groupAdjacentAgentActivity<T>(
   items: readonly T[],
   isActivity: (item: T) => boolean,
@@ -146,7 +123,6 @@ export function groupAdjacentAgentActivity<T>(
   return timeline;
 }
 
-/** Keeps the newest activity row visible and places older rows in one fold. */
 export function splitPreviousAgentActivity<T>(
   items: readonly T[],
 ): Readonly<{ previous: readonly T[]; latest: T | null }> {
@@ -167,11 +143,6 @@ export type AgentTurnEnvelopePart = Readonly<{
   visible: boolean;
 }>;
 
-/**
- * Keeps the terminal answer run and explicit Sources outside the work fold.
- * Trailing activity cannot pull the final answer back into Worked, while an
- * earlier content run still stops at its following activity or message edge.
- */
 export function finalAgentAnswerPartIds(
   parts: readonly AgentTurnEnvelopePart[],
 ): ReadonlySet<string> {
@@ -210,7 +181,6 @@ export function formatAgentActivityDuration(durationMs: number | undefined): str
   return `${minutes}m ${seconds}s`;
 }
 
-/** Live T3 timer: whole elapsed seconds, with compact minute and hour forms. */
 export function formatAgentWorkingDuration(durationMs: number | undefined): string | null {
   if (durationMs === undefined || !Number.isFinite(durationMs) || durationMs < 0) return null;
   const elapsedSeconds = Math.max(0, Math.floor(durationMs / 1_000));

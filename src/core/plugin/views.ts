@@ -18,7 +18,6 @@ import {
 
 const CHAT_VIEW_PRODUCER_QUIESCE_DEADLINE_MS = 1_000;
 
-/** The existing unload window also covers native runs with no remaining pane. */
 export async function waitForChatProducers(barriers: Promise<unknown>): Promise<void> {
   let deadlineTimer: number | null = null;
   const deadline = new Promise<void>((resolve) => {
@@ -75,10 +74,8 @@ export class ViewManager {
     }
     this.registerView();
 
-    // Obsidian restores ribbon visibility and order after plugin onload.
     this.ribbonManager.initialize();
 
-    // Wait for layout to be ready before minimal initialization
     this.app.workspace.onLayoutReady(() => {
       void restoreStudioReloadState(this.app).catch(() => {
         new Notice("Studio could not restore an open tab yet. Its reload state has been retained.");
@@ -149,7 +146,6 @@ export class ViewManager {
     this.isInitializing = true;
 
     try {
-      // Only initialize what's needed for visible views
       const leaves = this.app.workspace.getLeavesOfType(CHAT_VIEW_TYPE);
       const visibleLeaves = leaves.filter(leaf => !leaf.view.containerEl.hidden);
       const hiddenLeaves = leaves.filter(leaf => leaf.view.containerEl.hidden);
@@ -158,7 +154,6 @@ export class ViewManager {
         this.scheduleChatRestore(leaf, "high");
       }
 
-      // Restore the currently-visible chats first so the UI is ready quickly.
       await this.processRestoreQueue();
 
       this.isInitialized = true;
@@ -171,7 +166,6 @@ export class ViewManager {
         }, 0);
       }
 
-      // Priority restore when the user activates a chat leaf.
       this.plugin.registerEvent(
         this.app.workspace.on("active-leaf-change", (leaf) => {
           if (!leaf) return;
@@ -182,7 +176,6 @@ export class ViewManager {
         })
       );
     } catch {
-      // Background initialization is retried by the next lifecycle entry point.
     } finally {
       this.isInitializing = false;
     }
@@ -193,7 +186,6 @@ export class ViewManager {
       await view.setState(state);
     } catch {
 
-      // Try fallback restoration with minimal state
       try {
         const minimalState = {
           chatId: state.chatId,
@@ -201,10 +193,8 @@ export class ViewManager {
         };
         await view.setState(minimalState);
 
-        // Notify user of partial recovery
         new Notice("Chat was partially recovered due to an error", 5000);
       } catch {
-        // If even fallback fails, detach the leaf
         view.leaf?.detach();
       }
     }
@@ -238,12 +228,10 @@ export class ViewManager {
         continue;
       }
 
-      // At this point we know state.state exists and is valid
       const chatState = state.state;
       try {
         await this.retrySetState(view, chatState);
       } catch {
-        // Clean up invalid leaf to prevent future errors
         leaf.detach();
       }
     }
@@ -265,14 +253,12 @@ export class ViewManager {
 
     const mutableChatState = chatState as Record<string, unknown>;
 
-    // Validate data types if they exist, but don't create them yet
     if ("messages" in mutableChatState) {
       if (!Array.isArray(mutableChatState.messages)) {
         mutableChatState.messages = [];
       }
     }
 
-    // Only initialize empty arrays if they don't exist at all
     if (!("messages" in mutableChatState)) {
       mutableChatState.messages = [];
     }
@@ -323,10 +309,6 @@ export class ViewManager {
     );
   }
 
-  /**
-   * Evaluates Studio's view code the first time anything opens Studio, so
-   * people who never use it don't pay for it at startup.
-   */
   loadStudioView(): Promise<StudioViewCreator> {
     this.studioViewLoad ??= import("../../views/studio/SystemSculptStudioView").then(
       ({ SystemSculptStudioView }) => {
@@ -344,7 +326,6 @@ export class ViewManager {
 
 
 
-  /** Open one fresh chat through Obsidian's registered view factory. */
   async openChat({ file }: { file?: TFile } = {}): Promise<void> {
     const { workspace } = this.app;
     const leaf = workspace.getLeaf("tab");
@@ -364,15 +345,9 @@ export class ViewManager {
     }
   }
 
-  /**
-   * Shows a hosted SystemSculpt chat: the chat the person was in (keeping a
-   * typed draft), else an empty chat, else a new tab. A `prompt` goes only to
-   * an empty chat with no draft, else a new tab, and is sent at once.
-   */
   async startHostedChat(options: Readonly<{ prompt?: string }> = {}): Promise<void> {
     const { workspace } = this.app;
     const prompt = options.prompt?.trim() ?? "";
-    // A prompt never goes into a saved chat (even one still loading) or over a draft.
     const blank = (view: unknown): view is AgentChatView => view instanceof AgentChatView
       && view.messageCount === 0
       && (!prompt || (!view.chatId && !view.getInputText().trim() && view.getMessageAttachments().length === 0));
@@ -392,7 +367,6 @@ export class ViewManager {
     if (prompt) await leaf.view.sendAutomationMessage({ message: prompt, includeContextFiles: false });
   }
 
-  /** Own a fresh leaf so phone work never replaces a person's current draft. */
   async runPhoneHandoff(execution: HandoffExecution): Promise<string> {
     if (execution.signal.aborted) throw new Error("The handoff was cancelled.");
     const leaf = this.app.workspace.getLeaf("tab");
@@ -404,17 +378,13 @@ export class ViewManager {
   }
 
   async activateEmbeddingsView(): Promise<EmbeddingsView> {
-    // Check if we already have an embeddings view open
     const existingLeaves = this.app.workspace.getLeavesOfType(EMBEDDINGS_VIEW_TYPE);
     
     if (existingLeaves.length > 0) {
-      // Activate existing view
       await this.app.workspace.revealLeaf(existingLeaves[0]);
       return existingLeaves[0].view as EmbeddingsView;
     }
     
-    // Similar Notes is a primary, full-width workflow on mobile. Sidebars are
-    // retained on desktop, where they can remain visible beside the note.
     const targetLeaf = isMobileLayout()
       ? this.app.workspace.getLeaf("tab")
       : this.app.workspace.getRightLeaf(false);
@@ -462,7 +432,6 @@ export class ViewManager {
     await this.app.workspace.revealLeaf(leaf);
   }
 
-  /** Waits until live ChatViews can no longer add incident evidence. */
   async quiesceChatViewProducers(): Promise<void> {
     const leaves = [...this.app.workspace.getLeavesOfType(CHAT_VIEW_TYPE)];
     const barriers = Promise.allSettled(leaves.map(async (leaf) => {
@@ -476,8 +445,6 @@ export class ViewManager {
   unloadViews() {
     this.app.workspace.detachLeavesOfType(CHAT_VIEW_TYPE);
     this.app.workspace.detachLeavesOfType(EMBEDDINGS_VIEW_TYPE);
-    // Obsidian unregisters the view implementation. Keep its leaf in place so
-    // the next plugin instance can restore the same tab and split layout.
     this.ribbonManager.cleanup();
   }
 

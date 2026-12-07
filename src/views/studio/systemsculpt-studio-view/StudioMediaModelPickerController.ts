@@ -7,18 +7,10 @@ import { openStudioMediaModelPickerModal } from "../canvas/StudioMediaModelPicke
 import { readMediaModelFavorites, toggleMediaModelFavorite } from "../canvas/studioMediaModelFavorites";
 
 type Host = {
-  /** Getter: the view constructs this controller as a class field, before parameter properties exist. */
   plugin: () => SystemSculptPlugin;
-  /** Re-paints the graph once a catalog arrives so cards can gate their inputs. */
   requestRender: () => void;
 };
 
-/**
- * Owns the video model picker for the Studio view: opens the catalog modal
- * for a node's model field and answers "what does this node's model accept"
- * from the cached catalog, kicking off a load (and one re-render) when the
- * catalog has not been fetched yet.
- */
 export class StudioMediaModelPickerController {
   private loading = false;
   private disposed = false;

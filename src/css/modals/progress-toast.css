@@ -1,7 +1,3 @@
-/**
- * Shared operation progress stack for long-running transcription, document
- * conversion, inbox transcription, and other long-running tasks.
- */
 
 .systemsculpt-progress-stack {
   position: fixed;
@@ -29,9 +25,6 @@
   animation: ss-slide-up var(--ss-dur-base) var(--ss-ease-out);
 }
 
-/* Fixed progress surfaces live outside a view's normal flow. On mobile they
- * must clear Obsidian's navigation and the device's horizontal safe areas
- * themselves instead of inheriting padding from the active view. */
 .ss-mobile-layout .systemsculpt-progress-stack {
   right: max(var(--ss-space-2), env(safe-area-inset-right, 0px));
   bottom: calc(
@@ -140,7 +133,6 @@
   margin-bottom: 0;
 }
 
-/* Steps */
 .systemsculpt-progress-steps {
   display: flex;
   flex-direction: column;
@@ -183,7 +175,6 @@
   min-width: 0;
 }
 
-/* Dynamic items */
 .systemsculpt-progress-items {
   display: flex;
   flex-direction: column;
@@ -236,7 +227,6 @@
   color: var(--ss-ink-faint);
 }
 
-/* Buttons */
 .systemsculpt-progress-buttons {
   display: flex;
   gap: var(--ss-space-2);

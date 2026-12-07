@@ -2,11 +2,6 @@ import { App, TFile } from "obsidian";
 import { SystemSculptSearchEngine, type SearchHit } from "../SystemSculptSearchEngine";
 import { generateVault, type GeneratedVault } from "./fixtures/generatedVault";
 
-/**
- * Ranked results on a generated fixture vault, pinned by snapshot. The
- * snapshot was recorded before the index moved to integer postings, so it
- * proves the lean index ranks, scores and excerpts exactly as the original.
- */
 const NOW = Date.UTC(2026, 9, 25, 12);
 const LIMIT = 12;
 

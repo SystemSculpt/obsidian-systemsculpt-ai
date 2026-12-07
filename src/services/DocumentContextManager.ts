@@ -42,12 +42,6 @@ interface PersistedDocumentContextEffect {
   notificationAcknowledged: boolean;
 }
 
-/**
- * Earlier releases kept this ledger under one key in data.json. SettingsManager
- * also writes data.json from an in-memory copy loaded at startup, so any entry
- * recorded after load was wiped by the next settings save. The ledger now owns
- * its own vault file; the legacy key is imported once and never written back.
- */
 const LEGACY_DOCUMENT_CONTEXT_EFFECTS_KEY = "managedDocumentContextEffectsV1";
 const DOCUMENT_CONTEXT_EFFECTS_DIR = ".systemsculpt/document-context";
 const DOCUMENT_CONTEXT_EFFECTS_PATH = `${DOCUMENT_CONTEXT_EFFECTS_DIR}/effects.json`;
@@ -58,17 +52,11 @@ interface DocumentContextEffectLedgerFile {
   effects: Record<string, PersistedDocumentContextEffect>;
 }
 
-/**
- * Centralized service for managing document context
- * Handles adding files to context, processing documents, and updating UI
- */
 export class DocumentContextManager {
   private static instance: DocumentContextManager;
   private app: App;
   private plugin: SystemSculptPlugin;
   private documentProcessingService: DocumentProcessingService;
-  // Ledger writes are read-modify-write on one vault file; serialize them so
-  // concurrent effects never clobber each other's entries.
   private ledgerWriteTail: Promise<void> = Promise.resolve();
   
   private constructor(app: App, plugin: SystemSculptPlugin) {
@@ -77,9 +65,6 @@ export class DocumentContextManager {
     this.documentProcessingService = DocumentProcessingService.getInstance(app, plugin);
   }
 
-  /**
-   * Get the singleton instance of DocumentContextManager
-   */
   public static getInstance(
     app: App,
     plugin: SystemSculptPlugin
@@ -90,10 +75,6 @@ export class DocumentContextManager {
     return DocumentContextManager.instance;
   }
 
-  /**
-   * Durably records and idempotently projects a document-conversion context effect.
-   * Existing context APIs intentionally remain unchanged.
-   */
   public async applyDocumentConversionContextEffect(
     effect: DocumentConversionContextEffect,
     contextManager: ChatContextManager
@@ -136,8 +117,6 @@ export class DocumentContextManager {
     }
     if (!record.projectionMutated || !linkPresent) {
       record.projectionMutated = true;
-      // Acknowledgement belongs to the context that held the earlier link.
-      // Persist the repaired projection as pending before notifying this one.
       if (!linkPresent) record.notificationAcknowledged = false;
       await persist();
     }
@@ -152,11 +131,6 @@ export class DocumentContextManager {
     return wasPersisted ? "repaired" : "applied";
   }
 
-  /**
-   * Reads the ledger from its vault file (or the `.previous` checkpoint left by
-   * an interrupted replace). When neither exists the legacy data.json entry is
-   * imported once; data.json itself is never written from here.
-   */
   private async loadContextEffectLedger(): Promise<Record<string, PersistedDocumentContextEffect>> {
     const fromFile = await this.readContextEffectLedgerFile();
     if (fromFile) return fromFile;
@@ -164,7 +138,6 @@ export class DocumentContextManager {
   }
 
   private async loadContextEffectLedgerLocked(): Promise<Record<string, PersistedDocumentContextEffect>> {
-    // Re-read under the lock: an earlier writer may have created the file.
     const fromFile = await this.readContextEffectLedgerFile();
     if (fromFile) return fromFile;
     let data: unknown = null;
@@ -200,7 +173,6 @@ export class DocumentContextManager {
   ): Promise<void> {
     await this.withLedgerWriteLock(async () => {
       const ledger = await this.loadContextEffectLedgerLocked();
-      // Another conversion can establish the identity after the initial read.
       assertContextEffectIdentity(ledger[effectId], record);
       ledger[effectId] = record;
       await this.writeContextEffectLedger(ledger);
@@ -213,11 +185,6 @@ export class DocumentContextManager {
     return run;
   }
 
-  /**
-   * Atomic replace: write a temp file, then rename it over the ledger. Adapters
-   * that refuse to rename over an existing target get the current ledger parked
-   * at `.previous` (which reads fall back to) for the duration of the swap.
-   */
   private async writeContextEffectLedger(
     effects: Record<string, PersistedDocumentContextEffect>,
   ): Promise<void> {
@@ -242,7 +209,6 @@ export class DocumentContextManager {
         if (await adapter.exists(DOCUMENT_CONTEXT_EFFECTS_PATH)) {
           if (await this.readContextEffectLedgerCandidate(previousPath)
             && !(await this.readContextEffectLedgerCandidate(DOCUMENT_CONTEXT_EFFECTS_PATH))) {
-            // Keep the readable recovery ledger when the primary is truncated.
             await adapter.remove(DOCUMENT_CONTEXT_EFFECTS_PATH);
           } else {
             if (await adapter.exists(previousPath)) await adapter.remove(previousPath);
@@ -254,26 +220,18 @@ export class DocumentContextManager {
       } catch {
         try {
           if (await adapter.exists(tempPath)) await adapter.remove(tempPath);
-        } catch { /* temporary cleanup is best effort */ }
+        } catch {}
         throw replaceError;
       }
     }
   }
 
-  /**
-   * Pin a vault file so it is reread for every chat message.
-   * @param file The file to pin
-   * @param contextManager The FileContextManager to update
-   * @param options Options for adding the file
-   * @returns Promise<boolean> indicating success or failure
-   */
   public async pinVaultFile(
     file: TFile,
     contextManager: ChatContextManager,
     options: {
       showNotices?: boolean;
       saveChanges?: boolean;
-      /** Stops document processing, e.g. when the tool call that pins is cancelled. */
       signal?: AbortSignal;
     } = {}
   ): Promise<boolean> {
@@ -292,7 +250,6 @@ export class DocumentContextManager {
       
       
       if (isAutoDocumentConversionFileExtension(extension)) {
-        // Process document file
         try {
           await this.documentProcessingService.processDocumentWithReceipt(file, {
             showNotices: false,
@@ -325,11 +282,9 @@ export class DocumentContextManager {
           return false;
         }
       } else if (isAudioFileExtension(extension)) {
-        // Process audio file
         try {
           const transcriptionPath = await this.processAudioFile(file, signal);
           
-          // Add the transcription file to context
           throwIfAborted(signal);
           const transcriptionWikiLink = `[[${transcriptionPath}]]`;
           context.pinFile(transcriptionWikiLink);
@@ -342,20 +297,16 @@ export class DocumentContextManager {
           return false;
         }
       } else {
-        // Regular file, just add it directly
         const wikiLink = `[[${file.path}]]`;
         
-        // Already pinned: the pinned list already shows it.
         if (context.hasPinnedFile(wikiLink)) {
           return false;
         }
         
-        // Add to context
         throwIfAborted(signal);
         context.pinFile(wikiLink);
       }
       
-      // Save changes if requested
       if (saveChanges) await changes.savePending();
       
       return true;
@@ -369,13 +320,6 @@ export class DocumentContextManager {
     }
   }
 
-  /**
-   * Process and pin multiple vault files.
-   * @param files The files to pin
-   * @param contextManager The FileContextManager to update
-   * @param options Options for adding the files
-   * @returns Promise<number> The number of files successfully added
-   */
   public async pinVaultFiles(
     files: TFile[],
     contextManager: ChatContextManager,
@@ -395,7 +339,6 @@ export class DocumentContextManager {
     
     for (const file of files) {
       if (signal?.aborted) break;
-      // Check if we've reached the maximum number of files
       if (currentContextSize >= maxFiles) {
         if (showNotices && !signal?.aborted) {
           new Notice(`File limit reached (${maxFiles} total)`, 3000);
@@ -403,10 +346,9 @@ export class DocumentContextManager {
         break;
       }
       
-      // Pin the file
       const success = await this.pinVaultFile(file, changes.context, {
-        showNotices: false, // The batch reports only the file limit
-        saveChanges: false, // We'll save changes after all files are added
+        showNotices: false,
+        saveChanges: false,
         signal,
       });
       
@@ -416,13 +358,11 @@ export class DocumentContextManager {
       }
     }
     
-    // Save changes if requested
     if (saveChanges) await changes.savePending();
     
     return successCount;
   }
 
-  /** Track applied pins separately from successful conversions and ledger acknowledgements. */
   private trackPinMutations(contextManager: ChatContextManager): {
     context: ChatContextManager;
     savePending: () => Promise<void>;
@@ -445,7 +385,6 @@ export class DocumentContextManager {
     };
     return {
       context,
-      // Cancellation prevents new effects, but does not undo pins already made.
       savePending: async () => { if (persisted < mutations) await context.triggerContextChange(); },
     };
   }

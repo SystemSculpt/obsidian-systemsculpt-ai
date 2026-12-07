@@ -52,7 +52,6 @@ interface ManagedCapabilityDescriptor {
   readonly cancellation_supported: boolean;
   readonly background_eligible: boolean;
   readonly limits: Readonly<Record<string, string | number | boolean>>;
-  /** Present only for generation-sensitive semantic embeddings. */
   readonly generation?: ManagedEmbeddingGenerationDescriptor;
   readonly request_contracts: readonly ManagedNestedRequestContract[];
 }
@@ -74,13 +73,10 @@ export interface ManagedTransportResult { response: Response; diagnostics: Manag
 export interface ManagedTransportOperation {
   path: string; method?: string; body?: unknown; capability?: ManagedRequestContractId;
   idempotencyKey?: string; headers?: Record<string, string>; signal?: AbortSignal;
-  /** Client deadline override; see PlatformRequestInput.timeoutMs. */
   timeoutMs?: number | null;
 }
 
 export type ManagedJobCapability = "transcription" | "document_processing" | "image_generation";
-// Recovery preserves the original capability identities, including image jobs;
-// video adds an identity for the negotiated managed-job-protocol-v2 media path.
 export type ManagedRecoveryCapability = ManagedJobCapability | "video_generation";
 export interface ManagedUploadedImageInput {
   type: "uploaded";
@@ -152,7 +148,6 @@ export interface ManagedLocalCommitReceipt {
   contentSha256: string;
   marker?: string;
 }
-/** Delivery timing the server reconciles once media reaches the vault. */
 export interface ManagedMediaDeliveryState {
   downloadStartedAt: string;
   downloadCompletedOffsetMs: number;

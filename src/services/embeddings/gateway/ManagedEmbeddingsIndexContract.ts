@@ -8,7 +8,6 @@ export const MANAGED_EMBEDDINGS_INDEX_VECTOR_ENCODING = "float32-le-base64" as c
 export const MANAGED_EMBEDDINGS_INDEX_MAX_QUERY_BYTES = 16 * 1024;
 export const MANAGED_EMBEDDINGS_INDEX_MAX_QUERY_CHARS = 8_000;
 
-/** The gateway's wire boundary, independent of the concrete hosted transport. */
 export interface ManagedEmbeddingsIndexTransport {
   managedEmbeddingsIndex(body: ArrayBuffer, contentSha256: string, signal?: AbortSignal): Promise<ManagedTransportResult>;
   getManagedEmbeddingsIndexMetadata(signal?: AbortSignal): Promise<ManagedTransportResult>;

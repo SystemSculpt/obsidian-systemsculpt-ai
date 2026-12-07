@@ -62,7 +62,6 @@ export class AudioProcessorPanel {
     });
   }
 
-  /** Brings a hidden job's panel back for a result that needs the user. */
   private reopenHiddenPanel(): void {
     if (this.panel || !this.hidden || this.disposed) return;
     this.panel = this.createPanel();
@@ -203,7 +202,6 @@ export class AudioProcessorPanel {
   fail(error: unknown): void {
     this.finished = true;
     this.renderFailure(error);
-    // A failure reported elsewhere (a notice, the plan modal) leaves nothing to close at unload.
     if (!this.panel) this.close();
   }
 
@@ -241,7 +239,6 @@ export class AudioProcessorPanel {
     this.panel.setActions([{ label: "Close", testId: "audio.progress.close", variant: "primary", onClick: () => this.close() }]);
   }
 
-  /** License/plan failures route to the guided upgrade path, not a dead end. */
   private renderPlanRequired(): void {
     if (!this.panel || this.hidden) {
       UpgradePlanModal.openOnce(this.plugin, { feature: "Audio processing" });
@@ -269,11 +266,8 @@ export class AudioProcessorPanel {
     ]);
   }
 
-  /** Credit failures route to Credits & usage instead of a raw status. */
   private renderCreditsRequired(): void {
     const details = "Not enough credits are available. Add credits to process audio.";
-    // A hidden job has no other way back to Add credits, and a timed notice
-    // would lose it, so the panel returns in its Not enough credits state.
     this.reopenHiddenPanel();
     if (!this.panel) return;
     this.panel.setStatus({

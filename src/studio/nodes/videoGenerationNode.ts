@@ -30,8 +30,6 @@ function resolveVideoPrompt(context: StudioNodeExecutionContext): string {
       `[studio.video_generation] Ignoring system prompt for node "${context.node.id}". Build prompt strategy upstream in a text-generation node.`
     );
   }
-  // A wired prompt input wins; the node's own Prompt box is the fallback so
-  // the node runs standalone without an upstream text node.
   const wiredPrompt = structured.prompt.trim() || getText(rawPromptInput).trim();
   const configuredPrompt = getText(context.node.config.prompt).trim();
   return validateVideoPromptLength(wiredPrompt || configuredPrompt);
@@ -58,7 +56,6 @@ export const videoGenerationNode: StudioNodeDefinition = {
   version: "1.0.0",
   requiredHostCapabilities: [],
   capabilityClass: "api",
-  // A generated clip is node state, not a memoized pure function.
   cachePolicy: "never",
   inputPorts: [
     { id: "prompt", type: "text", required: false },
@@ -89,8 +86,6 @@ export const videoGenerationNode: StudioNodeDefinition = {
         description: "Estimates include fees. Final cost follows usage.",
       },
       {
-        // Durations, resolutions and aspect ratios are model-specific, so the
-        // options come from the server catalog for the selected model.
         key: "durationSeconds", label: "Duration", type: "select", required: false,
         selectPresentation: "searchable_dropdown", optionsSource: "video_generation_durations",
       },
@@ -141,8 +136,6 @@ export const videoGenerationNode: StudioNodeDefinition = {
           const frame = await resolveFrame(context, port);
           if (frame) frames.push(frame);
         }
-        // Blank selections are omitted so the server applies the model's own
-        // defaults instead of a guess that another model would reject.
         const durationRaw = Number(getText(context.node.config.durationSeconds).trim());
         const durationSeconds = Number.isFinite(durationRaw) && durationRaw > 0
           ? Math.min(VIDEO_DURATION_MAX_SECONDS, Math.floor(durationRaw))

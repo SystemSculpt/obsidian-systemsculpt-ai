@@ -129,7 +129,6 @@ export class StudioService {
 
   constructor(private readonly plugin: SystemSculptPlugin) {
     this.projectStore = new StudioProjectStore(plugin.app, {
-      // The copy is made once per distinct original, so this notice appears once per upgraded file.
       onLegacyOriginalCopied: (copy) => {
         new Notice(formatLegacyOriginalNotice(copy), 15000);
       },
@@ -230,8 +229,6 @@ export class StudioService {
     if (readOnlyReason) {
       return { project, rawText: await this.projectStore.readVisibleProjectRawText(projectPath), readOnlyReason };
     }
-    // The store admits and migrates external bytes before accepting them.
-    // A session adopts that accepted state; it never reruns legacy rewrites.
     await this.ensureDefaultPolicy(project);
     const rawText = await this.projectStore.readProjectRawText(projectPath);
     return {
@@ -240,18 +237,11 @@ export class StudioService {
     };
   }
 
-  /**
-   * Retain a project session for a specific owner (usually a Studio view).
-   * Every retain must be paired with exactly one releaseProjectSession call;
-   * the session-manager refcount decides when the session actually closes.
-   */
   async retainProjectSession(
     path: string,
     options?: { forceReload?: boolean }
   ): Promise<StudioProjectSession> {
     return this.projectSessionManager.retainSession(path, async sessionPath => {
-      // New sessions always reconcile the visible file, including changes made
-      // while no view was watching the project.
       const loaded = await this.loadProjectForSession(sessionPath, { forceReload: true });
       return this.buildProjectSession(sessionPath, loaded.project, { acceptedRawText: loaded.rawText, readOnlyReason: loaded.readOnlyReason });
     }, options?.forceReload ? async (session, sessionPath) => {
@@ -261,11 +251,9 @@ export class StudioService {
     } : undefined);
   }
 
-  /** Files are imported into document authority; views and editor lifetimes stay intact. */
   async reconcileProjectFile(path: string): Promise<{conflicts: string[]}> {
     const session = this.getProjectSession(path);
     await session?.waitForInFlightSave();
-    // A watcher's bytes only announce a change: the current file is what gets imported.
     const result = await this.projectStore.refreshDocument(path);
     if (session && !session.isDisposed()) {
       session.setReadOnlyReason(result.readOnlyReason);
@@ -274,8 +262,6 @@ export class StudioService {
     return {conflicts: result.conflicts};
   }
 
-  /** `heads` holds one revision: the SHA-256 of the canonical document text. */
-  /** Writes SystemSculpt/Studio/AGENTS.md if it is missing or stale; agents read it before editing. */
   async ensureAgentReference(): Promise<void> {
     await this.agentReferenceFile.ensureCurrent();
   }
@@ -301,7 +287,6 @@ export class StudioService {
     await this.projectSessionManager.releaseSession(path);
   }
 
-  /** Save every open project's pending edits now, as the app quits or the plugin unloads. */
   async flushProjectSessions(): Promise<void> {
     await this.projectSessionManager.flushAll();
   }
@@ -353,14 +338,10 @@ export class StudioService {
       changed = true;
     } else {
       const existing = cliGrant.scope.allowedCommandPatterns || [];
-      // SEC-03: scrub any stale blanket "*" baked into an on-disk policy so
-      // re-opening an older project converges to the safe state (the cleanup is
-      // persisted below via savePolicy).
       const patterns = new Set(existing.filter((p) => !isBlanketCliCommandPattern(p)));
       if (patterns.size !== existing.length) {
         changed = true;
       }
-      // Always ensure the legitimate ffmpeg/ffprobe defaults are present.
       for (const pattern of requiredCliPatterns) {
         if (!patterns.has(pattern)) {
           patterns.add(pattern);
@@ -375,11 +356,6 @@ export class StudioService {
     }
   }
 
-  /**
-   * Create a new Studio project file on disk without retaining a session.
-   * Session ownership belongs to whichever view subsequently opens the path
-   * via retainProjectSession.
-   */
   async createProjectFile(options?: { name?: string; projectPath?: string }): Promise<{
     path: string;
     project: StudioProjectV1;
@@ -470,9 +446,6 @@ export class StudioService {
       if (!pathChangeMatchesRename) {
         throw new Error("permissionsRef.policyPath may only change to match the renamed Studio file.");
       }
-      // A v2 file carries no Studio-owned envelope beyond the identity checked
-      // above; a v1 file still carries the full envelope and must keep it
-      // identical to the open canvas.
       const movedDocument = JSON.parse(movedRawText) as Record<string, unknown>;
       if (movedDocument.schema !== STUDIO_PROJECT_SCHEMA_V2) {
         assertStableStudioProjectAgentDocumentFieldsUnchanged(
@@ -515,7 +488,6 @@ export class StudioService {
       },
     });
     const nextRawText = await this.projectStore.readProjectRawText(renamed.newPath);
-    // Preserve edits that arrived while the filesystem rename was adopted.
     session.mutate("project.rename", current => { current.name = projectName; });
     await session.reconcileExternalProject(renamed.project, nextRawText);
     return { ...renamed, project: session.getProjectSnapshot() };
@@ -673,7 +645,6 @@ export class StudioService {
       return null;
     }
     const targetPath = normalizeStudioProjectPath(rawPath);
-    // Presentation reads must not retry migration or mutate a retained read-only project.
     const projectId = this.getProjectSession(targetPath)?.getProject().projectId;
     return this.runtime.getNodeCacheSnapshot(targetPath, projectId);
   }
@@ -708,7 +679,6 @@ export class StudioService {
     return this.projectStore.restoreAssetFile(projectPath, assetPath);
   }
 
-  /** Imported projects never grant their own executable. UI review persists an exact project grant. */
   async getProcessApprovalRequests(projectPath: string, project: StudioProjectV1): Promise<Array<{ command: string; nodeTitle: string; args: string[]; cwd: string }>> {
     const nodes = project.graph.nodes.filter((node) => ["studio.process", "studio.script"].includes(node.kind) && !node.disabled);
     if (nodes.length === 0) return [];

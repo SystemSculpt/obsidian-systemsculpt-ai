@@ -2,7 +2,6 @@ import type SystemSculptPlugin from '../../main';
 import { claudeOptionsFromSettings, CLAUDE_MODELS, CLAUDE_PERMISSION_MODES, CLAUDE_PERMISSION_LABELS, isClaudePermissionMode, type ClaudePermissionMode } from './ClaudeExecutionOptions';
 
 
-/** Next-turn Claude Code choices. Login, tools and permission rules stay in Claude Code. */
 export function mountClaudeExecutionControls(root: HTMLElement, plugin: SystemSculptPlugin, enabled: () => boolean): { refresh: () => void; dispose: () => void } {
   const field = (label: string, key: string) => {
     const element = root.createEl('label', { cls: 'ss-codex-control', text: label });

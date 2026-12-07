@@ -5,8 +5,6 @@ import type { SystemSculptSettings } from "../types";
 import { createVaultFolder } from "../utils/vaultFolders";
 import { DEFAULT_DIRS } from "./settings/defaultDirectories";
 
-// Only folders the plugin writes to. The retired saved-chats and attachments
-// settings are never created, and an existing folder of theirs is left alone.
 const DIRECTORY_SETTING_KEYS = [
   "chatsDirectory",
   "recordingsDirectory",
@@ -15,7 +13,6 @@ const DIRECTORY_SETTING_KEYS = [
 
 type DirectorySettingKey = (typeof DIRECTORY_SETTING_KEYS)[number];
 
-/** Direct, vault-native ownership of SystemSculpt output directories. */
 export class DirectoryManager {
   private initialized = false;
 
@@ -28,7 +25,6 @@ export class DirectoryManager {
     return this.initialized;
   }
 
-  /** Compatibility lifecycle hook; only explicit ensure calls create folders. */
   public initialize(): Promise<void> {
     this.initialized = true;
     return Promise.resolve();
@@ -55,8 +51,6 @@ export class DirectoryManager {
   public async repair(): Promise<boolean> {
     this.initialized = false;
     try {
-      // Missing outputs need no repair. Never overwrite a conflicting file or
-      // create unused folders; the next writer ensures its own destination.
       const { valid } = await this.verifyDirectories();
       this.initialized = valid;
       return valid;
@@ -85,7 +79,6 @@ export class DirectoryManager {
       } catch {
         return `Directory "${path}" is not accessible at "${current}"`;
       }
-      // A missing leaf is valid unless an existing ancestor prevents creation.
       parts.pop();
     }
     return null;
@@ -114,9 +107,6 @@ export class DirectoryManager {
     if (existing instanceof TFolder) return;
     if (existing) throw new Error(`Cannot create directory "${path}": a file already exists at that path.`);
 
-    // The vault tree can miss a folder that exists on disk (onload before
-    // indexing settles, a concurrent create). Obsidian then rejects with
-    // "Folder already exists."; the helper accepts only a real folder.
     await createVaultFolder(this.app, path);
   }
 

@@ -39,7 +39,6 @@ function listSourceFiles(): string[] {
 const CODE_PRINTER = ts.createPrinter({ removeComments: true });
 
 function referencesStorage(node: ts.Node, aliases: ReadonlySet<string>): boolean {
-  // Ignore comments, but retain conservative matching of strings and computed access.
   const text = CODE_PRINTER.printNode(ts.EmitHint.Unspecified, node, node.getSourceFile());
   return /adapter|vault|fileManager/i.test(text) || [...aliases].some(alias => new RegExp(`\\b${alias}\\b`).test(text));
 }
@@ -72,9 +71,7 @@ describe("Studio persistence architecture lint", () => {
     const allowedNonProjectContexts = new Set([
       "src/core/diagnostics/DiagnosticsSessionLifecycle.ts#run",
       "src/core/diagnostics/DiagnosticsSessionLifecycle.ts#rotate",
-      // Vault-level generated agent documentation, not project-local state.
       "src/studio/StudioAgentReferenceFile.ts#ensureCurrent",
-      // Pre-6.10 per-save snapshots under .systemsculpt/studio/projects and the record of their one-time check.
       "src/studio/StudioLegacyGenerations.ts#deleteLegacyFolders",
       "src/studio/StudioLegacyGenerations.ts#recordCheck",
       "src/studio/StudioApiExecutionAdapter.ts#removeTempPath",

@@ -744,8 +744,6 @@ describe("AgentIncidentStore", () => {
     try {
       await store.save(incidentReport(3));
       expect(list).toHaveBeenCalledTimes(1);
-      // One input report and the two previously unknown reports. Commit and
-      // retention read-backs compare those exact validated bytes instead.
       expect(canonicalize).toHaveBeenCalledTimes(3);
       canonicalize.mockClear();
       await store.save(incidentReport(4));

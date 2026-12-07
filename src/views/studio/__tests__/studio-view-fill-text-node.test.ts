@@ -8,8 +8,6 @@ import { SystemSculptStudioView } from "../SystemSculptStudioView";
 
 const viewPrototype = (SystemSculptStudioView as any).prototype;
 
-// Real view methods driven against a synthetic context, as in
-// studio-view-text-node-empty-cleanup.test.ts.
 const REAL_VIEW_METHODS = [
   "createNodeFromDefinition",
   "createTextNodeAtPosition",
@@ -79,7 +77,6 @@ describe("SystemSculptStudioView fill text", () => {
     expect(node.kind).toBe("studio.text");
     expect(node.config).toMatchObject({ layout: "fill", value: "" });
     expect(node.size).toEqual({ width: 320, height: 72 });
-    // Centred on the click, as a caption lands on an image.
     expect(node.position).toEqual({ x: 1000 - 160, y: 600 - 36 });
     expect(harness.context.textEdits.isEditing(node.id)).toBe(true);
     expect(harness.context.textEdits.takeMountState(node.id).shouldAutoFocus).toBe(true);

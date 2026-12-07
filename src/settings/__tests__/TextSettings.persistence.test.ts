@@ -107,7 +107,6 @@ describe("Studio text settings with real settings persistence", () => {
 
     expect(saveData).toHaveBeenCalledTimes(2);
     expect(persisted().studioRunRetentionMaxRuns).toBe(25);
-    // SettingsManager already reports the disk error; the field must not duplicate it.
     expect(Notice).toHaveBeenCalledTimes(1);
   });
 

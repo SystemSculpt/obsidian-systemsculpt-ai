@@ -90,7 +90,6 @@ describe("native tool paths", () => {
     ["/Users/me/Vale Studio 2/Plan.md and /Users/me/Vale Studio.bak", "~/Vale Studio 2/Plan.md and ~/Vale Studio.bak"],
     ["/Users/meow/Plan.md /backup/Users/me/Vale Studio/a.md file:///Users/me/x", "/Users/meow/Plan.md /backup/Users/me/Vale Studio/a.md file:///Users/me/x"],
     ['cd "/Users/me" && cat ~/.zshrc', 'cd "~" && cat ~/.zshrc'],
-    // A bare directory followed by a space may begin a sibling's name ("Vale Studio 2").
     ["cd /Users/me/Vale Studio && ls", "cd ~/Vale Studio && ls"],
   ])("rewrites whole directory prefixes in %j", (text, expected) => {
     const rewrite = nativePathPrefixRewriter([["/Users/me/Vale Studio/", "."], ["/Users/me", "~"]]);
@@ -447,7 +446,6 @@ describe("native preview rendering", () => {
     });
     expect(nativeToolPresentation(request)?.title).toBe("Move and edit Plan.md → /external/Plan.md (outside vault)");
     await renderNativeToolPreview(app, host, request);
-    // A one-file card names the file and destination once, in its title.
     expect(host.querySelector(".systemsculpt-inline-diff__summary")).toBeNull();
     expect(host.querySelector(".systemsculpt-diff-filename")).toBeNull();
     expect(host.querySelector(".systemsculpt-diff-line-added")?.textContent).toContain("new");

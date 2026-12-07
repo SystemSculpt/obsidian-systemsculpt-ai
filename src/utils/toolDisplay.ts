@@ -1,8 +1,5 @@
 import type { ToolCall } from "../types/toolCalls";
 
-/**
- * Parse and normalize function data from a tool call, safely handling JSON args.
- */
 export function getFunctionDataFromToolCall(toolCall: ToolCall): { name: string; arguments: Record<string, unknown> } | null {
   try {
     const fn = toolCall.request?.function;

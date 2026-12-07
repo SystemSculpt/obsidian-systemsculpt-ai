@@ -334,11 +334,6 @@ export class StudioProjectSessionController {
   }
 
   private async closeProject(): Promise<void> {
-    // A vault modify callback captures the changed file bytes before it is
-    // queued. Let every already-observed project-file change finish while the
-    // current session is still bound; otherwise advancing the epoch here would
-    // make the queued handler discard the agent edit before the final canvas
-    // flush/release runs.
     await this.drainProjectFileMutations();
     this.projectBindingEpoch += 1;
     this.projectFileRetryScheduled = false;
@@ -366,8 +361,6 @@ export class StudioProjectSessionController {
     projectPath: string | null,
     options?: { notifyOnError?: boolean; forceReload?: boolean }
   ): Promise<boolean> {
-    // A retry owns its retain until binding and hydration finish. Later opens or
-    // close must not release that ownership or get overwritten by its completion.
     return this.queueProjectTransition(() => this.loadProject(projectPath, options));
   }
 
@@ -390,9 +383,6 @@ export class StudioProjectSessionController {
     if (isPathSwitch && this.currentProjectPath && this.currentProject) {
       await this.flushTextNodeEditorsBeforeProjectTransition();
     } else if (isSamePathFileReload && this.currentProjectPath && this.currentProject) {
-      // A file reload is already authoritative. Commit any final editor text to
-      // the in-memory snapshot only; the caller blocks project-file writes
-      // before entering this path so the old canvas cannot overwrite the file.
       this.currentProjectSession?.blockProjectFileWrites();
       this.host.disposeTextNodeEditors();
     }
@@ -453,9 +443,6 @@ export class StudioProjectSessionController {
           this.host.preserveProjectAsUndo(recovery.project, this.host.graphInteraction.getSelectedNodeIds());
           this.projectFileWarning = "Studio retained your pending edit in this session.";
         }
-        // In-place local edits already update their own controls. Peers need a
-        // refresh even though they share this object. Async replacements still
-        // refresh the originating view, and never mask peer edits while awaiting.
         if (!hasNewConflict && this.currentProject === session.getProject()
           && (change.kind === "save" || change.origin === this.mutationOrigin)) return;
         this.currentProject = session.getProject();
@@ -562,12 +549,10 @@ export class StudioProjectSessionController {
       try {
         const resolved = await resolveStudioEntry(this.host.app.vault.adapter, this.currentProjectPath);
         if (resolved.path === modifiedPath) modifiedPath = this.currentProjectPath;
-      } catch { /* The direct entry event owns invalid-entry recovery. */ }
+      } catch {}
     }
     if (modifiedPath === this.currentProjectPath) {
       const bindingEpoch = this.projectBindingEpoch;
-      // Start the read immediately so an observed agent edit is not lost if a
-      // competing in-flight save settles before its queued handler runs.
       const rawTextPromise = this.readStudioProjectRawText(modifiedPath);
       const operation = this.projectFileMutationTail.then(async () => {
         if (bindingEpoch !== this.projectBindingEpoch || modifiedPath !== this.currentProjectPath) {
@@ -730,10 +715,6 @@ export class StudioProjectSessionController {
   }
 
   private async drainProjectFileMutations(): Promise<void> {
-    // A second modify event may append itself while the first one is settling.
-    // Keep draining until the tail we awaited is still the current tail. The
-    // equality check and the caller's subsequent epoch increment execute in
-    // the same JavaScript turn, so no observed event can slip between them.
     while (true) {
       const pending = this.projectFileMutationTail;
       await pending;
@@ -773,8 +754,6 @@ export class StudioProjectSessionController {
       const result = await this.host.plugin.getStudioService().reconcileProjectFile(path);
       if (this.currentProjectSession !== session) return;
       this.currentProject = session.getProject();
-      // Field conflicts are preserved by the session and offered as Undo; the
-      // document only reports a file it cannot read yet.
       this.projectFileWarning = result.conflicts.length ? result.conflicts.join(" ") : null;
       this.projectFileRetryCount = 0;
       session.resumeProjectFileWrites();
@@ -783,8 +762,6 @@ export class StudioProjectSessionController {
     } catch (error) {
       if (this.currentProjectSession !== session) return;
       this.projectFileWarning = error instanceof Error ? error.message : String(error);
-      // An incomplete external buffer cannot stop local durable transactions.
-      // The document service preserves it and refrains from replacing its bytes.
       this.host.render();
     }
   }

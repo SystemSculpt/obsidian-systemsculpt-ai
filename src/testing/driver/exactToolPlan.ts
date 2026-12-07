@@ -39,7 +39,6 @@ import {
   resultDeliveryCommandProof,
 } from "./toolResultDelivery";
 
-/** Exact sequential tool-plan and post-run clean-close proofs. */
 
 interface ExactSequentialToolPlanParams {
   expectedTools: readonly ExactSequentialToolExpectation[];
@@ -124,13 +123,6 @@ function exactSequentialToolPlanParams(
   };
 }
 
-/**
- * Canonicalizes a plan tool input with the vault executor's optional-field
- * defaults resolved, so a model that trimmed a field whose default it relied
- * on still proves the same semantic call. Only fields the executor defines a
- * default for participate; an unknown tool or an unknown field keeps the
- * input byte-exact.
- */
 function developmentSemanticCanonicalInput(
   toolName: string,
   canonicalInput: string,
@@ -163,8 +155,6 @@ function developmentSemanticCanonicalInput(
     if (!keys.every((key) => ["length", "offset", "paths"].includes(key))) {
       return canonicalInput;
     }
-    // The executor windows an omitted length to MAX_FILE_READ_LENGTH, so an
-    // explicit request for that same window is the identical semantic call.
     return canonicalAgentToolInput({
       length: record.length ?? FILESYSTEM_LIMITS.MAX_FILE_READ_LENGTH,
       offset: record.offset ?? 0,
@@ -174,13 +164,6 @@ function developmentSemanticCanonicalInput(
   return canonicalInput;
 }
 
-/**
- * Value-free identity-mismatch evidence: canonical inputs may contain private
- * vault paths and note content, so a mismatch report may name top-level input
- * KEYS (tool-schema identifiers) but never their values. Comparison happens on
- * the executor-default-resolved semantic form, the same form the identity
- * check itself uses.
- */
 function describeSemanticInputMismatch(
   toolName: string,
   capturedInput: string | null,
@@ -306,12 +289,6 @@ function exactTerminalGroupedToolSurface(
   }
 }
 
-/**
- * With exactGrouping, every tool row must precede every text part. Without it
- * (a plan that allows benign assistant prose), interleaved text is fine, but
- * the turn must still end with a text part painted after the last tool so the
- * continuation remains the terminal surface.
- */
 function toolsPrecedeTextOnExactSurface(
   turn: HTMLElement,
   exactGrouping: boolean,

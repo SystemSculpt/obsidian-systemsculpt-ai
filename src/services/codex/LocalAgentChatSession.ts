@@ -17,24 +17,19 @@ type LocalAgentTurn = { prompt: string; images: string[]; workingDirectory: stri
 export type LocalAgentToolUpdate = Pick<AgentToolPart, 'callId' | 'state'> & Partial<Pick<AgentToolPart, 'name' | 'input' | 'inputText' | 'native' | 'output' | 'error'>>;
 type LocalAgentApprovalResponse = ApprovalResponseOptions & { approved: boolean };
 type LocalAgentTurnEvents = {
-  /** Persist the native thread identity before the agent continues. */
   thread: (threadId: string) => Promise<void>;
   status: (label: string) => void;
-  /** Replace the text tail at this absolute character offset (zero for a cumulative snapshot). */
   text: (text: string, offset?: number) => void;
   tool: (tool: LocalAgentToolUpdate) => void;
   approval: (tool: LocalAgentToolUpdate, signal: AbortSignal, grantsSessionScope?: boolean) => Promise<LocalAgentApprovalResponse>;
 };
-/** One native turn. The agent alone owns authentication, tools, reasoning, permissions and history. */
 export type LocalAgentTurnRunner = (turn: LocalAgentTurn, signal: AbortSignal, events: LocalAgentTurnEvents) => Promise<{ text: string }>;
 
 type PendingApproval = { callId: string; signal: AbortSignal; finish: (response?: LocalAgentApprovalResponse) => void };
 const terminalToolStates = new Set(['succeeded', 'failed', 'denied', 'cancelled', 'outcome-unknown']);
 
-/** Chat presentation adapter shared by on-machine agents. The agent owns every model step, tool and durable thread. */
 export class LocalAgentChatSession implements ChatSession {
   private localSnapshot: AgentConversationSnapshot = { runId: null, turnId: null, status: 'idle', messages: [], parts: [] };
-  /** Monotonic start of the current turn; the status row's elapsed time counts from here. */
   private runStartedAt: number | null = null;
   private readonly localListeners = new Set<(value: AgentConversationSnapshot) => void>();
   private readonly locator: CodexThreadLocator;
@@ -54,7 +49,7 @@ export class LocalAgentChatSession implements ChatSession {
     const elapsedMs = this.runStartedAt === null ? undefined : Math.max(0, Math.round(performance.now() - this.runStartedAt));
     this.localSnapshot = { ...this.localSnapshot, ...(elapsedMs === undefined ? {} : { elapsedMs }), ...patch };
     if (patch.status === 'completed' || patch.status === 'failed' || patch.status === 'cancelled') this.runStartedAt = null;
-    for (const listener of this.localListeners) { try { listener(this.localSnapshot); } catch { /* Presentation must not interrupt the agent. */ } }
+    for (const listener of this.localListeners) { try { listener(this.localSnapshot); } catch {} }
   }
   private publishParts(parts: readonly AgentPart[]) {
     this.publish({ parts, messages: this.localSnapshot.messages.map(message => ({ ...message, partIds: parts.filter(part => 'messageId' in part && part.messageId === message.id).map(part => part.id) })) });
@@ -91,9 +86,6 @@ export class LocalAgentChatSession implements ChatSession {
       const terminal = terminalToolStates.has(update.state);
       if (terminal) for (const pending of [...this.approvals.values()]) if (pending.callId === update.callId) pending.finish();
       const previous = this.localSnapshot.parts.find((part): part is AgentToolPart => part.kind === 'tool' && part.callId === update.callId);
-      // A native error result can acknowledge a user denial, not a failed execution.
-      // Withdrawal is different: a real native result still supersedes it.
-      // Late starts cannot reopen either a settled decision or a native result.
       const keepState = previous && (previous.state === 'denied' && previous.approvalDecision === 'denied' && update.state === 'failed'
         || nativeTerminalCalls.has(update.callId) || terminalToolStates.has(previous.state) && !terminal
         || previous.state === 'approval-required' && !terminal || ['running', 'approved'].includes(previous.state) && update.state === 'input-streaming');
@@ -116,8 +108,6 @@ export class LocalAgentChatSession implements ChatSession {
       receivedText = nextText;
       let parts = this.localSnapshot.parts;
       if (replacing) {
-        // Canonical native text can correct a streamed tail. Trim only that text range,
-        // leaving tool parts and the earlier text/tool ordering intact.
         let position = 0;
         activeTextId = undefined;
         parts = parts.flatMap((part): AgentPart[] => {
@@ -179,7 +169,6 @@ export class LocalAgentChatSession implements ChatSession {
           result: { success: part.state === 'succeeded', data: part.output, ...(part.state === 'succeeded' ? {} : { error: part.error ?? { code: `NATIVE_TOOL_${part.state.toUpperCase().replace(/-/g, '_')}`, message: part.state === 'cancelled' && part.approvalDecision === 'withdrawn' ? 'Approval request withdrawn.' : `Native tool ${part.state}.` } }) },
         } }];
       });
-      // Saved chats show "Worked 41s" and the folded activity's duration from this.
       const responseDurationMs = this.runStartedAt === null ? this.localSnapshot.elapsedMs : Math.round(performance.now() - this.runStartedAt);
       return { role: 'assistant', content, message_id: messageId, messageParts, ...(responseDurationMs === undefined ? {} : { responseDurationMs }), ...(terminalOutcome ? { terminalOutcome } : {}) };
     };
@@ -201,7 +190,6 @@ export class LocalAgentChatSession implements ChatSession {
         if (source.kind === 'image') { images.push(source.data_url); return `Attached image: ${source.path}`; }
         return source.kind === 'text' ? `File: ${source.path}\n${source.content}` : `Read the attached document from this vault path: ${source.path}`;
       }).join('\n\n');
-      // A new native session after Retry or an edit gets the earlier chat as the person saw it.
       const replay = threadId ? '' : localAgentReplay(input.forkHistory ?? this.forkHistory());
       const prefix = replay ? `${replay}\n\nCurrent message:\n` : '';
       const prompt = `${prefix}${userText}${context ? `\n\nAttached vault context:\n${context}` : ''}`;
@@ -224,13 +212,13 @@ export class LocalAgentChatSession implements ChatSession {
     } catch (cause) {
       const cancelled = controller.signal.aborted;
       finishParts(cancelled ? 'cancelled' : 'failed');
-      try { await this.closeTransport(); } catch { /* Preserve the original turn failure. */ }
+      try { await this.closeTransport(); } catch {}
       const usageLimit = cause instanceof LocalAgentUsageLimitError;
       const error = { code: `local_${this.agent}_${usageLimit ? 'usage_limit' : 'failed'}`, message: cause instanceof Error ? cause.message : `${name} could not complete this response.`, retryable: !usageLimit };
       if (!persisted && (!cancelled || this.localSnapshot.parts.length)) {
         const assistant = message(receivedText, cancelled ? 'cancelled' : 'failed');
         if (!cancelled) Object.assign(assistant, { terminalFailureCode: error.code, terminalFailureMessage: error.message, terminalRetryable: error.retryable });
-        try { await this.localOptions.persistAssistant(assistant); } catch { /* Preserve the original native failure. */ }
+        try { await this.localOptions.persistAssistant(assistant); } catch {}
       }
       if (cancelled) { this.publish({ status: 'cancelled', phase: 'complete', waitingReason: undefined, statusLabel: `${name} stopped` }); return { kind: 'cancelled', snapshot: this.localSnapshot }; }
       this.publish({ status: 'failed', phase: 'complete', waitingReason: undefined, terminalError: error, parts: [...this.localSnapshot.parts, { id: `${messageId}_error`, order: this.localSnapshot.parts.length, kind: 'error', error, retryable: error.retryable }] });
@@ -241,22 +229,16 @@ export class LocalAgentChatSession implements ChatSession {
   async detach(): Promise<void> { await this.cancel(); await this.closeTransport(); this.localListeners.clear(); }
   disconnect(): void {
     this.localController?.abort();
-    // Let native interruption finish before closing stdio; an idle connection can close immediately.
     if (this.localCompletion) void this.localCompletion.finally(() => this.closeTransport()).catch(() => {});
     else void Promise.resolve(this.closeTransport()).catch(() => {});
   }
   respondToApproval(approvalId: string, approved: boolean, source: 'manual' | 'policy' = 'manual', options: ApprovalResponseOptions = {}): boolean {
     const pending = this.approvals.get(approvalId);
-    // Native configuration owns policy; a managed policy must never answer a native prompt.
     if (!pending || source !== 'manual' || pending.signal.aborted || this.localController?.signal.aborted) return false;
     pending.finish({ ...options, approved }); return true;
   }
 }
 
-/**
- * Saved chats cut long tool text, so a SystemSculpt result is kept as its
- * structured object (media paths stay whole) instead of the encoded string.
- */
 function withStructuredSystemSculptOutput(update: LocalAgentToolUpdate, parts: readonly AgentPart[]): LocalAgentToolUpdate {
   if (!update.output) return update;
   const name = update.name ?? parts.find((part): part is AgentToolPart => part.kind === 'tool' && part.callId === update.callId)?.name;

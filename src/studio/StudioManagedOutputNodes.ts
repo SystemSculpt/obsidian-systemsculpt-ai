@@ -103,7 +103,6 @@ function detachManagedMediaOutput(node: StudioNodeInstance): void {
   delete node.config[MANAGED_OUTPUT_RUN_ID_KEY];
 }
 
-/** Producer deletion preserves completed media and removes unfinished placeholders. */
 export function cleanupOrphanedManagedMediaOutputs(project: StudioProjectV1): boolean {
   const nodeIds = new Set(project.graph.nodes.map(node => node.id));
   let changed = false;
@@ -116,7 +115,6 @@ export function cleanupOrphanedManagedMediaOutputs(project: StudioProjectV1): bo
   return removeOutputNodes(project, pending).changed || changed;
 }
 
-/** Copies belong to the copied producer, or become independent media cards. */
 export function remapCopiedMediaOutputOwner(
   node: StudioNodeInstance,
   nodeIdMap: ReadonlyMap<string, string>
@@ -129,7 +127,6 @@ export function remapCopiedMediaOutputOwner(
   } else {
     detachManagedMediaOutput(node);
   }
-  // A copied card never participates in an in-flight or completed original run.
   node.config = stripManagedPendingFields(node.config);
   delete node.config[MANAGED_OUTPUT_RUN_ID_KEY];
 }
@@ -312,14 +309,12 @@ function createPendingManagedMediaConfig(
   };
 }
 
-/** Which media a placeholder card is waiting for; image unless the producer stamped video. */
 export function readManagedPendingMediaKind(node: StudioNodeInstance): StudioManagedMediaKind {
   const config = asRecord(node.config);
   return config && config[MANAGED_OUTPUT_PENDING_MEDIA_KIND_KEY] === "video" ? "video" : "image";
 }
 
 function readExpectedMediaCount(profile: ManagedMediaProfile, sourceNode: StudioNodeInstance): number {
-  // Video jobs always yield a single clip; there is no count config.
   if (profile.kind === "video") return 1;
   const config = asRecord(sourceNode.config) || {};
   const countRaw = Number(config.count);
@@ -329,7 +324,6 @@ function readExpectedMediaCount(profile: ManagedMediaProfile, sourceNode: Studio
   return Math.max(1, Math.min(8, Math.floor(countRaw)));
 }
 
-/** One operation owns the edge and group indexes while it attaches outputs. */
 function mediaOutputLinks(
   options: Pick<MaterializeMediaOutputsOptions, "project" | "sourceNode" | "createEdgeId">,
   profile: ManagedMediaProfile,
@@ -355,7 +349,6 @@ function mediaOutputLinks(
   };
 }
 
-/** A generated output belongs to one producer-owned container, never the workflow frame. */
 function attachOutputToContainer(project: StudioProjectV1, source: StudioNodeInstance, nodeId: string): boolean {
   const groups = project.graph.groups ||= [];
   let container = groups.find(group => group.outputForNodeId === source.id);
@@ -380,7 +373,6 @@ function attachOutputToContainer(project: StudioProjectV1, source: StudioNodeIns
   return changed;
 }
 
-/** Three columns, stable generation order, measured rows. Ordinary groups and nodes never move. */
 export function arrangeManagedOutputContainers(project: StudioProjectV1, measure?: StudioOutputNodeMeasure): string[] {
   const nodeById = new Map(project.graph.nodes.map(node => [node.id, node]));
   const moved: string[] = [];
@@ -428,7 +420,6 @@ function managedMediaSlotAllocator(project: StudioProjectV1, sourceNodeId: strin
     next = Math.max(next, managed.slotIndex + 1);
   }
   return () => {
-    // Keep append ordering unless the next integer cannot retain exact identity.
     if (!Number.isSafeInteger(next)) next = 0;
     while (used.has(next)) next += 1;
     const slot = next++;
@@ -441,8 +432,6 @@ export function isManagedOutputPlaceholderNode(node: StudioNodeInstance): boolea
   return readManagedOutputPendingFlag(node);
 }
 
-// Generated outputs have the same presentation references as user-created
-// nodes. Retiring an output must remove those references in the same mutation.
 function removeOutputPresentationReferences(project: StudioProjectV1, removed: Set<string>): void {
   removeStudioArrowsForItems(project, removed);
   for (const node of project.graph.nodes) if (node.parentId && removed.has(node.parentId)) delete node.parentId;
@@ -659,8 +648,6 @@ function materializeMediaOutputsAsMediaNodes(
       managedNodesByPath.set(sourcePath, node);
     }
   }
-  // Index legacy connected cards once, in edge order. Explicit managed metadata
-  // wins over path-only adoption, exactly as in saved projects before indexing.
   const usedNodeIds = new Set(Array.from(managedNodesByPath.values()).map(node => node.id));
   const nodeById = new Map(options.project.graph.nodes.map(node => [node.id, node]));
   for (const edge of options.project.graph.edges) {
@@ -688,7 +675,6 @@ function materializeMediaOutputsAsMediaNodes(
     }
 
     const existingNode = managedNodesByPath.get(sourcePath) || pending.shift();
-    // Explicit connected cards remain user-owned and keep their placement.
     if (existingNode && !readManagedMediaSlot(existingNode)) continue;
     if (existingNode) {
       const existingConfig = asRecord(existingNode.config) || {};

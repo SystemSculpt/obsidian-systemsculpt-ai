@@ -90,7 +90,6 @@ describe("document processing panel failure actions", () => {
     expect(hidden.panel.markFailure({ error: { code: "document_processing_failed" }, file: hidden.file })).toBe(false);
     document.body.empty();
 
-    // The header's own dismiss hides the panel the same way.
     const dismissed = launch();
     document.querySelector<HTMLButtonElement>(".systemsculpt-progress-dismiss")!.click();
     expect(dismissed.panel.markFailure({ error: { code: "document_processing_failed" }, file: dismissed.file })).toBe(false);

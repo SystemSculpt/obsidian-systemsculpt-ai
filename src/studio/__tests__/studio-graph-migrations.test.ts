@@ -33,9 +33,6 @@ function baseProject(): StudioProjectV1 {
     },
     migrations: {
       projectSchemaVersion: "1.0.0",
-      // Modern fixture: text-node kinds already canonical, so the text-kind
-      // rename pass never touches these projects. Legacy-kind tests strip
-      // this stamp explicitly.
       applied: [{ id: "studio.text-node-kinds.v1", at: now }],
     },
   };
@@ -178,8 +175,6 @@ describe("migrateStudioProjectToPathOnlyPorts", () => {
 
     const migrated = migrateStudioProjectToPathOnlyPorts(project);
     expect(migrated.changed).toBe(true);
-    // Resized geometry survives as first-class size; caption edits and
-    // rendered-asset bookkeeping stay in config.
     expect(migrated.project.graph.nodes[0].size).toEqual({ width: 512, height: 356 });
     expect(migrated.project.graph.nodes[0].config).toEqual({
       sourcePath: "/media/input.mp4",
@@ -684,8 +679,6 @@ describe("migrateStudioProjectToPathOnlyPorts", () => {
       textDisplayMode: "rendered",
     });
 
-    // The label rename must land on studio.text and never chain onward into
-    // studio.text_output, even though both renames run in the same pass.
     const textNode = migrated.project.graph.nodes.find((node) => node.id === "legacy_label");
     expect(textNode?.kind).toBe("studio.text");
     expect(textNode?.config).toEqual({
@@ -727,8 +720,6 @@ describe("migrateStudioProjectToPathOnlyPorts", () => {
       migrated.project.migrations.applied.some((entry) => entry.id === "studio.text-node-kinds.v1")
     ).toBe(true);
 
-    // A new-style Text node added after the stamp landed must never be
-    // re-renamed to studio.text_output on later loads.
     migrated.project.graph.nodes.push({
       id: "new_text",
       kind: "studio.text",
@@ -806,10 +797,6 @@ describe("migrateStudioProjectToPathOnlyPorts", () => {
       expect(migrated.changed).toBe(true);
 
       const textNode = migrated.project.graph.nodes.find((node) => node.id === "text");
-      // The fill tracks the live text-node default height. The value is
-      // inert for text cards (they render intrinsic height and persist
-      // width-only), so it follows the kind default rather than freezing a
-      // historical constant.
       expect(textNode?.size).toEqual({
         width: 300,
         height: STUDIO_GRAPH_TEXT_NODE_DEFAULT_HEIGHT,

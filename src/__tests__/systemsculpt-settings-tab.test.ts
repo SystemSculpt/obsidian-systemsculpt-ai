@@ -139,8 +139,6 @@ describe("SystemSculptSettingTab native layout", () => {
   });
 
   it("does not shadow host SettingTab methods that Obsidian 1.14 calls", () => {
-    // Obsidian 1.14 opens a tab with tab.renderTab(), which calls display()
-    // only when it is not overridden. Shadowing it rendered a blank page (#579).
     const hostMethods = [
       "renderTab",
       "update",
@@ -296,8 +294,6 @@ describe("SystemSculptSettingTab native layout", () => {
       secondaryButton: "Cancel",
     }));
     expect(plugin.getSettingsManagerInstance.updateSettings).toHaveBeenCalledTimes(1);
-    // Chat text size, audio output, Similar notes, two output folders, and debug: nothing else.
-    // The retired saved-chats and attachments settings keep whatever an older version saved.
     expect(plugin.getSettingsManagerInstance.updateSettings).toHaveBeenCalledWith({
       chatFontSize: "medium",
       audioProcessorOutputPreset: "detailed",

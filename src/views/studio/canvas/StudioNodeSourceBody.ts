@@ -22,18 +22,10 @@ export function restoreStudioSourceReloadState(document: Document, scope: string
 
 export type StudioSourceBodyHandle = {
   dispose: () => void;
-  /** Panel mode only: swap between the panel and its source definition. */
   toggleSource: () => void;
   isSourceView: () => boolean;
 };
 
-/**
- * The definition surface of a card. In `source` mode the highlighted source
- * IS the content (scripts, JSON, values, commands). In `panel` mode the
- * renderer-owned panel is the content and the source is one toggle away;
- * there are no tabs. Drafts survive re-renders and reloads without being
- * applied.
- */
 export function renderStudioNodeSourceBody(root: HTMLElement, options: {
   node: StudioNodeInstance; definition: StudioNodeDefinition | null; scope?: string; locked: StudioCardLockState;
   mode: StudioSourceBodyView;
@@ -49,8 +41,6 @@ export function renderStudioNodeSourceBody(root: HTMLElement, options: {
   const state: State = cache.get(key) ?? { view: options.mode, editing: false, draft: '', base: source.text };
   if (options.mode === 'source' || !options.renderPanel) state.view = 'source';
   cache.delete(key); cache.set(key, state);
-  // Limit idle presentation state, but never evict an unapplied draft merely
-  // because another card was rendered in this living workspace.
   for (const [cachedKey, cached] of cache) {
     if (cache.size <= 40) break;
     if (!cached.editing && cachedKey !== key) cache.delete(cachedKey);

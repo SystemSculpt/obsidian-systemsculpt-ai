@@ -3,7 +3,6 @@ import fixture from "../../../../testing/fixtures/managed/managed-capabilities-v
 import { ManagedCapabilityCatalog } from "../ManagedCapabilityCatalog";
 import type { MANAGED_ADMISSION_CONTRACT, ManagedCapabilityCatalogContract, ManagedServerOutcome } from "../ManagedTypes";
 
-/** The shape of testing/fixtures/managed/admission-v1.json, shared with the server. */
 interface ManagedAdmissionContractResponse {
   status: number; code: ManagedServerOutcome; message: string;
   reasons?: string[]; retryable?: boolean; grace_eligible?: boolean;

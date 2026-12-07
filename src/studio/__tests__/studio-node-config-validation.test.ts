@@ -81,10 +81,6 @@ describe("Studio node config validation", () => {
     const definition = registry.get("studio.media_ingest", "1.0.0");
     expect(definition).not.toBeNull();
 
-    // Empty sourcePath is a valid persisted state: media can arrive through
-    // the "media" input port, and managed image-generation placeholders are
-    // saved with an empty sourcePath while a run is in flight. execute()
-    // enforces the real "media input OR sourcePath" contract at run time.
     const emptyPath = validateNodeConfig(definition!, {
       sourcePath: "",
     });

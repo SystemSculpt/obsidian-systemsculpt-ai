@@ -100,7 +100,6 @@ describe("ChatHistoryPanel", () => {
     expect(rows[0].querySelector(".systemsculpt-history-row-badge")?.textContent).toBe("SystemSculpt");
     expect(rows[1].querySelector(".systemsculpt-history-row-time")?.textContent).toBe("2m");
     expect(rows[3].querySelector(".systemsculpt-history-row-time")?.getAttribute("aria-label")).toBe("Working");
-    // The open chat carries an accent bar and starts active, so Enter returns to it.
     expect(rows[2].classList.contains("is-current")).toBe(true);
     expect(rows[2].getAttribute("aria-current")).toBe("true");
     expect(rows[2].classList.contains("is-active")).toBe(true);
@@ -165,7 +164,6 @@ describe("ChatHistoryPanel", () => {
       typeQuery(search, "plan");
       expect(Array.from(parent.querySelectorAll<HTMLElement>('[data-testid="history.row"]'), (option) => option.dataset.chatId))
         .toEqual(["q4"]);
-      // Enter opens the best match while searching.
       keydown(search, "Enter");
       expect(options.onOpen).toHaveBeenLastCalledWith(expect.objectContaining({ chatId: "q4" }), false);
       typeQuery(search, "okrs");

@@ -13,8 +13,8 @@ describe("formatRelativeLineNumber", () => {
   });
 
   it("shows the absolute distance for lines above and below the cursor", () => {
-    expect(formatRelativeLineNumber(4, 5)).toBe("1"); // one above
-    expect(formatRelativeLineNumber(6, 5)).toBe("1"); // one below
+    expect(formatRelativeLineNumber(4, 5)).toBe("1");
+    expect(formatRelativeLineNumber(6, 5)).toBe("1");
     expect(formatRelativeLineNumber(1, 5)).toBe("4");
     expect(formatRelativeLineNumber(9, 5)).toBe("4");
   });
@@ -34,7 +34,6 @@ describe("relativeLineNumbersExtension", () => {
       extensions: relativeLineNumbersExtension(),
     });
 
-    // The extension must not interfere with the underlying document model.
     expect(state.doc.lines).toBe(5);
     expect(state.doc.line(2).text).toBe("two");
   });

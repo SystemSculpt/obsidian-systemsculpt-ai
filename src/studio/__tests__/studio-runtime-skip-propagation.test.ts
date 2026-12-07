@@ -4,11 +4,6 @@ import { StudioNodeRegistry } from "../StudioNodeRegistry";
 import { StudioRuntime } from "../StudioRuntime";
 import type { StudioJsonValue, StudioNodeDefinition, StudioNodeInputMap, StudioProjectV1, StudioRunEvent } from "../types";
 
-/**
- * seed -> gen -> clip, where `clip.frame` is a required port. Disabling `gen`
- * used to leave `frame` simply absent from clip's input map, so clip ran on
- * partial data instead of being skipped with its producer.
- */
 function project(overrides: { disabledNodeId?: string } = {}): StudioProjectV1 {
   const disable = (id: string) => (overrides.disabledNodeId === id ? { disabled: true } : {});
   return {
@@ -56,7 +51,6 @@ function harness(overrides: { disabledNodeId?: string } = {}) {
   registry.register(define("test.seed", [], "text", (_inputs, config) => config.value));
   registry.register(define("test.generate", [{ id: "prompt", type: "any", required: true }], "image", (inputs) => `image-for-${String(inputs.prompt)}`));
   registry.register(define("test.clip", [{ id: "frame", type: "any", required: true }], "video", (inputs) => `video-from-${String(inputs.frame)}`));
-  // `illustration` is optional: losing its producer must not skip the node.
   registry.register(define("test.note", [{ id: "illustration", type: "any" }], "markdown", (inputs) => `note-${String(inputs.illustration ?? "none")}`));
 
   const projectStore = {
@@ -92,8 +86,6 @@ describe("disabled nodes propagate their skip downstream", () => {
     expect(summary.status).toBe("success");
     expect(executed).toContain("seed");
     expect(executed).not.toContain("gen");
-    // The point of the fix: clip is skipped rather than executed with `frame`
-    // missing from its inputs.
     expect(executed).not.toContain("clip");
     expect(summary.executedNodeIds).not.toContain("clip");
   });
@@ -123,8 +115,6 @@ describe("disabled nodes propagate their skip downstream", () => {
     const summary = await run();
 
     expect(summary.status).toBe("success");
-    // seed is disabled, gen loses its required prompt, clip then loses its
-    // required frame. Only the node with an optional input survives.
     expect(executed).toEqual(["note"]);
   });
 });

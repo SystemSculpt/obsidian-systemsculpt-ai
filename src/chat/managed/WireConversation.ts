@@ -121,13 +121,6 @@ export function toolApproval(part: WirePart): Readonly<{ id: string; approved?: 
 }
 
 export function collectClientToolTargets(messages: readonly WireMessage[]): ToolTargetMap {
-  // The provider stream assembles a tool part when its input STARTS streaming,
-  // while the explicit client-tool request part is appended once the input is
-  // complete — so within one authoritative message the tool part usually
-  // precedes its request part. Authorization therefore runs in two passes:
-  // every request part is gathered first, then tool parts are matched against
-  // them, so intra-message part order can never demote a requested vault tool
-  // to server-owned.
   const requested = new Map<string, ToolTarget>();
   const authorized = new Map<string, ToolTarget>();
   const serverOwned = new Set<string>();
@@ -252,11 +245,6 @@ function sanitizeVaultResultData(
     && /^(?:cause|error(?:s|Text)?|message(?:s)?|reason(?:s)?|stack)$/i.test(key)
   ) return "The vault action failed.";
   if (Array.isArray(value)) {
-    // Keep the owning field while walking an array. Otherwise a structured
-    // payload such as `open.errors: ["/private/vault failure"]` loses the
-    // `errors` key at the array boundary and leaks raw local failure text.
-    // Entries remain in place so safe counts and sibling path metadata keep
-    // their exact shape for Partial/Failed presentation.
     return value.map((entry) => sanitizeVaultResultData(entry, key));
   }
   if (isRecord(value)) {
@@ -288,20 +276,8 @@ export function safeOutboundVaultToolResult(result: ToolCallResult): ToolCallRes
   };
 }
 
-// Must not exceed the protocol codec's MAX_JSON_DEPTH: content beyond the
-// protocol bound drops here so a deep result degrades instead of failing the
-// whole client_tool_result command at encode time.
 const OMITTED_JSON_VALUE = Symbol("systemsculpt-omitted-json-value");
 
-/**
- * Tool results are arbitrary JavaScript values produced by local tool
- * implementations, so this boundary must mirror JSON.stringify semantics
- * rather than throw: an undefined optional field, a NaN, a Date, a function,
- * or a cycle anywhere in a result must never fail the whole tool delivery.
- * Undefined, functions, symbols, bigints, and cyclic references drop from
- * records and become null in arrays; non-finite numbers become null; toJSON
- * is honored.
- */
 export function toJsonValue(value: unknown): AgentJsonValue {
   const cloned = jsonSafeClone(value, new WeakSet(), 0, false);
   return cloned === OMITTED_JSON_VALUE ? null : cloned;

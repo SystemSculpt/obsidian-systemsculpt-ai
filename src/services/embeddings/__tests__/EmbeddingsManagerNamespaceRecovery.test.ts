@@ -81,7 +81,6 @@ describe("EmbeddingsManager namespace recovery", () => {
         root(oldNamespace, files[1]),
         root(newNamespace, files[0]),
       ],
-      // Simulate the old heuristic preferring the interrupted replacement.
       inferred: newNamespace,
     });
 

@@ -1,7 +1,3 @@
-/**
- * Agent workspace tools: compact status rows, approval cards, and artifact
- * rows. Raw transport payloads are deliberately not part of the product UI.
- */
 .systemsculpt-agent-part.is-tool {
   min-width: 0;
   overflow: visible;
@@ -23,7 +19,6 @@
   display: flex;
   flex: none;
   align-items: center;
-  /* Optically centers the icon against the heading's cap height. */
   height: calc(var(--ss-text-sm) * 1.5);
   color: var(--ss-danger);
 }
@@ -54,7 +49,6 @@
   line-height: 1.5;
   user-select: text;
 }
-/* Tool rows share the same 26px rhythm and keep successful work neutral. */
 .systemsculpt-agent-conversation .systemsculpt-agent-tool {
   border: 0;
   background: transparent;
@@ -130,8 +124,6 @@
   overflow: hidden;
 }
 .systemsculpt-agent-conversation .systemsculpt-agent-tool-header .systemsculpt-agent-tool-label {
-  /* The verb and target keep their full width; the muted meta beside them
-     yields first. Only a label wider than the row ellipses. */
   flex: 0 0 auto;
   max-width: 100%;
   min-width: 0;
@@ -143,8 +135,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* Spec 3.4: muted meta sits at the right. On a narrow pane it gives way first,
-   so the verb and target stay readable. */
 .systemsculpt-agent-conversation .systemsculpt-agent-tool-summary {
   flex: 1 1000 auto;
   min-width: 0;
@@ -157,7 +147,6 @@
   white-space: nowrap;
 }
 .systemsculpt-agent-conversation .systemsculpt-agent-tool-summary.is-compact {
-  /* Short meta still yields to the label on a narrow row, with an ellipsis. */
   flex: 0 1 auto;
   margin-inline-start: auto;
 }
@@ -350,8 +339,6 @@
     flex-basis: 100%;
   }
 
-  /* A pane this narrow has no room for shortcut glyphs beside a full-width
-   * button; the button's words carry it, as on touch. */
   .systemsculpt-agent-approval kbd {
     display: none;
   }
@@ -428,7 +415,6 @@
   white-space: nowrap;
 }
 .systemsculpt-agent-approval-notice-surface {
-  /* Notices size to their content; inline-size containment collapses them. */
   container-type: normal;
 }
 .systemsculpt-agent-approval-notice {
@@ -467,7 +453,6 @@
   padding-left: 0;
   list-style: none;
 }
-/* Both paths sit in a flex row, so their chips get the same height. */
 .systemsculpt-inline-ops__move-from,
 .systemsculpt-inline-ops__move-to {
   display: flex;
@@ -484,8 +469,6 @@
 .systemsculpt-agent-approval-preview code {
   overflow-wrap: anywhere;
 }
-/* One card for every tool result (T-5956): fields, paths, sources, terminal,
-   text, media and one calm notice, with raw JSON last behind Details. */
 .ss-native-tool-preview,
 .ss-hosted-tool-preview {
   display: flex;
@@ -533,7 +516,6 @@
   text-wrap: pretty;
 }
 
-/* Label and value rows. */
 .ss-tool-fields {
   display: grid;
   grid-template-columns: minmax(4.5rem, max-content) minmax(0, 1fr);
@@ -569,7 +551,6 @@
   }
 }
 
-/* Vault paths and web sources: one per row, the link first, a muted note after. */
 .ss-tool-paths,
 .ss-tool-links,
 .ss-tool-questions,
@@ -627,7 +608,6 @@
   font-size: var(--ss-text-xs);
 }
 
-/* A command and its output. */
 .ss-tool-terminal pre,
 .ss-native-tool-preview pre,
 .ss-hosted-tool-preview pre {
@@ -675,7 +655,6 @@
   overflow-wrap: normal;
 }
 
-/* Prose a tool returned. */
 .ss-tool-text {
   color: var(--ss-ink);
   line-height: var(--ss-leading-relaxed);
@@ -696,7 +675,6 @@
   margin-top: calc(var(--ss-space-1) * -1);
 }
 
-/* Questions and to-dos. */
 .ss-tool-questions {
   gap: var(--ss-space-2);
 }
@@ -730,7 +708,6 @@
   color: var(--ss-ink-accent);
 }
 
-/* One calm line for errors, gates and partial results. */
 .ss-tool-notice {
   display: flex;
   align-items: flex-start;
@@ -772,14 +749,12 @@
   padding-inline-end: 0;
 }
 
-/* Media a tool made or viewed: thumbnails that open the vault file. */
 .ss-tool-media {
   display: flex;
   flex-wrap: wrap;
   gap: var(--ss-space-2);
 }
 .ss-tool-media.is-multiple {
-  /* Side by side, shrinking together on a narrow pane instead of stacking. */
   display: grid;
   grid-template-columns: repeat(var(--ss-tool-media-columns, 2), minmax(0, max-content));
 }
@@ -878,7 +853,6 @@
   text-underline-offset: 2px;
 }
 
-/* The reply below shows these full size: the card keeps only their links. */
 .ss-tool-media-files,
 .ss-tool-media.is-shown-in-reply {
   display: none;
@@ -893,7 +867,6 @@
   gap: var(--ss-space-1);
 }
 
-/* Raw request and result, last and quiet. */
 .systemsculpt-agent-conversation .systemsculpt-agent-tool-raw > summary {
   display: inline-flex;
   align-items: center;

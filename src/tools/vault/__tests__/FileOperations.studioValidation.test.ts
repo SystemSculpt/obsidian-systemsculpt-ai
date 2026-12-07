@@ -202,7 +202,6 @@ describe("FileOperations Studio agent edits", () => {
     withShapes.canvas.groups[0].shapes = ["shape-1"];
     assertValidStudioProjectAgentDocumentStructure(withShapes);
 
-    // A group may drop every node and live on its shapes alone.
     const shapeOnly = JSON.parse(JSON.stringify(withShapes));
     shapeOnly.canvas.groups[0].nodes = [];
     assertValidStudioProjectAgentDocumentStructure(shapeOnly);
@@ -262,7 +261,6 @@ describe("FileOperations Studio agent edits", () => {
       expect(() => assertValidStudioProjectAgentDocumentStructure(document)).toThrow(error);
     }
 
-    // The pair-uniqueness rule sees through the two spellings of an arrow.
     const duplicate = JSON.parse(JSON.stringify(base));
     duplicate.canvas.arrows = ["a -> b", { from: "a", to: "b", label: "again" }];
     expect(() => assertValidStudioProjectAgentDocumentStructure(duplicate)).toThrow(

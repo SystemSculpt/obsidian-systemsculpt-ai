@@ -9,7 +9,6 @@ it("coalesces background render requests into one frame, and a direct render sup
   const request = jest.spyOn(window, "requestAnimationFrame").mockImplementation(callback => { frames.set(nextFrame, callback); return nextFrame++; });
   const cancel = jest.spyOn(window, "cancelAnimationFrame").mockImplementation(id => { frames.delete(id); });
   const rendered = jest.fn();
-  // A hidden leaf: render() itself does nothing past superseding the frame.
   const context: Record<string, any> = { closed: false, leafVisible: false, renderFrame: null, contentEl: document.createElement("div") };
   context.scheduleRender = view.scheduleRender;
   context.cancelScheduledRender = view.cancelScheduledRender;

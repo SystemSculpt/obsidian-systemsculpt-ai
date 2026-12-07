@@ -60,7 +60,6 @@ describe("StudioGraphSelectionController hidden viewport restoration", () => {
     let visible = initiallyVisible;
     let left = 0;
     let top = 0;
-    // Hidden Chromium elements expose zero scroll offsets and ignore writes.
     const viewport = document.createElement("div");
     Object.defineProperties(viewport, {
       clientWidth: { get: () => visible ? 1000 : 0 },
@@ -535,8 +534,6 @@ describe("StudioGraphSelectionController fit selection", () => {
     expect(fitted).toBe(true);
     const zoom = controller.getGraphZoom();
     expect(zoom).toBeCloseTo(950 / 700, 5);
-    // The canvas has no corner, so assert the world coordinate under the
-    // viewport's top-left: the selection centre (450, 400) minus half a viewport.
     const topLeft = controller.getViewportWorldTopLeft()!;
     expect(topLeft.x).toBeCloseTo(450 - 500 / zoom, 5);
     expect(topLeft.y).toBeCloseTo(400 - 300 / zoom, 5);
@@ -677,7 +674,6 @@ describe("StudioGraphSelectionController fit selection", () => {
 
     expect(controller.fitGraphInViewport({ paddingPx: 25 })).toBe(true);
     expect(controller.getGraphZoom()).toBe(1);
-    // Centred at natural scale: the node's centre sits at the viewport centre.
     const node = host.getCurrentProject()!.graph.nodes[0];
     const topLeft = controller.getViewportWorldTopLeft()!;
     expect(topLeft.x).toBeCloseTo(node.position.x + 120 - 500, 5);
@@ -944,8 +940,6 @@ describe("StudioGraphSelectionController drag behavior", () => {
 
     expect(startEvent.preventDefault).toHaveBeenCalledTimes(1);
     expect(movePreventDefault).toHaveBeenCalledTimes(1);
-    // Dragging the canvas 60px up-left reveals 60 world px more on the right
-    // and bottom, whatever the elastic box did to the raw scroll offsets.
     const after = controller.getViewportWorldTopLeft()!;
     expect(after.x - before.x).toBeCloseTo(60, 5);
     expect(after.y - before.y).toBeCloseTo(60, 5);

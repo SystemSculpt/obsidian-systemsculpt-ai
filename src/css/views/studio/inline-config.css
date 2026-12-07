@@ -1,12 +1,3 @@
-/* ------------------------------------------------------------------ *
- * Generic inline-config fields
- *
- * Structure (StudioGraphInlineConfigPanel.ts):
- *   .ss-studio-node-inline-config        panel wrapper (owns card padding)
- *     .ss-studio-node-inline-config-grid two-column field grid
- *       .ss-studio-node-inline-config-field[.is-full][.is-hidden]
- *         label / help / control
- * ------------------------------------------------------------------ */
 .ss-studio-node-inline-config {
   padding: var(--ss-space-2) var(--ss-space-3) var(--ss-space-3);
 }
@@ -24,17 +15,14 @@
   min-width: 0;
 }
 
-/* Textareas, path pickers, string lists, note selectors span both columns. */
 .ss-studio-node-inline-config-field.is-full {
   grid-column: 1 / -1;
 }
 
-/* Conditional fields toggled off by StudioNodeConfigValidation visibility. */
 .ss-studio-node-inline-config-field.is-hidden {
   display: none;
 }
 
-/* Sentence-case labels; any help text rides the label's tooltip. */
 .ss-studio-node-inline-config-label {
   font-size: var(--ss-text-xs);
   font-weight: var(--ss-weight-medium);
@@ -44,7 +32,6 @@
   text-overflow: ellipsis;
 }
 
-/* Element-qualified so Obsidian's input[type=number] fill never wins. */
 input.ss-studio-node-inline-config-input,
 .ss-studio-node-inline-config-select,
 .ss-studio-node-inline-config-path-input {
@@ -66,15 +53,9 @@ input.ss-studio-node-inline-config-input,
   outline: none;
 }
 
-/* The inset is a transparent border, not padding: a long prompt scrolls inside
- * it, so its last line never runs into the field's edge. An inset outline
- * draws the 1px edge. */
 .ss-studio-node-inline-config-textarea {
   width: 100%;
-  /* Whole lines: three of them plus the inset, so the field never opens on a
-   * line cut through its middle. */
   min-height: calc(3lh + 2 * (var(--ss-space-2) - 1px));
-  /* Grow with what is written, so a prompt is read whole; long ones scroll. */
   field-sizing: content;
   max-height: calc(10lh + 2 * (var(--ss-space-2) - 1px));
   text-wrap: pretty;
@@ -171,8 +152,6 @@ input.ss-studio-node-inline-config-input,
   white-space: nowrap;
 }
 
-/* Placeholders carry the field's only guidance, so they take muted ink:
- * about 6:1 on the sunken field in Obsidian's light and dark themes. */
 .ss-studio-node-inline-config-textarea::placeholder,
 input.ss-studio-node-inline-config-input::placeholder {
   color: var(--ss-ink-muted);

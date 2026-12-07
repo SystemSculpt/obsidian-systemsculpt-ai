@@ -13,7 +13,6 @@ export function renderNodeHeader(options: {
   interactionLocked: StudioCardLockState;
   runUnavailableReason?: string;
   runLocked?: StudioCardLockState;
-  /** Panel surfaces expose their definition through one header toggle. */
   sourceToggle?: { isActive: () => boolean; onToggle: () => void };
   onNodeTitleInput: (node: StudioNodeInstance, title: string) => void;
   onRunNode: (nodeId: string) => void;
@@ -114,11 +113,6 @@ export function renderNodeHeader(options: {
   return { sourceToggle };
 }
 
-/**
- * The uniform activity row (views/studio/activity). Always rendered so run
- * state can be patched in place; it hides itself while idle unless the node
- * carries a note.
- */
 export function renderNodeStatusRow(options: {
   nodeEl: HTMLElement;
   node: StudioNodeInstance;
@@ -139,13 +133,11 @@ export function renderNodePorts(options: {
   definition: StudioNodeDefinition | null;
   graphInteraction: StudioGraphInteractionEngine;
   interactionLocked: StudioCardLockState;
-  /** Inputs the selected model does not accept; hidden unless something is wired to them. */
   hiddenInputPortIds?: ReadonlySet<string>;
   inputPortNotes?: Readonly<Record<string, string>>;
   connectedInputPortIds?: ReadonlySet<string>;
 }): void {
   const { nodeEl, node, definition, graphInteraction, interactionLocked } = options;
-  // Keep anchors for saved retired-node connections without offering new wiring.
   const savedConnectionsOnly = isStudioRetiredNodeKind(node.kind);
   const hidden = options.hiddenInputPortIds;
   const connected = options.connectedInputPortIds;
@@ -210,7 +202,6 @@ export function renderNodePorts(options: {
   }
   if (savedConnectionsOnly) return;
   const eventPin = (event: Event): HTMLButtonElement | null => {
-    // Adopted cards retain their original realm's element prototypes.
     const target = event.target as Element | null;
     const pin = target?.closest?.<HTMLButtonElement>(".ss-studio-port-pin");
     return pin && ports.contains(pin) && !pin.disabled ? pin : null;

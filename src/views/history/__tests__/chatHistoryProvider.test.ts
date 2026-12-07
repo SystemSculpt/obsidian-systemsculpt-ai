@@ -109,9 +109,6 @@ describe("chatHistoryProvider", () => {
 
   it("lists a copied chat once, from the file that opening the chat loads", async () => {
     const { plugin, frontmatter, current, older } = vaultHarness();
-    // A chat copied into the configured chats folder, and a copy made beside
-    // a chat and listed before it. History keys are `chat:<id>`, and a
-    // repeated key would stop the History list from rendering.
     const moved = chatFile("New/Chats/chat-old.md", Date.parse("2026-03-11T10:00:00.000Z"));
     const beside = chatFile("New/Chats/chat-new 1.md", Date.parse("2026-03-12T10:00:00.000Z"));
     frontmatter.set(moved.path, { ...frontmatter.get(older.path), title: "Moved chat" });
@@ -122,7 +119,6 @@ describe("chatHistoryProvider", () => {
 
     const entries = await createChatHistoryProvider(plugin).loadEntries();
 
-    // `loadChat` opens `<id>.md` from the first chats folder that holds it.
     expect(entries.map((entry) => [entry.id, entry.metadataPath, entry.title])).toEqual([
       ["chat:chat-new", current.path, "Current chat"],
       ["chat:chat-old", moved.path, "Moved chat"],
@@ -163,7 +159,6 @@ describe("chatHistoryProvider", () => {
     expect(await first.loadSearchText!()).toBe("hello\nthe quarterly plan");
     expect(vault.cachedRead).toHaveBeenCalledTimes(1);
 
-    // An unrelated note elsewhere in the vault keeps the cache.
     handlers.get("vault:modify")!({ path: "Elsewhere/Note.md" });
     await provider.loadEntries();
     expect(metadataCache.getFileCache).toHaveBeenCalledTimes(4);
@@ -201,7 +196,6 @@ describe("chatHistoryProvider", () => {
     const { ChatMarkdownSerializer } = jest.requireMock("../../chatview/storage/ChatMarkdownSerializer");
     const actual = jest.requireActual("../../chatview/storage/ChatMarkdownSerializer").ChatMarkdownSerializer;
     const image = { type: "image_url", image_url: { url: "data:image/png;base64,YWJj" } };
-    // The messages exactly as the reader loads them from the saved note.
     ChatMarkdownSerializer.parseMarkdown.mockReturnValueOnce({ metadata: {}, messages: actual.readBack([
       { role: "user", message_id: "user-1", content: [
         { type: "text", text: "Compare the Kino chart" },

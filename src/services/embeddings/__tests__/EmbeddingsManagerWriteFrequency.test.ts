@@ -193,8 +193,6 @@ describe("EmbeddingsManager portable index write frequency (#341)", () => {
 
     await manager.processQueuedWork();
 
-    // Both a modify and a reconcile/retry claim may hide same-mtime edits.
-    // The processor can reuse unchanged bytes without uploading them.
     expect(manager.processor.processFiles.mock.calls[0][0].map((file: TFile) => file.path)).toEqual(["A.md", "B.md"]);
     expect(manager.workQueue.size).toBe(0);
     expect(manager.markPortableIndexChanged).not.toHaveBeenCalled();

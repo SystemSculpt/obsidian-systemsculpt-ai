@@ -54,7 +54,6 @@ function expectToolIdentity(tool: HTMLElement, state: string) {
 }
 
 afterEach(async () => {
-  // Let queued <details> toggle events finish before jsdom disposes its window.
   await new Promise((resolve) => setTimeout(resolve, 0));
 });
 

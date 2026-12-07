@@ -1,9 +1,5 @@
 import type { StudioProjectV1 } from "../types";
 
-/** Keep existing entity handles alive while replacing their accepted values.
- * Render callbacks may retain a node handle; persistence must not strand it on
- * a detached historical object. The source is always copied, never adopted.
- */
 export function updateStudioProjectIdentity(target: StudioProjectV1, source: StudioProjectV1): StudioProjectV1 {
   if (target.projectId !== source.projectId) throw new Error("Cannot patch another Studio project.");
   const patch = (previous: unknown, next: unknown): unknown => {

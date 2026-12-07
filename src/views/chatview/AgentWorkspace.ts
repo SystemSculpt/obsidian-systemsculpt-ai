@@ -80,28 +80,18 @@ export type AgentWorkspaceOptions = Readonly<{
   onCopyText?: (text: string) => boolean | Promise<boolean>;
   onNewChat: () => void | Promise<void>;
   onOpenHistory: () => void | Promise<void>;
-  /** Detect again resolves true when this chat's agent is ready, enabling Retry. */
   onDetectAgain?: () => boolean | void | Promise<boolean | void>;
   onUseHosted?: () => void | Promise<void>;
-  /** "Add credits" in an out-of-credits error: the credits modal. */
   onOpenCredits?: () => void | Promise<void>;
-  /** Who answers in this chat ("Claude Code", "Codex", "SystemSculpt"). */
   backendName?: () => string;
-  /** Saves a title typed into the header. */
   onRename?: (title: string) => void | Promise<void>;
-  /** Fills the header's More menu; the view adds the same items to its pane menu. */
   buildMoreMenu?: (menu: Menu) => void;
   onViewPlans?: (error?: ManagedAgentError) => void | Promise<void>;
   showPlanOffer?: boolean;
-  /** The account may go straight to the $9 Monthly checkout (a starter balance). */
   showMonthlyOffer?: () => boolean;
-  /** Opens Pro checkout from the hosted Chat composer offer. */
   onCreditsOffer?: () => void | Promise<void>;
-  /** Keeps the existing out-of-credits cards on their own checkout attribution. */
   onMonthlyOffer?: () => void | Promise<void>;
-  /** The plan's renewal failed: offers fix the card instead of a checkout (T-5348). */
   showPaymentFix?: () => boolean;
-  /** Opens the billing portal to fix the card. */
   onUpdateCard?: () => void | Promise<void>;
   onCancelQueued?: (id: string) => void | Promise<void>;
   onRunQueuedNow?: (id: string) => void | Promise<void>;
@@ -188,7 +178,6 @@ export type AgentWorkspaceIncidentRenderingSnapshot = Readonly<{
   scroller: AnchoredScrollerIncidentSnapshot;
 }>;
 
-/** Complete native shell for the managed agent experience inside Obsidian. */
 export class AgentWorkspace extends Component {
   public readonly element: HTMLElement;
   public readonly viewport: HTMLElement;
@@ -218,7 +207,6 @@ export class AgentWorkspace extends Component {
   private readonly registeredRows = new Map<string, HTMLElement>();
   private readonly queuedRows = new Map<string, HTMLElement>();
   private history: readonly ChatMessage[] = [];
-  /** Frozen transcript messages compare by identity instead of by JSON. */
   private historyKeys: readonly unknown[] = [];
   private historyNeedsRender = false;
   private snapshot: AgentConversationSnapshot | null = null;
@@ -316,7 +304,6 @@ export class AgentWorkspace extends Component {
             ? options.onApprove(approvalId, approved, rememberForSession)
             : options.onApprove(approvalId, approved);
         return Promise.resolve(answered).then((result) => {
-          // After a denial with nothing else waiting, invite the person to steer.
           if (!approved && !answers && result !== false && !this.hasPendingApprovalOtherThan(approvalId)) {
             this.composer.showSteeringPlaceholder();
           }
@@ -413,7 +400,6 @@ export class AgentWorkspace extends Component {
     });
     this.addChild(this.historyPanel);
 
-    // One polite live region per view (spec 6.3); streaming text is never announced.
     this.liveRegion = this.element.createDiv({
       cls: "systemsculpt-agent-sr-only",
       attr: { role: "status", "aria-live": "polite", "aria-atomic": "true", "data-testid": "chat.announcer" },
@@ -426,12 +412,10 @@ export class AgentWorkspace extends Component {
     });
   }
 
-  /** A one-time info line from the agent, shown in the conversation. */
   public showNotice(text: string): void {
     this.renderer.showNotice(text);
   }
 
-  /** A saved chat is loading; the conversation shows its skeleton after 300 ms. */
   public setLoading(loading: boolean): void {
     this.loading = loading;
     if (!this.visible) return;
@@ -440,13 +424,10 @@ export class AgentWorkspace extends Component {
     this.syncEmpty();
   }
 
-  /** Polite announcement for screen readers. */
   public announce(text: string): void {
     if (!this.isRenderingVisible()) return;
     this.pendingAnnouncements.push(text);
     if (this.announceTimer !== null) return;
-    // Clearing first makes a repeated message announce again. Preserve a burst
-    // in order rather than letting a fast reply overwrite its start or approval.
     this.liveRegion.setText("");
     const ownerWindow = getSurfaceOwnerWindow(this.liveRegion);
     this.announceTimerWindow = ownerWindow;
@@ -458,10 +439,8 @@ export class AgentWorkspace extends Component {
     }, 50);
   }
 
-  /** Renders the run line and the empty state for the current chat. */
   public setChrome(state: AgentChromeState): void {
     if (!this.visible) { this.deferredChrome = state; return; }
-    // Snapshots arrive many times a second while a turn streams.
     const key = JSON.stringify(state, (_key, value: unknown) => value instanceof Set ? [...value] : value);
     if (key === this.chromeKey) return;
     this.chromeKey = key;
@@ -487,15 +466,10 @@ export class AgentWorkspace extends Component {
     });
   }
 
-  /** False while Obsidian's own view header shows the title and actions. */
   public isTitleVisible(): boolean {
     return this.titleElement.getClientRects().length > 0;
   }
 
-  /**
-   * The workspace's title row is a fallback for layouts where Obsidian hides
-   * its view header (sidebars, phone drawers, "Show tab title bar" off).
-   */
   public setHostHeaderHidden(hidden: boolean): void {
     this.element.classList.toggle("is-host-header-hidden", hidden);
   }
@@ -504,7 +478,6 @@ export class AgentWorkspace extends Component {
     return this.historyPanel.isOpen;
   }
 
-  /** History replaces the conversation and composer until it closes. */
   public showHistory(): void {
     if (this.historyPanel.isOpen) {
       this.historyPanel.focusSearch();
@@ -529,7 +502,6 @@ export class AgentWorkspace extends Component {
   }
 
   private showMoreMenu(anchor: HTMLElement): void {
-    // The same in-view menu style as the run line, whatever the native-menu setting.
     this.moreMenu?.hide();
     const menu = new Menu().setUseNativeMenu(false);
     this.moreMenu = menu;
@@ -547,7 +519,6 @@ export class AgentWorkspace extends Component {
     menu.showAtPosition({ x: rect.right, y: rect.bottom, left: true }, anchor.ownerDocument);
   }
 
-  /** Edits the title in place: Enter or blur saves, Escape cancels. */
   public beginRename(): void {
     if (this.titleElement.querySelector("input")) return;
     const input = this.titleElement.createEl("input", {
@@ -586,7 +557,6 @@ export class AgentWorkspace extends Component {
     input.select();
   }
 
-  /** Returns a deeply frozen, content-free projection for a local incident report. */
   public captureIncidentRenderingSnapshot(): AgentWorkspaceIncidentRenderingSnapshot {
     const deferredSnapshotCount = typeof this.pendingSnapshotRender !== "undefined"
       && this.incidentQueuedRenderCount === 0
@@ -631,18 +601,15 @@ export class AgentWorkspace extends Component {
     });
   }
 
-  /** Records a validated DOM commit from the ChatView render lifecycle. */
   public recordIncidentDomCommit(): void {
     this.incidentFirstDomCommitObserved = true;
   }
 
-  /** Records the frame callback already owned by the ChatView render lifecycle. */
   public recordIncidentPaintOpportunity(): void {
     if (!this.incidentFirstDomCommitObserved) return;
     this.incidentFirstPaintOpportunityObserved = true;
   }
 
-  /** Records a paint opportunity only for the maintained failed surface. */
   public recordIncidentFailureSurfacePaintOpportunity(turnId: string): boolean {
     if (
       !this.incidentFailureSurfaceDomCommitted
@@ -661,14 +628,9 @@ export class AgentWorkspace extends Component {
   public setTitle(title: string): void {
     this.titleText = title.trim() || "New chat";
     this.titleButton.setText(this.titleText);
-    // The tooltip shows a title the header had to truncate.
     this.titleButton.setAttribute("aria-label", this.titleText);
   }
 
-  /**
-   * View-level state only: a read-only or corrupted saved chat, or a session
-   * that could not be restored. `action` true offers plans (T-36).
-   */
   public setBanner(
     message: string | null,
     kind: "info" | "error" = "info",
@@ -700,7 +662,6 @@ export class AgentWorkspace extends Component {
     }
   }
 
-  /** Whether out-of-credits turns offer plans (T-36); the empty state reads the account itself. */
   public setPlanOfferVisible(visible: boolean): void {
     this.showPlanOffer = visible;
   }
@@ -912,27 +873,12 @@ export class AgentWorkspace extends Component {
     });
   }
 
-  /** Atomically replaces the live run with its newly committed transcript. */
   public settleCompletedRun(messages: readonly ChatMessage[]): Promise<void> {
     const completedTurnId = this.snapshot?.turnId ?? null;
     this.snapshot = null;
-    // A queued final frame stays queued: the render chain runs it before the
-    // settle below, giving the streamed text its settled in-place render so
-    // the turn already shows final content when history takes over.
-    // Withdrawing it here would freeze the live text one flush short of its
-    // last markdown delta — and the debounced task must then leave the DOM
-    // alone rather than paint the empty pending placeholder over the still
-    // mounted turn.
     return this.settleRun(messages, null, completedTurnId);
   }
 
-  /**
-   * Settles a failed or cancelled run against its reconciled transcript.
-   * History becomes the durable copy of everything the run produced; the
-   * live turn is then re-projected so it keeps only what history cannot
-   * carry — the terminal error with its Retry affordance, or the Stopped
-   * status — instead of repeating the committed content beneath it.
-   */
   public settleUnfinishedRun(messages: readonly ChatMessage[]): Promise<void> {
     return this.settleRun(messages, this.snapshot);
   }
@@ -967,10 +913,6 @@ export class AgentWorkspace extends Component {
         if (this.isLifecycleCurrent(generation)) {
           if (renderedHistory) {
             if (retainedSnapshot) {
-              // Re-projecting after the history render lets the renderer
-              // drop every live part the transcript now shows. A failed
-              // re-projection keeps the previous live frame, which is never
-              // worse than replacing settled content with a fallback.
               await this.renderer.renderActive(
                 retainedSnapshot,
                 presentAgentConversation(retainedSnapshot, false),
@@ -1000,8 +942,6 @@ export class AgentWorkspace extends Component {
   }
 
   public setAgentSnapshot(snapshot: AgentConversationSnapshot | null): Promise<void> {
-    // Explicit projection resets begin a new chat or admitted turn (including
-    // automatic queue promotion). Ordinary settlement keeps denial steering.
     if (!snapshot) this.composer.clearSteeringPlaceholder();
     const currentTurnId = this.runPending
       ? this.pendingTurnId ?? this.snapshot?.turnId ?? null
@@ -1016,10 +956,6 @@ export class AgentWorkspace extends Component {
       return Promise.resolve();
     }
     if (!snapshot && !this.runPending) {
-      // Clearing to "no run" is authoritative and idempotent, so retire the
-      // active turn immediately. The scheduled render can coalesce, delay, or
-      // bail on a superseded generation, which would otherwise strand the
-      // previous conversation's pending turn in an empty chat.
       const finishLayoutMutation = this.scroller.beginLayoutMutation();
       try {
         this.renderer.clearActive();
@@ -1420,7 +1356,6 @@ export class AgentWorkspace extends Component {
       this.scroller.setStreaming(false);
       this.cancelSnapshotRenderFrame();
       this.pendingSnapshotRender = undefined;
-      // Rendering must never hold up transcript commits or queued turns.
       for (const waiter of this.snapshotRenderWaiters.splice(0)) waiter.resolve();
       for (const waiter of this.activeSnapshotRenderWaiters) waiter.resolve();
       this.notifyHiddenApproval();
@@ -1432,8 +1367,6 @@ export class AgentWorkspace extends Component {
     this.deferredChrome = null;
     this.deferredQueue = null;
     this.composer.setPromptHistory(this.history);
-    // Reconcile history and the latest snapshot together; a failed history
-    // render must keep the completion fallback instead of clearing the live row.
     this.historyNeedsRender = true;
     this.pendingSnapshotRender = this.snapshot;
     this.ensureSnapshotRender();

@@ -1,18 +1,12 @@
-/* ------------------------------------------------------------------ *
- * Groups + tags
- * ------------------------------------------------------------------ */
 .ss-studio-group-frame {
   --ss-studio-group-accent: var(--ss-ink-muted);
   --ss-studio-group-outline: color-mix(in srgb, var(--ss-studio-group-accent) 45%, var(--ss-ink) 55%);
 
   position: absolute;
-  /* Back the group's color with theme ink so even pale custom accents keep
-   * a visible boundary. The tint and picker chip retain the chosen color. */
   border: 2px dashed var(--ss-studio-group-outline);
   border-radius: var(--ss-radius-xl);
   background-color: color-mix(in srgb, var(--ss-studio-group-accent) 5%, transparent);
   cursor: grab;
-  /* Bounds must move with members, not ease behind live gesture geometry. */
   transition: border-color var(--ss-dur-fast) var(--ss-ease);
 }
 
@@ -43,11 +37,6 @@
   min-width: 0;
 }
 
-/* All button rules in the tag row are scoped under .ss-studio-group-tag so
- * they carry (0,2,0) specificity. Obsidian's native
- * `button:not(.clickable-icon)` rule is (0,1,1) and silently overrides any
- * single-class background/box-shadow/color — that leak is exactly what made
- * the color-picker swatches render as gray pills. */
 .ss-studio-group-tag .ss-studio-group-tag-button,
 .ss-studio-group-tag .ss-studio-group-tag-input,
 .ss-studio-group-tag .ss-studio-group-tag-action,
@@ -114,9 +103,6 @@
   z-index: 8;
 }
 
-/* Scoped under .ss-studio-group-tag — see the specificity note on the tag
- * button rules above; Obsidian's native button background otherwise paints
- * every swatch gray. */
 .ss-studio-group-tag .ss-studio-group-color-swatch {
   aspect-ratio: 1;
   width: 18px;

@@ -15,11 +15,6 @@ type Cell = (column: number, row: number) => Rgba;
 const MOSAIC = resolveStudioRedactionGrid({ width: 400, height: 200 }, "pixelate");
 const BLUR = resolveStudioRedactionGrid({ width: 400, height: 200 }, "blur");
 
-/**
- * A patch whose surroundings are `around` and whose hidden box is whatever
- * `hidden` returns. Both are addressed in box cells: column 0 is the first
- * hidden column, column −1 the cell just left of the box.
- */
 function patch(grid: StudioRedactionGrid, around: Cell, hidden: Cell): Uint8ClampedArray {
   const width = grid.columns + grid.bandColumns * 2;
   const height = grid.rows + grid.bandRows * 2;
@@ -71,19 +66,16 @@ describe("secure redaction fill", () => {
     expect(result).toHaveLength(BLUR.columns * BLUR.rows * 4);
     for (let offset = 0; offset < result.length; offset += 4) {
       expect(result[offset + 3]).toBe(255);
-      // Paper is ~240; nothing of the black interior can pull the fill dark.
       expect(result[offset]).toBeGreaterThan(225);
     }
   });
 
   it("reflects the surroundings inwards across each edge", () => {
-    // One white stripe three cells left of the box, and one three cells above it.
     const stripes: Cell = (column, row) => (column === -4 || row === -4 ? [255, 255, 255, 255] : [20, 20, 20, 255]);
     const result = fill(MOSAIC, patch(MOSAIC, stripes, nothing), "pixelate");
     const middleRow = Math.floor(MOSAIC.rows / 2);
     const middleColumn = Math.floor(MOSAIC.columns / 2);
 
-    // Each stripe reappears the same distance inside the edge it lies beyond.
     expect(red(result, MOSAIC, 3, middleRow)).toBeGreaterThan(red(result, MOSAIC, 1, middleRow) + 40);
     expect(red(result, MOSAIC, 3, middleRow)).toBeGreaterThan(red(result, MOSAIC, 5, middleRow) + 40);
     expect(red(result, MOSAIC, middleColumn, 3)).toBeGreaterThan(red(result, MOSAIC, middleColumn, 1) + 40);
@@ -97,7 +89,6 @@ describe("secure redaction fill", () => {
 
     expect(across[0]).toBeLessThan(60);
     expect(across[BLUR.columns - 1]).toBeGreaterThan(180);
-    // Dark to light without a hard step anywhere along the way.
     for (let column = 1; column < across.length; column += 1) {
       expect(across[column]).toBeGreaterThanOrEqual(across[column - 1] - 1);
       expect(across[column] - across[column - 1]).toBeLessThan(40);
@@ -108,7 +99,6 @@ describe("secure redaction fill", () => {
     const pink: Cell = () => [236, 72, 153, 255];
     const result = fill(BLUR, patch(BLUR, pink, nothing), "blur");
 
-    // Every channel moves by the same small amount, so the hue survives.
     const lift = result[0] - 236;
     expect(Math.abs(lift)).toBeLessThan(8);
     expect(result[1] - 72).toBeCloseTo(lift, 0);
@@ -142,10 +132,8 @@ describe("secure redaction fill", () => {
     const halfOff = fill(BLUR, patch(BLUR, (column) => (column < 0 ? [0, 0, 0, 0] : [200, 60, 60, 255]), nothing), "blur");
     const allOff = fill(BLUR, patch(BLUR, nothing, () => [9, 9, 9, 255]), "blur");
 
-    // Nothing left of the box exists, so the rest of the surroundings fill it.
     expect(halfOff[0]).toBeGreaterThan(160);
     expect(halfOff[1]).toBeLessThan(100);
-    // With nothing visible around it, the fill is neutral, never the interior.
     expect(allOff[0]).toBeGreaterThan(100);
     expect(allOff[0]).toBeLessThan(160);
   });
@@ -166,26 +154,22 @@ describe("secure redaction fill", () => {
     const large = resolveStudioRedactionGrid({ width: 4000, height: 1000 }, "blur");
 
     expect(large).toEqual(small);
-    // 13% of the short side, in cells: 0.13 × 32.
     expect(small.sigmaRows).toBeCloseTo(4.16, 6);
     expect(small.sigmaColumns).toBeCloseTo(4.16, 6);
     expect(resolveStudioRedactionGrid({ width: 400, height: 100 }, "pixelate").sigmaRows).toBe(0);
   });
 
   it("sizes a merged region for its thinnest box and holds it to a budget", () => {
-    // Two line-height boxes spanning a 1000 × 600 region.
     const grid = resolveStudioRedactionGrid({ width: 1000, height: 600, thinnest: 40, thickest: 40 }, "blur");
 
     expect(grid.columns * grid.rows).toBeLessThanOrEqual(24576 * 1.02);
     expect(grid.columns / grid.rows).toBeCloseTo(1, 1);
-    // The blur follows the boxes, not the region around them: 0.13 × 40 px.
     expect((grid.sigmaRows * 600) / grid.rows).toBeCloseTo(5.2, 6);
     expect((grid.sigmaColumns * 1000) / grid.columns).toBeCloseTo(5.2, 6);
   });
 });
 
 describe("merged redaction regions", () => {
-  /** An L: the top row of the grid and its left column are hidden, the rest is not. */
   function ell(grid: StudioRedactionGrid): Uint8Array {
     const mask = new Uint8Array(grid.columns * grid.rows);
     for (let row = 0; row < grid.rows; row += 1) {
@@ -218,12 +202,10 @@ describe("merged redaction regions", () => {
 
   it("uses the visible notch of an irregular region as surroundings", () => {
     const mask = ell(MOSAIC);
-    // The notch (bottom right) is white, everything outside the box is dark.
     const notch: Cell = (column, row) => (mask[row * MOSAIC.columns + column] ? [0, 0, 0, 0] : [255, 255, 255, 255]);
     const result = fill(MOSAIC, patch(MOSAIC, () => [20, 20, 20, 255], notch), "pixelate", "layer-1", mask);
     const lastRow = MOSAIC.rows - 1;
 
-    // Both arms beside the notch reflect it; the far top-left corner does not.
     expect(red(result, MOSAIC, MOSAIC.columns / 2 - 1, lastRow)).toBeGreaterThan(red(result, MOSAIC, 0, 0) + 60);
     expect(red(result, MOSAIC, MOSAIC.columns / 2 + 2, MOSAIC.rows / 2 - 1)).toBeGreaterThan(red(result, MOSAIC, 0, 0) + 60);
   });
@@ -233,7 +215,6 @@ describe("merged redaction regions", () => {
   });
 
   it("flags the cells whose centre a box covers, upright or turned", () => {
-    // A 4 × 2 cell box centred at (3, 2) in a 8 × 4 grid.
     const upright = rasterizeStudioRedactionMask(8, 4, [
       { fromCells: translateAffine(-3, -2), halfWidth: 2, halfHeight: 1 },
     ]);
@@ -244,7 +225,6 @@ describe("merged redaction regions", () => {
       0, 0, 0, 0, 0, 0, 0, 0,
     ]);
 
-    // The same box turned a quarter: now 2 × 4, hanging off the top and bottom.
     const turned = rasterizeStudioRedactionMask(8, 4, [
       { fromCells: multiplyAffine(rotateAffine(90), translateAffine(-3, -2)), halfWidth: 2, halfHeight: 1 },
     ]);
@@ -255,7 +235,6 @@ describe("merged redaction regions", () => {
       0, 0, 1, 1, 0, 0, 0, 0,
     ]);
 
-    // Cells twice as wide as the box's own units.
     const stretched = rasterizeStudioRedactionMask(4, 1, [
       { fromCells: multiplyAffine(translateAffine(-4, -0.5), scaleAffine(2, 1)), halfWidth: 2, halfHeight: 1 },
     ]);
@@ -276,7 +255,6 @@ describe("which redactions are painted together", () => {
     const layers = [blur("a", 0.1, 0.1), blur("b", 0.3, 0.1), blur("c", 0.45, 0.15), blur("far", 0.7, 0.7)];
     const plan = planStudioImageBoardRedactions(layers, base);
 
-    // a touches b, b overlaps c; "far" stays on its own.
     expect(groupsOf(layers)).toEqual([["a", "b", "c"]]);
     expect(Array.from(plan.absorbed)).toEqual(["b", "c"]);
   });
@@ -300,16 +278,13 @@ describe("which redactions are painted together", () => {
   });
 
   it("will not lift a blur past something it was drawn over", () => {
-    // The caption sits under blur b. Painting b down with a would leave it showing.
     const caption = layer({ kind: "text", text: "secret", id: "caption", x: 0.32, y: 0.11, width: 0.15, height: 0.06 });
     const layers = [blur("a", 0.1, 0.1), caption, blur("b", 0.3, 0.1), blur("c", 0.5, 0.1)];
 
-    // b stays at its own place above the caption; c, drawn after it, joins b there.
     expect(groupsOf(layers)).toEqual([["b", "c"]]);
   });
 
   it("will not lift a blur from over a lens, its area or its beam to under them", () => {
-    // The lens itself is far off; blur b covers the area it enlarges.
     const lens = layer({
       kind: "magnify",
       id: "lens",
@@ -321,13 +296,11 @@ describe("which redactions are painted together", () => {
     });
 
     expect(groupsOf([blur("a", 0.1, 0.1), lens, blur("b", 0.3, 0.1)])).toEqual([]);
-    // Out of the way of all three, the blurs still join.
     const clear = layer({ ...lens, id: "clear", source: { x: 0.6, y: 0.4, width: 0.1, height: 0.06 } });
     expect(groupsOf([blur("a", 0.1, 0.1), clear, blur("b", 0.3, 0.1)])).toEqual([["a", "b"]]);
   });
 
   it("gives a wide berth to what a layer may paint past its box", () => {
-    // A shadowed caption just above blur b: its shadow could fall into b.
     const caption = layer({ kind: "text", text: "x", style: "shadow", id: "caption", x: 0.3, y: 0.0, width: 0.2, height: 0.09 });
 
     expect(groupsOf([blur("a", 0.1, 0.1), caption, blur("b", 0.3, 0.1)])).toEqual([]);

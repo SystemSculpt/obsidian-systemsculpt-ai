@@ -5,14 +5,12 @@ import type SystemSculptPlugin from "../../../main";
 import { AudioProcessorPanel } from "../AudioProcessorPanel";
 import type { AudioProcessorCompletedNote } from "../types";
 
-/** A loaded plugin component: unloading it runs what live runs registered. */
 const loadedPlugin = (extra: Record<string, unknown> = {}): SystemSculptPlugin => {
   const plugin = Object.assign(new Component(), extra);
   plugin.load();
   return plugin as unknown as SystemSculptPlugin;
 };
 
-/** Runs still registered for unload (the Obsidian mock keeps children in `children`). */
 const registeredRuns = (plugin: SystemSculptPlugin): number =>
   (plugin as unknown as { children: unknown[] }).children.length;
 

@@ -1,10 +1,3 @@
-/**
- * Content-free structural reproduction of the private 14:50 ChatView export.
- *
- * This fixture intentionally preserves only the failure shapes needed for
- * acceptance. It contains no original prompt, response text, vault path,
- * file content, provider payload, request identity, or tool-call identity.
- */
 export const CHAT_1450_REGRESSION_FIXTURE = {
   mixedRead: {
     name: "read",

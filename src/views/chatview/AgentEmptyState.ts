@@ -28,7 +28,6 @@ const OFFER_ACTIONS = {
   "see-plans": { label: "See plans", testId: "chat.empty.see-plans", tone: "primary" },
 } as const;
 
-/** Appends text whose `backticked` parts are commands, shown as code. */
 function appendWithCode(parent: HTMLElement, text: string): void {
   text.split("`").forEach((part, index) => {
     if (!part) return;
@@ -37,7 +36,6 @@ function appendWithCode(parent: HTMLElement, text: string): void {
   });
 }
 
-/** Each chat view's Pro heading needs its own id for aria-labelledby. */
 let proTitleSequence = 0;
 
 const NOTE_ACTIONS = {
@@ -45,11 +43,6 @@ const NOTE_ACTIONS = {
   "back-to-previous": { testId: "chat.empty.back-to-previous" },
 } as const;
 
-/**
- * The empty conversation: what runs here, the starters, and the account or
- * install guidance for the current detection result. It renders whatever
- * presentation it is given and owns no state of its own.
- */
 export class AgentEmptyState {
   public readonly element: HTMLElement;
   private rendered = "";
@@ -62,7 +55,6 @@ export class AgentEmptyState {
   }
 
   public render(presentation: EmptyStatePresentation): void {
-    // Re-rendering identical copy would drop keyboard focus from a starter.
     const key = JSON.stringify(presentation);
     if (key === this.rendered) return;
     this.rendered = key;
@@ -127,7 +119,6 @@ export class AgentEmptyState {
     }
   }
 
-  /** What a subscription adds: one line each, then one Subscribe tap; a subscriber gets one tap into each. */
   private renderPro(parent: HTMLElement, pro: EmptyStatePro): void {
     const section = parent.createDiv({
       cls: "systemsculpt-agent-pro",

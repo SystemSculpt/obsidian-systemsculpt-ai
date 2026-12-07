@@ -141,7 +141,6 @@ describe("Studio shapes", () => {
     project.diagram = { shapes: [a, b], arrows: [] };
 
     expect(connectStudioShapes(project, a.id, b.id)).toBe(true);
-    // Same pair twice, and a shape can never connect to itself.
     expect(connectStudioShapes(project, a.id, b.id)).toBe(false);
     expect(connectStudioShapes(project, a.id, a.id)).toBe(false);
     expect(readStudioDiagramFromProject(project).arrows).toHaveLength(1);
@@ -160,10 +159,8 @@ describe("Studio shapes", () => {
 
     expect(setStudioShapeArrowLabel(project, arrowId, "yes\nno")).toBe(true);
     expect(readStudioDiagramFromProject(project).arrows[0].label).toBe("yes\nno");
-    // Same value and unknown arrow are both no-ops.
     expect(setStudioShapeArrowLabel(project, arrowId, "yes\nno")).toBe(false);
     expect(setStudioShapeArrowLabel(project, "missing", "x")).toBe(false);
-    // Clearing removes the field outright instead of persisting "".
     expect(setStudioShapeArrowLabel(project, arrowId, "")).toBe(true);
     expect(readStudioDiagramFromProject(project).arrows[0]).not.toHaveProperty("label");
   });
@@ -194,7 +191,6 @@ describe("Studio shapes", () => {
       ],
     });
 
-    // First entry wins the duplicate ID; its unreadable fields fall back.
     expect(diagram.shapes).toHaveLength(1);
     expect(diagram.shapes[0]).toEqual({
       id: "s1",
@@ -237,7 +233,6 @@ describe("Studio shapes", () => {
 
     expect(lifted).not.toBeNull();
     expect(lifted?.nodes.map((node) => node.id)).toEqual(["n3"]);
-    // The straddling edge goes with them: the two layers no longer connect.
     expect(lifted?.edges).toEqual([]);
     expect(lifted?.diagram.shapes[0]).toEqual({
       id: "n1",
@@ -270,8 +265,6 @@ describe("Studio shapes", () => {
 
     const reloaded = parseStudioProject(serializeStudioProject(project));
 
-    // Arrow ids derive from their endpoints in the v2 dialect, so only the
-    // endpoints (not the session-local id) survive the round trip.
     expect(reloaded.diagram).toEqual({
       shapes: project.diagram.shapes,
       arrows: [{ id: `${a.id}->${b.id}`, fromShapeId: a.id, toShapeId: b.id }],
@@ -292,7 +285,6 @@ describe("Studio shapes", () => {
     const document = JSON.parse(serialized) as {
       canvas: { arrows: unknown[] };
     };
-    // Only labeled arrows pay for the object form; unlabeled ones stay strings.
     expect(document.canvas.arrows).toEqual([
       { from: a.id, to: b.id, label: "approved\nby ops" },
     ]);

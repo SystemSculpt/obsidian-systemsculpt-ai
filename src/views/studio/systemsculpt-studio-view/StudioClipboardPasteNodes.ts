@@ -13,14 +13,8 @@ const LABEL_MAX_LINES = 6;
 const LABEL_MAX_LINE_LENGTH = 48;
 const LABEL_FONT_PX = 24;
 const MARKDOWN_BLOCK = /^ {0,3}(#{1,6}\s|[-*+]\s|\d+[.)]\s|>|```|~~~|\|)/m;
-// Nothing is laid out yet, so the box allows a generous width for each character.
 const estimateWidth = estimateStudioFillTextMeasure(0.6);
 
-/**
- * A few short lines are a label: they paste as text that fills its box. A
- * passage needs to wrap, and Markdown needs rendering, so both paste as a
- * Markdown text card. Returns the label as it will be stored, or null.
- */
 function readPastedLabel(text: string): string | null {
   const label = text.replace(/\r\n?/g, "\n").replace(/^\n+|\s+$/g, "");
   const lines = label.split("\n");
@@ -74,8 +68,6 @@ export function buildPastedTextNode(options: {
     version: textNodeDefinition.version,
     title: prettifyNodeKind(textNodeDefinition.kind),
     position: normalizeNodePosition(position),
-    // Paste-sizing: width + content only. Text-node height is intrinsic —
-    // the card reflows to the pasted content, so no height is persisted.
     size: {
       width: STUDIO_GRAPH_DEFAULT_NODE_WIDTH,
     },

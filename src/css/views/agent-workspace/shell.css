@@ -1,7 +1,3 @@
-/**
- * Agent workspace shell: mounted view host, root surface, typography, header,
- * viewport ownership, the run line under the composer, and the empty states.
- */
 
 .workspace-leaf-content[data-type="systemsculpt-chat-view"] > .view-content {
   padding: 0;
@@ -20,14 +16,11 @@
   font-size: var(--ss-text-base);
 }
 
-/* Placeholder copy is meaningful too (history search and approval answers). */
 .systemsculpt-agent-workspace :is(input, textarea)::placeholder {
   color: var(--ss-ink-muted);
   opacity: 1;
 }
 
-/* Keep action labels readable in both default themes without changing the
- * accent used for selection, focus or other plugin surfaces. */
 .systemsculpt-agent-workspace .ss-button--primary,
 .systemsculpt-agent-workspace .ss-button.mod-cta {
   background-color: var(--ss-agent-action);
@@ -40,7 +33,6 @@
   border-color: var(--ss-agent-action-hover);
 }
 
-/* Status ink is readable on its tint, not a white-on-status button fill. */
 .systemsculpt-agent-workspace .ss-button--danger:is(:hover, :active) {
   background-color: var(--ss-danger-tint);
   color: var(--ss-danger);
@@ -51,8 +43,6 @@
   color: var(--ss-warning);
 }
 
-/* Obsidian's button styles can override the browser's low-specificity hidden
-   rule. Keep every workspace disclosure genuinely absent when hidden. */
 .systemsculpt-agent-workspace [hidden] {
   display: none;
 }
@@ -69,8 +59,6 @@
   font-size: var(--ss-text-lg);
 }
 
-/* Obsidian's view header owns the title, History, New chat and More options.
- * This row stands in only where Obsidian hides that header. */
 .systemsculpt-agent-header {
   z-index: var(--ss-z-raised);
   display: none;
@@ -102,7 +90,6 @@
 }
 
 .systemsculpt-agent-header .systemsculpt-agent-title-button {
-  /* Override Obsidian's button flex layout so the text can ellipsize. */
   display: block;
   overflow: hidden;
   background: transparent;
@@ -130,7 +117,6 @@
   display: flex;
 }
 
-/* History's own New chat repeats the header's, except where the header is hidden. */
 .systemsculpt-agent-workspace:not(.is-host-header-hidden) [data-testid="history.new-chat"] {
   display: none;
 }
@@ -150,7 +136,6 @@
   min-height: 28px;
 }
 
-/* History replaces the conversation and the composer while it is open. */
 .systemsculpt-agent-workspace.is-history-open > :not(.systemsculpt-history-panel, .systemsculpt-agent-sr-only) {
   display: none;
 }
@@ -166,8 +151,6 @@
   white-space: nowrap;
 }
 
-/* Latest gets its own row above the variable-height composer, never on top
- * of the transcript text. */
 .systemsculpt-agent-transcript {
   position: relative;
   display: flex;
@@ -187,14 +170,10 @@
   scrollbar-gutter: stable both-edges;
 }
 
-/* Clear Obsidian's fixed mobile nav. */
 .ss-mobile-layout .systemsculpt-agent-workspace {
   padding-bottom: var(--ss-mobile-bottom-clearance);
 }
 
-/* Obsidian removes the floating navbar while the software keyboard is open
- * and already shrinks the app container. Do not reserve the hidden navbar a
- * second time in that state. */
 .ss-mobile-layout.ss-mobile-navbar-hidden .systemsculpt-agent-workspace {
   padding-bottom: var(--ss-space-2);
 }
@@ -209,10 +188,6 @@
   height: var(--ss-touch-target);
 }
 
-/* A landscape phone leaves only a single control row beneath Obsidian's
- * native header while the software keyboard is visible. The composer owns
- * that scarce row; secondary workspace chrome returns with the navbar.
- * Tablets have no floating navbar and keep the whole workspace. */
 @media (orientation: landscape) {
   .ss-mobile-layout.ss-mobile-navbar-suppressed .systemsculpt-agent-workspace {
     padding-bottom: 0;
@@ -226,9 +201,7 @@
   }
 }
 
-/* ── Run line: backend · mode · model or credits, under the composer ── */
 
-/* One row of controls: models may truncate; modes and balances stay readable. */
 .systemsculpt-agent-run-line {
   display: flex;
   flex-wrap: nowrap;
@@ -286,8 +259,6 @@
   white-space: nowrap;
 }
 
-/* A permission mode must not become "A…", nor a balance lose its units.
- * Allow labels to use the control's height, including larger interface fonts. */
 .systemsculpt-agent-run-segment.is-mode .systemsculpt-agent-run-label,
 .systemsculpt-agent-run-segment.is-detail:not([aria-haspopup]) .systemsculpt-agent-run-label {
   overflow: visible;
@@ -345,8 +316,6 @@
   animation: ss-spin 1s linear infinite;
 }
 
-/* Spec 4.1's narrow form ("Claude Code ▾", "gpt-6.1 ▾"), measured on the
- * view: a 380 px sidebar leaves the line about 350 px after padding. */
 @container ss-surface (max-width: 439px) {
   .systemsculpt-agent-run-line {
     column-gap: 0;
@@ -364,7 +333,6 @@
   }
 }
 
-/* Menu items carry a muted second line (Obsidian's menu, our spans). */
 .systemsculpt-agent-menu-title,
 .systemsculpt-agent-menu-description {
   display: block;
@@ -384,14 +352,12 @@
   white-space: normal;
 }
 
-/* ── Empty states (spec 3.1) ── */
 
 .systemsculpt-agent-empty {
   position: absolute;
   inset: 0;
   z-index: var(--ss-z-raised);
   display: grid;
-  /* Safe: in a short pane the block starts below the header with its inset and scrolls, never behind it. */
   place-items: safe center;
   min-height: 0;
   padding: var(--ss-space-4) var(--ss-space-3);
@@ -488,11 +454,6 @@
   white-space: nowrap;
 }
 
-/*
- * What a subscription adds (T-5585): a hairline under the starters, a quiet
- * title, one line per capability and one Subscribe link. Text starts on the
- * starters' label edge (border plus padding) so the column reads as one.
- */
 .systemsculpt-agent-pro {
   --ss-agent-pro-inset: calc(var(--ss-space-3) + 1px);
   display: grid;
@@ -537,7 +498,6 @@
 .systemsculpt-agent-pro .systemsculpt-agent-pro-icon {
   display: inline-flex;
   flex: none;
-  /* One line box tall, so the icon centres on the first line when a label wraps. */
   height: calc(var(--ss-text-base) * var(--ss-leading-tight));
   align-items: center;
   color: var(--ss-ink-muted);
@@ -564,12 +524,10 @@
   line-height: var(--ss-leading-tight);
 }
 
-/* The body takes the wheel so a short pane scrolls; the empty margin around it stays click-through. */
 .systemsculpt-agent-empty :where(.systemsculpt-agent-empty-body, button) {
   pointer-events: auto;
 }
 
-/* View-level banners (spec 4.2): message and its one action share a row. */
 .systemsculpt-agent-workspace > .systemsculpt-agent-banner:not([hidden]) {
   display: flex;
   flex-wrap: wrap;

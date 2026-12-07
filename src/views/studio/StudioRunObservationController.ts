@@ -39,14 +39,11 @@ export class StudioRunObservationController {
     const scope = active?.nodeIds || [...new Set(events.flatMap((event) => "nodeId" in event ? [event.nodeId] : []))];
     this.host.beginRun([...scope], active?.fromNodeId || null);
     this.host.setBusy(active != null);
-    // Restore presentation without replaying graph mutations or provider calls.
     for (const event of events) this.host.restoreEvent(event);
   }
 
   private apply(update: StudioRunUpdate): void {
     if (update.projectPath !== this.host.getProjectPath()) return;
-    // A live event supersedes any history read already in flight, including
-    // a run which both starts and finishes before that read returns.
     this.presentationRevision += 1;
     if (update.event.type === "run.started") {
       this.host.beginRun([...update.nodeIds], update.fromNodeId);

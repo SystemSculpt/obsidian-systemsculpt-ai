@@ -15,17 +15,14 @@ type SearchScan = Readonly<{
 }>;
 type Cursor = {
   q: string;
-  /** Index of the next snippet, compatible with existing search cursors. */
   o: number;
   s?: string;
-  /** Character offset within that snippet; result metadata has its own index. */
   c?: number;
   r?: number;
 };
 type Position = { o: number; c: number; r: number };
 type Scope = {
   paths: string[];
-  /** When paths cannot fit, these fields describe the full, unchanged scope. */
   total_paths?: number;
   paths_omitted?: number;
   signature?: string;
@@ -36,7 +33,6 @@ type SearchResponse = Omit<FormattedScoredResults, "results"> & {
   scope?: Scope;
   page: {
     tokensBudget: number;
-    /** Estimate for JSON.stringify(the entire response), including this field. */
     tokensUsed: number;
     bodyTokenBudget: number;
     next_cursor: string | null;
@@ -46,7 +42,6 @@ type SearchResponse = Omit<FormattedScoredResults, "results"> & {
     omitted_tokens: number;
     returned_results: number;
     omitted_results: number;
-    /** A fragment is exact text, not a shortened preview; the next cursor resumes it. */
     snippet_offset?: number;
     snippet_continues?: boolean;
   };
@@ -77,7 +72,6 @@ function decodeCursor(raw: string): Cursor {
   }
 }
 
-/** Do not split a Unicode character between two snippet pages. */
 function characterBoundary(text: string, end: number): number {
   const previous = text.charCodeAt(end - 1);
   const next = text.charCodeAt(end);
@@ -92,14 +86,6 @@ function recordOf(value: unknown): Record<string, unknown> | null {
     : null;
 }
 
-/**
- * Owns the complete serialized search page, not just a snippet allowance.
- * Results are page-local, snippets continue losslessly, and optional oversized
- * notices/metadata carry explicit omission markers. An atomic result/path that
- * cannot fit even without redundant metadata throws instead of losing a hit or
- * returning a cursor with no progress. Scope summaries always describe the full
- * requested scope, never a smaller set of searched paths.
- */
 export class SearchResponsePage {
   private readonly query: string;
   private readonly cursor: Cursor | null;
@@ -110,14 +96,12 @@ export class SearchResponsePage {
     if (typeof requestedTokens !== "number" || !Number.isFinite(requestedTokens)) {
       throw new Error("Search pageTokens must be a finite number.");
     }
-    // These are the existing search API bounds, not a new result limit.
     this.pageTokens = Math.max(512, Math.min(4096, requestedTokens));
     this.query = sha256HexFromBytesPortable(new TextEncoder().encode(request.queryId));
     if (request.cursor != null && (typeof request.cursor !== "string" || request.cursor.length > 4096)) {
       throw new Error("Search cursor must be a string no longer than 4096 characters.");
     }
     this.cursor = request.cursor ? decodeCursor(request.cursor) : null;
-    // Existing cursors used the full query instead of its compact digest.
     if (this.cursor && this.cursor.q !== this.query && this.cursor.q !== request.queryId) {
       throw new Error("Invalid search cursor for this query.");
     }
@@ -153,7 +137,6 @@ export class SearchResponsePage {
       scan.truncated ? `Results were truncated to stay within the ${FILESYSTEM_LIMITS.MAX_RESPONSE_CHARS} character response cap.` : "",
     ].filter(Boolean).join(" ");
     let pageNotice = notice ? NOTICE_OMITTED : "";
-    // A replaced scan cannot safely reuse indices into its old streams.
     const source = restarted ? null : this.cursor;
     let position: Position = { o: source?.o ?? 0, c: source?.c ?? 0, r: source?.r ?? 0 };
     this.validatePosition(position, scan);
@@ -204,7 +187,6 @@ export class SearchResponsePage {
           ? `...[omitted ${omittedTokens} tokens across ${remaining} matches]`
           : more ? "More search result metadata follows." : "",
       };
-      // The number's own serialized digits are part of the response budget.
       let measured = estimateTextTokens(JSON.stringify(response));
       while (response.page.tokensUsed !== measured) {
         response.page.tokensUsed = measured;
@@ -217,7 +199,6 @@ export class SearchResponsePage {
       return response.page.tokensUsed <= this.pageTokens
         && JSON.stringify(response).length <= FILESYSTEM_LIMITS.MAX_RESPONSE_CHARS;
     };
-    // Return the longest prefix that fits with its real continuation cursor.
     const prefixEnd = (text: string, offset: number, tryEnd: (end: number) => boolean): number => {
       let low = offset + 1;
       let high = text.length - 1;
@@ -262,14 +243,12 @@ export class SearchResponsePage {
         const result = scan.results.results[position.r];
         const next = { ...position, r: position.r + 1 };
         results.push(result);
-        // Reserve actual snippet progress before filling the page with metadata.
         let accepted = withMinimumSnippet(next);
         if (!accepted && summarizeScope()) accepted = withMinimumSnippet(next);
         if (!accepted) {
           results[results.length - 1] = compactResult(result);
           accepted = withMinimumSnippet(next);
         }
-        // A long atomic path can require a metadata-only page. Never skip it.
         if (!accepted && !progressed) accepted = fits(next);
         if (accepted) {
           position = next;
@@ -316,7 +295,6 @@ export class SearchResponsePage {
         break;
       }
     }
-    // Optional diagnostics use only space left after real result/snippet progress.
     if (notice) {
       pageNotice = notice;
       if (!fits(position)) {
@@ -348,7 +326,6 @@ export class SearchResponsePage {
       metaInfo = [...restartMetadata, ...keptMetadata, metadataMarker(metadata.length - index)];
       break;
     }
-    // Every returned cursor advances a result or a snippet character/index.
     if (hasMore(position) && position.o === start.o && position.c === start.c && position.r === start.r) {
       throw new Error("Search response cannot make progress within this page's token or character budget.");
     }

@@ -5,7 +5,6 @@ import { sha256HexFromBytes } from "../utils/sha256";
 type AttachmentFingerprint = Readonly<{ sha256: string; byteLength: number }>;
 const fingerprints = new WeakMap<MultiPartContent, Promise<AttachmentFingerprint>>();
 
-/** Only locally hashed, immutable payloads can bypass a later digest. Never trust a saved ID/ref. */
 export function cachedAttachmentFingerprint(part: MultiPartContent): Promise<AttachmentFingerprint> | undefined {
   return fingerprints.get(part);
 }
@@ -14,7 +13,6 @@ export function hashAttachmentPart(part: MultiPartContent): Promise<AttachmentFi
   return fingerprintPart(part, () => attachmentPartPayloadBytes(part));
 }
 
-/** Persistence hashes the exact snapshot it writes, decoding an image only once. */
 export async function prepareAttachmentPayload(part: MultiPartContent): Promise<Readonly<{
   bytes: Uint8Array;
   fingerprint: AttachmentFingerprint;
@@ -103,7 +101,6 @@ function createImageAttachmentPart(mimeType: string, bytes: Uint8Array): MultiPa
   });
 }
 
-/** Hash the selected bytes without decoding the data URL we just created. */
 export async function createHashedImageAttachmentPart(mimeType: string, bytes: Uint8Array): Promise<MultiPartContent> {
   const part = createImageAttachmentPart(mimeType, bytes);
   await fingerprintPart(part, () => bytes);

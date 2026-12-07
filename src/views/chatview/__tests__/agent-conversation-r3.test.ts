@@ -73,7 +73,6 @@ describe("R3 conversation semantics", () => {
       const buttons = parent.querySelectorAll(".systemsculpt-agent-message-actions button").length;
       expect(buttons).toBeGreaterThan(0);
       expect(icons()).toBe(deferred ? 0 : buttons);
-      // Every action keeps its accessible name before its icon is drawn.
       for (const button of parent.querySelectorAll(".systemsculpt-agent-message-actions button")) {
         expect(button.getAttribute("aria-label")).toBeTruthy();
       }

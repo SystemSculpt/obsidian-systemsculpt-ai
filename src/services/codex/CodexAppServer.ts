@@ -6,9 +6,7 @@ export type CodexJson = Record<string, unknown>;
 export type CodexConnection = {
   request: (method: string, params: CodexJson) => Promise<CodexJson>;
   close: () => void;
-  /** Mark a retained chat connection idle between turns. */
   idle?: () => void;
-  /** Resolves after this caller's threads and pending approvals have detached. */
   closed: Promise<void>;
 };
 type Callbacks = {
@@ -23,11 +21,9 @@ type SessionClient = { threads: Set<string>; busy: boolean; alive: () => boolean
 let session: CodexAppServerSession | undefined;
 let pluginLifetime = new AbortController();
 
-/** Re-enable native connections when this plugin instance loads again. */
 export function startCodexSession(): void { if (pluginLifetime.signal.aborted) pluginLifetime = new AbortController(); }
 
 type CodexLaunch = Awaited<ReturnType<typeof resolveCodexLaunchOptions>>;
-/** Largest single app-server line Chat reads before treating the connection as broken. */
 const CODEX_MAX_MESSAGE_CHARS = 64 * 1024 * 1024;
 const launchKey = (launch: CodexLaunch) => JSON.stringify([launch.binary, launch.home, launch.codexHome, launch.environment]);
 function abortable<T>(operation: Promise<T>, signals: readonly AbortSignal[], error: () => Error = () => new Error('Codex run canceled.')): Promise<T> {
@@ -40,7 +36,6 @@ function abortable<T>(operation: Promise<T>, signals: readonly AbortSignal[], er
   });
 }
 
-/** One native process for this plugin session; callers own threads, never the process. */
 export async function connectCodex(workingDirectory: string, signal: AbortSignal, callbacks: Callbacks, refresh = false): Promise<CodexConnection> {
   const lifetime = pluginLifetime.signal;
   if (signal.aborted || lifetime.aborted) throw new Error('Codex run canceled.');
@@ -58,7 +53,6 @@ export async function connectCodex(workingDirectory: string, signal: AbortSignal
   return session.connect(signal, callbacks);
 }
 
-/** Plugin unload drains the shared process even when only a cached picker used it. */
 export async function disposeCodexSession(): Promise<void> { pluginLifetime.abort(); await session?.stop(); }
 
 class CodexAppServerSession {
@@ -99,7 +93,7 @@ class CodexAppServerSession {
     const lifetime = new AbortController();
     const reject = (error: Error) => {
       endingError = error; lifetime.abort();
-      try { callbacks.error(error); } catch { /* A caller's presentation must not break another native thread. */ }
+      try { callbacks.error(error); } catch {}
     };
     let transport: AppServerConnection | undefined;
     const mutations = new Set<Promise<CodexJson>>(), turns = new Map<string, string>(), interrupted = new Set<string>();
@@ -112,7 +106,6 @@ class CodexAppServerSession {
     } };
     const finish = (error: Error) => {
       if (ended) return;
-      // Start native interruption before withdrawing this client's ability to send requests.
       const wasBusy = client.busy;
       let interruption: Promise<void>;
       try { interruption = wasBusy ? Promise.resolve(callbacks.abort?.()) : Promise.resolve(); } catch (cause) { interruption = Promise.reject(cause instanceof Error ? cause : new Error(String(cause))); }
@@ -123,7 +116,6 @@ class CodexAppServerSession {
       transport?.withdraw(client.threads);
       ended = true; signal.removeEventListener('abort', abort); reject(error);
       if (!transport) {
-        // This caller cannot own a thread before the shared handshake completes.
         this.clients.delete(client); release();
         if (!this.clients.size) void this.stop();
         return;
@@ -136,7 +128,6 @@ class CodexAppServerSession {
           if (wasBusy) await Promise.all([...turns].filter(([, turnId]) => !interrupted.has(turnId)).map(([threadId, turnId]) => connection.request('turn/interrupt', { threadId, turnId })));
           if (!this.stopped) await Promise.all([...client.threads].map(threadId => connection.request('thread/unsubscribe', { threadId }).catch(() => {})));
         } catch {
-          // An unconfirmed stop cannot release a still-executing native turn to another caller.
           connection.close(); await connection.closed;
         }
       }).catch(() => {}).finally(() => { this.clients.delete(client); release(); this.scheduleIdle(); });
@@ -156,14 +147,12 @@ class CodexAppServerSession {
           if (method === 'turn/interrupt' && typeof params.turnId === 'string') interrupted.add(params.turnId);
           const response = connection.request(method, params).then(result => {
             if ((method === 'thread/start' || method === 'thread/resume') && isRecord(result.thread) && typeof result.thread.id === 'string') client.threads.add(result.thread.id);
-            // Own the turn before handing the response through any caller's await chain.
             if (method === 'turn/start' && typeof params.threadId === 'string' && isRecord(result.turn) && typeof result.turn.id === 'string') turns.set(params.threadId, result.turn.id);
             return result;
           });
           if (method === 'thread/start' || method === 'thread/resume' || method === 'turn/start') {
             mutations.add(response); void response.finally(() => mutations.delete(response)).catch(() => {});
           }
-          // A cancellation still waits for native interruption, not its own rejected caller race.
           return method === 'turn/interrupt' ? response : abortable(response, [lifetime.signal], () => endingError);
         },
         idle: () => { client.busy = false; this.scheduleIdle(); },
@@ -178,7 +167,6 @@ class CodexAppServerSession {
     this.clearIdle();
     if (this.stopped || [...this.clients].some(client => client.busy)) return;
     if (this.retiring) { void this.stop(); return; }
-    // Reuse the catalog's existing cache window; active turns and waiting tools never expire.
     this.idleTimer = window.setTimeout(() => { void this.stop(); }, 60_000);
   }
   private fail(error: Error): void {
@@ -198,19 +186,16 @@ class CodexAppServerSession {
   }
 }
 
-/** A bounded JSON-RPC connection to the installed CLI, with its existing auth/config. */
 async function startCodex(launch: CodexLaunch, signal: AbortSignal, callbacks: Callbacks): Promise<AppServerConnection> {
   if (signal.aborted) throw new Error('Codex run canceled.');
   const childProcess = await desktopHost.childProcess();
   const command = await resolveLocalAgentCommand(launch.binary, ['app-server'], launch.environment, launch.home);
   if (signal.aborted) throw new Error('Codex run canceled.');
-  // Start the transport from home; thread/start and thread/resume own the task cwd.
-  // Some macOS application hosts stall CLI initialization in Documents subfolders.
   const processGroup = desktopHost.supportsProcessGroups?.() ?? false;
   const child = childProcess.spawn(command.binary, command.args, { cwd: launch.home, env: launch.environment, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, shell: false, detached: processGroup });
   const forceStop = () => {
-    if (processGroup && child.pid) { try { desktopHost.killProcessGroup(child.pid); return; } catch { /* Fall back to the owned child if its group already exited. */ } }
-    try { child.kill('SIGKILL'); } catch { /* Already exited. */ }
+    if (processGroup && child.pid) { try { desktopHost.killProcessGroup(child.pid); return; } catch {} }
+    try { child.kill('SIGKILL'); } catch {}
   };
   let killTimer: number | undefined;
   let release!: () => void;
@@ -238,7 +223,6 @@ async function startCodex(launch: CodexLaunch, signal: AbortSignal, callbacks: C
   };
   const abort = () => {
     withdrawQuestions();
-    // Give native interruption a chance to stop its command processes before closing stdio.
     const timer = window.setTimeout(() => stop(new Error('Codex run canceled.')), 5000);
     void Promise.resolve().then(() => callbacks.abort?.()).catch(() => {}).finally(() => { window.clearTimeout(timer); stop(new Error('Codex run canceled.')); });
   };
@@ -247,7 +231,7 @@ async function startCodex(launch: CodexLaunch, signal: AbortSignal, callbacks: C
   child.on('exit', () => stop(new Error(`Codex connection closed before completion.${stderr ? ` ${stderr.slice(-2000)}` : ''}`)));
   child.on('close', () => {
     stop(new Error('Codex connection closed.')); window.clearTimeout(killTimer);
-    if (processGroup && child.pid) { try { desktopHost.killProcessGroup(child.pid); } catch { /* No surviving helpers. */ } }
+    if (processGroup && child.pid) { try { desktopHost.killProcessGroup(child.pid); } catch {} }
     release();
   });
   child.stdin.on('error', error => stop(error));
@@ -277,7 +261,6 @@ async function startCodex(launch: CodexLaunch, signal: AbortSignal, callbacks: C
         questions.delete(id); write({ id, error: { code: -32601, message: error instanceof Error ? error.message : 'Unsupported client request.' } });
       });
     } else {
-      // Codex 0.162.1 withdraws client requests with serverRequest/resolved.
       if (method === 'serverRequest/resolved' && (typeof params.requestId === 'string' || typeof params.requestId === 'number')) {
         const question = questions.get(params.requestId);
         if (question && question.threadId === params.threadId) { questions.delete(params.requestId); question.controller.abort(); }
@@ -289,7 +272,6 @@ async function startCodex(launch: CodexLaunch, signal: AbortSignal, callbacks: C
     }
   };
   child.stdout.on('data', (chunk: string) => {
-    // A long line (a generated image arrives inline as base64) is scanned once, not on every chunk.
     const scanned = buffer.length;
     buffer += chunk;
     if (buffer.length > CODEX_MAX_MESSAGE_CHARS) { stop(new Error('Codex protocol message exceeded 64 MiB.')); return; }

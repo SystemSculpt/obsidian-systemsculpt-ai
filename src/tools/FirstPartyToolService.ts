@@ -74,7 +74,6 @@ export class FirstPartyToolService {
   }
 
   setVaultRoot(root: string | null, aliases: string[] = []): void {
-    // Tool mapping distinguishes an explicit vault root from disabled mapping.
     this.vaultRoot = root ? normalizeVaultRelativePath(root) || "/" : null;
     this.vaultRootAliases = (Array.isArray(aliases) ? aliases : [])
       .map((alias) => normalizeVaultRelativePath(alias))
@@ -90,7 +89,6 @@ export class FirstPartyToolService {
   ): Promise<unknown> {
     if (systemSculptToolName(toolName)) {
       const result = await systemSculptToolService(this.plugin).call(toolName, args, signal ?? new AbortController().signal, callId);
-      // The hosted result keeps the same marker Chat reads back from native tool output.
       return JSON.parse(encodeSystemSculptToolResult(result)) as unknown;
     }
     switch (toolName) {
@@ -101,9 +99,6 @@ export class FirstPartyToolService {
       case "edit": {
         const { diff, appliedCount, requestedCount, skipped } =
           await this.fileOps.editFile(args as EditFileParams);
-        // Honest reporting (BUG-02): success is false when nothing applied, so a
-        // mistyped find-string under strict:false can no longer masquerade as a
-        // successful edit. appliedCount/skipped let the caller retry the misses.
         return {
           path: (args as EditFileParams).path,
           success: appliedCount > 0,

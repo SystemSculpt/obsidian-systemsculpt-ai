@@ -89,7 +89,6 @@ describe("Setup tab SystemSculpt-only layout", () => {
     document.body.innerHTML = "";
     app = new App();
     windowOpenSpy = jest.spyOn(window, "open").mockImplementation(() => null);
-    // External opens click a synthetic anchor when Electron is unavailable.
     anchorHrefs = [];
     anchorClickSpy = jest
       .spyOn(HTMLAnchorElement.prototype, "click")
@@ -516,8 +515,6 @@ describe("Setup tab SystemSculpt-only layout", () => {
     expect(plugin.getSettingsManager().updateSettings).toHaveBeenCalledWith({ licenseKey: "skss-replacement" });
     expect(plugin.getSettingsManager().updateSettings).toHaveBeenCalledTimes(1);
     expect(plugin.getLicenseManager().validateLicenseKeyDetailed).toHaveBeenCalledWith();
-    // The button's "Working..." state is the progress; the re-rendered
-    // account row is the result.
     expect(mockedNotice).not.toHaveBeenCalled();
     expect(tab.refreshAccountSection).toHaveBeenCalledTimes(1);
   });
@@ -753,7 +750,6 @@ describe("Setup tab SystemSculpt-only layout", () => {
     expect(buyCreditsButton).toBeTruthy();
     (buyCreditsButton as HTMLButtonElement).click();
 
-    // Only the safe fallback opens — the rejected URL never surfaces.
     expect(anchorHrefs).toEqual(["https://systemsculpt.com/pricing?utm_source=obsidian-plugin&utm_medium=account&utm_campaign=upgrade"]);
     expect(window.open).not.toHaveBeenCalled();
   });

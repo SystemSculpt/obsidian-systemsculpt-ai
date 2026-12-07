@@ -17,7 +17,6 @@ type BootstrapOptions = Readonly<{
   requestClient: Pick<PlatformRequestClient, 'request'>;
 }>;
 
-/** One licensed, bounded, identity-bound exchange; ticket caching belongs to the transport. */
 export async function requestAgentBootstrap(options: BootstrapOptions, presentation: 'chat' | 'context' = 'chat'): Promise<ThinAgentBootstrapResponse> {
   const request = parseThinAgentBootstrapRequest(options.bootstrapRequest());
   const response = await options.requestClient.request({

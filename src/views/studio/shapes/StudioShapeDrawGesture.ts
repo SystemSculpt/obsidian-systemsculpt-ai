@@ -4,12 +4,6 @@ import { buildStudioShapeOutline } from "./StudioShapeOutline";
 import { resolveStudioGraphSafeZoom } from "../../../studio/StudioNodeGeometry";
 import type { StudioShapeKind } from "../../../studio/types";
 
-/**
- * Freeform shape drawing (tldraw parity): with a shape tool armed, a canvas
- * drag paints a live preview and commits the drawn bounds on release. A tap
- * (no meaningful drag) falls back to the kind's default size at that point,
- * so a click still produces a usable shape.
- */
 
 const STUDIO_SHAPE_DRAW_TAP_SLOP_PX = 6;
 
@@ -69,8 +63,6 @@ export function startStudioShapeDrawGesture(options: StudioShapeDrawGestureOptio
 
   const previewEl = canvasEl.createDiv({ cls: "ss-studio-shape-draw-preview" });
   previewEl.dataset.shape = shape;
-  // The preview draws the kind's real outline, so a diamond never previews as
-  // the box it was dragged from.
   const previewOutline = createStudioSvgElement(previewEl, "svg");
   previewOutline.setAttribute("class", "ss-studio-shape-draw-preview-outline");
   previewEl.appendChild(previewOutline);
@@ -144,8 +136,6 @@ export function startStudioShapeDrawGesture(options: StudioShapeDrawGestureOptio
       });
       return;
     }
-    // A drawn box smaller than the shape minimum keeps its drawn origin and
-    // grows to the minimum rather than collapsing to nothing.
     onCommit({
       x: currentRect.x,
       y: currentRect.y,
@@ -166,7 +156,6 @@ export function startStudioShapeDrawGesture(options: StudioShapeDrawGestureOptio
     event: startEvent,
     onMove,
     onFinish: event => event?.type === "pointerup" ? onEnd(event) : cancel(true),
-    // Tool switches and view teardown own their next render and tool state.
     onCancel: reason => cancel(reason !== "dispose"),
   });
 }

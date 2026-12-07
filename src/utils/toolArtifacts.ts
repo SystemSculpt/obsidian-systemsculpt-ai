@@ -33,7 +33,6 @@ function collectNestedPaths(
   }
 }
 
-/** Return the bounded set of vault files created, read, edited, moved, or opened by a tool. */
 export function collectToolArtifactPaths(
   toolName: string,
   input: Record<string, unknown>,
@@ -50,7 +49,6 @@ export function collectToolArtifactPaths(
   return [...paths].slice(0, maxPaths);
 }
 
-/** Return only files that a mixed-result tool explicitly reports as successful. */
 export function collectSuccessfulToolArtifactPaths(
   toolName: string,
   result: unknown,

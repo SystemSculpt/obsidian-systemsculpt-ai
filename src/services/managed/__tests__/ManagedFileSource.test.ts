@@ -14,7 +14,6 @@ function fakeFile(sizeBytes: number) {
     sizeBytes,
     release,
     readSlice: async (start: number, end: number) => {
-      // No backing file-sized buffer exists; bytes are synthesized on demand.
       if (end - start > MiB) throw new Error("Unbounded source read");
       readBytes += end - start;
       largestRead = Math.max(largestRead, end - start);

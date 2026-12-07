@@ -1,6 +1,3 @@
-/* ------------------------------------------------------------------ *
- * Media model picker trigger and rich catalog modal
- * ------------------------------------------------------------------ */
 .ss-studio-media-model-picker-trigger {
   display: flex;
   align-items: center;
@@ -60,10 +57,6 @@
   min-width: 0;
 }
 
-/* Sort chips and model cards are <button>s: Obsidian's global button rules
-   (fixed height, nowrap, interactive background, input shadow) must be reset
-   or card content collapses and text spills across the grid. The parent-class
-   scope outranks button:not(.clickable-icon) and common theme button rules. */
 .ss-studio-media-model-picker-sortbar .ss-studio-media-model-picker-sort-chip {
   appearance: none;
   height: auto;
@@ -113,8 +106,6 @@
   padding: 0 var(--ss-space-5) var(--ss-space-5);
 }
 
-/* Release months span the whole card grid, so a section always starts its
-   own row instead of sitting in a column beside the cards it labels. */
 .ss-studio-media-model-picker-group {
   grid-column: 1 / -1;
   display: flex;
@@ -142,7 +133,6 @@
   font-size: var(--ss-text-xs);
 }
 
-/* The star sits beside the card so the card stays one real button. */
 .ss-studio-media-model-picker-card-shell {
   display: flex;
   align-items: flex-start;

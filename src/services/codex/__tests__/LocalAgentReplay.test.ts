@@ -19,7 +19,6 @@ jest.mock('../LocalCodexClient', () => {
 jest.mock('../CodexExecutionSettings', () => ({ localAgentChatDirectory: async () => '/vault' }));
 jest.mock('../CodexThreadLocator', () => ({ CodexThreadLocator: jest.fn() }));
 
-/** The prompt check in LocalAgentChatSession. */
 const INPUT_LIMIT = 256_000;
 const output = (turn: number) => `TOOL-OUTPUT-${turn} ${'file body '.repeat(1_500)}`;
 const written = (turn: number) => `WRITTEN-INPUT-${turn} ${'new text '.repeat(500)}`;
@@ -43,7 +42,6 @@ const codexTurn: Turn = async (callbacks, turn) => {
   return `Reading note ${turn}.\n\nSummary ${turn} is saved.`;
 };
 
-/** One chat as AgentChatView drives it: one native session, a saved transcript, and the fork prefix it hands over. */
 function chat(agent: Agent, turn: Turn) {
   const threads = new Map<string, string>();
   (CodexThreadLocator as jest.Mock).mockImplementation(() => ({ read: async (id: string) => threads.get(id), write: async (id: string, thread: string) => { threads.set(id, thread); } }));
@@ -63,7 +61,6 @@ function chat(agent: Agent, turn: Turn) {
     messages.push({ role: 'user', content: text, message_id: id });
     return session.start({ conversationId, turnId: id, message: { id, role: 'user', parts: [{ type: 'text', text }] } });
   };
-  /** Retry and edits resend one user message into a new conversation, after the messages before it. */
   const resend = (index: number, text: string, history: readonly ChatMessage[] = messages) => {
     prefix = history.slice(0, index).map(message => ({ ...message }));
     session.disconnect();
@@ -144,7 +141,6 @@ describe.each(['claude', 'codex'] as const)('a 40-turn %s chat with large tool o
   it('retries the failed last turn in a new native session with a transcript that holds no tool output', async () => {
     const current = await longChat();
     const before = current.messages.findIndex(message => message.message_id === 'user_40');
-    // The replaced JSON replay could not retry this chat.
     expect(JSON.stringify(current.messages.slice(0, before)).length).toBeGreaterThan(INPUT_LIMIT);
 
     await expect(current.resend(before, 'Question 40')).resolves.toMatchObject({ kind: 'completed' });

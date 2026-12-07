@@ -1,35 +1,18 @@
-/* ------------------------------------------------------------------ *
- * Image generation — the prompt IS the card's content; the remaining
- * settings sit under it in the same always-visible config grid.
- * ------------------------------------------------------------------ */
 .ss-studio-node-card[data-node-kind="studio.image_generation"]
   .ss-studio-node-inline-config-field--prompt
   .ss-studio-node-inline-config-textarea {
   min-height: calc(5lh + 2 * (var(--ss-space-2) - 1px));
 }
 
-/* Model names are long; the model spans both columns so the name and its
-   price stay readable. Quality, aspect, background and count pair below. */
 .ss-studio-node-card[data-node-kind="studio.image_generation"]
   .ss-studio-node-inline-config-field--model {
   grid-column: 1 / -1;
 }
 
-/* ------------------------------------------------------------------ *
- * Media layout (data-chrome-layout="media") — media nodes whose card
- * IS the media. The card carries the image/video plus its actions:
- *   - image actions live in an in-flow toolbar below the image, never over it
- *   - video actions stay in a top overlay so native playback controls remain free
- *   - port pins stay centered on the media content, not the image toolbar
- *   - status badge inside the top-left corner, only while active/failed
- *
- * Gesture ownership lives in StudioMediaNodeActionBar.ts.
- * ------------------------------------------------------------------ */
 .ss-studio-node-card[data-chrome-layout="media"] {
   display: flex;
   flex-direction: column;
   padding: 0;
-  /* No `paint` containment: the edge port pins straddle the card box. */
   contain: layout style;
 }
 
@@ -58,7 +41,6 @@
   background-color: var(--ss-surface-1);
   border-top: 1px solid var(--ss-line);
   border-radius: 0 0 calc(var(--ss-radius-lg) - 1px) calc(var(--ss-radius-lg) - 1px);
-  /* Control surface, not a drag surface — never show the grab hand. */
   cursor: default;
 }
 
@@ -123,7 +105,6 @@
   color: var(--ss-line-on-media);
 }
 
-/* Ports: pins float centered on the side edges; labels stay in tooltips. */
 .ss-studio-node-card[data-chrome-layout="media"] .ss-studio-node-ports {
   position: absolute;
   inset: 0;
@@ -157,8 +138,6 @@
   box-shadow: var(--ss-elevation-1);
 }
 
-/* Activity: a quiet chip inside the top-left corner of the media; only live
- * and failed phases surface at all (see activity.css for the row itself). */
 .ss-studio-node-card[data-chrome-layout="media"] .ss-studio-node-activity {
   position: absolute;
   top: var(--ss-space-2);
@@ -174,12 +153,6 @@
   display: none;
 }
 
-/* Resize frame: four edge strips + four corner zones (tldraw-style).
- * Hit-zone geometry (sizes, carving around corners) is declared as data in
- * StudioGraphNodeResizeFrame.ts and applied inline; this block owns cursors,
- * stacking, and the corner affordance visuals. Zones sit BELOW ports and the
- * text toolbar (z-index 3 vs 4) so port pins keep winning connection drags
- * where the strips graze their hit areas. */
 .ss-studio-node-resize-zone {
   position: absolute;
   z-index: 3;
@@ -217,8 +190,6 @@
   cursor: nesw-resize;
 }
 
-/* Corner affordance: a small square reveals on hover/selection while edge
- * strips remain invisible hit areas. */
 .ss-studio-node-resize-zone.is-corner::after,
 .ss-studio-selection-resize-zone.is-corner::after {
   content: "";
@@ -237,10 +208,6 @@
   opacity: 1;
 }
 
-/* Multi-select resize frame: ONE bounds box around a 2+ selection with the
- * same 8-zone affordances; dragging scales the whole selection as a group
- * (tldraw parity). Lives inside the zoomed canvas, so it is positioned in
- * canvas-space coordinates by StudioGraphSelectionResizeController. */
 .ss-studio-selection-resize-frame {
   position: absolute;
   z-index: 4;
@@ -259,19 +226,14 @@
   pointer-events: auto;
 }
 
-/* The group frame owns the resize affordance while it is up: per-node
- * zones hide so the two frames can never fight over the same drag. */
 .ss-studio-graph-canvas.is-multi-select-active .ss-studio-node-resize-zone {
   display: none;
 }
 
-/* Selection-frame corners are always visible while the frame is shown —
- * the frame itself only exists for an active multi-selection. */
 .ss-studio-selection-resize-frame.is-visible .ss-studio-selection-resize-zone.is-corner::after {
   opacity: 1;
 }
 
-/* Node-kind sizing */
 .ss-studio-node-card[data-node-kind="studio.terminal"] {
   min-height: 320px;
   display: flex;

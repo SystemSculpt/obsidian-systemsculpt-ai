@@ -8,11 +8,6 @@ import {
 
 const CURRENT_SECRET_KEYS = ["licenseKey"] as const;
 
-/**
- * Backups never carry retired provider credentials or configuration. This is
- * intentionally repeated on restore so an old or hand-edited backup cannot
- * reintroduce a removed secret before schema migration runs.
- */
 function removeRetiredSettings(settings: Record<string, unknown>): void {
   delete settings.managedDisclosureAcceptance;
   delete settings.lastValidated;
@@ -42,7 +37,6 @@ export function applyCurrentSecretsToBackup<T extends Record<string, unknown>>(
   for (const key of CURRENT_SECRET_KEYS) {
     merged[key] = typeof currentSettings[key] === "string" ? currentSettings[key] : "";
   }
-  // The iOS link belongs to the retained account, not the backup's account.
   merged.phoneCapturesLinked = currentSettings.phoneCapturesLinked === true;
   removeRetiredSettings(merged);
   return merged as T;

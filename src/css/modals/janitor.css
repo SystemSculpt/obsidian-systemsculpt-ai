@@ -1,7 +1,3 @@
-/**
- * Janitor modal — sectioned vault-cleanup dashboard.
- * Root: `.ss-janitor-modal.ss-modal--large` (JanitorModal.ts).
- */
 
 .ss-janitor-modal .ss-modal__content {
   overflow-y: auto;
@@ -47,7 +43,6 @@
   padding: var(--ss-space-5);
 }
 
-/* Canonical presentation states */
 .ss-janitor-loading {
   justify-content: center;
   margin: auto;
@@ -70,7 +65,6 @@
   width: 100%;
 }
 
-/* Stats */
 .ss-janitor-stats {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -108,7 +102,6 @@
   text-transform: uppercase;
 }
 
-/* Actions */
 .ss-janitor-actions {
   display: flex;
   justify-content: flex-end;
@@ -120,8 +113,6 @@
   min-width: 140px;
 }
 
-/* Confirmation preview: the modal's scrollable content keeps the header's
- * inset, so rows align with the title; hairlines between rows, no box. */
 .ss-janitor-preview {
   display: flex;
   flex-direction: column;
@@ -175,14 +166,12 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Starts under the paths, past the row icon and its gap. */
 .ss-janitor-preview-more {
   padding: var(--ss-space-2) 0 var(--ss-space-2) calc(var(--ss-icon-size) + var(--ss-space-3));
   font-size: var(--ss-text-sm);
   color: var(--ss-ink-muted);
 }
 
-/* Respond to the modal, not the app window. */
 @container ss-surface (max-width: 520px) {
   .ss-janitor-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));

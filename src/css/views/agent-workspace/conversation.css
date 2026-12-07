@@ -1,7 +1,3 @@
-/**
- * Agent workspace conversation: turn layout, user bubbles, attachments, and
- * message action affordances.
- */
 
 .systemsculpt-agent-conversation {
   display: flex;
@@ -57,7 +53,6 @@
 }
 
 .systemsculpt-agent-turn.is-user .systemsculpt-agent-turn-body {
-  /* No one-word last line in a request bubble. */
   text-wrap: pretty;
   padding: var(--ss-space-3) var(--ss-space-4);
   border: none;
@@ -191,8 +186,6 @@
   margin-bottom: 0;
 }
 
-/* No one-word last lines in finished replies, or in text a later step already
- * follows; only the text still growing keeps plain wrap so read lines never reflow. */
 .systemsculpt-agent-part.is-text:not(.is-streaming) :is(p, li),
 .systemsculpt-agent-part.is-text.is-streaming:not(:last-child) :is(p, li) {
   text-wrap: pretty;
@@ -244,8 +237,6 @@
   opacity: 1;
 }
 
-/* Touch has no hover: the row stays visible and only its icons dim, so the
- * muted duration text keeps full text contrast (4.5:1) in both themes. */
 @media (pointer: coarse) {
   .systemsculpt-agent-message-actions {
     opacity: 1;
@@ -281,8 +272,6 @@
 
 .systemsculpt-agent-turn-changes a { color: var(--ss-ink-muted); }
 
-/* Images and videos a SystemSculpt tool saved this turn. */
-/* An image the reply embeds itself sits at the same size as generated media. */
 .systemsculpt-agent-part.is-text img {
   display: block;
   width: auto;
@@ -316,7 +305,6 @@
   flex-direction: column;
   gap: var(--ss-space-1);
   width: fit-content;
-  /* Before a lazy image loads, the caption still has room for its name. */
   min-width: min(100%, 12rem);
   max-width: 100%;
   margin: 0;
@@ -356,7 +344,6 @@ video.systemsculpt-agent-media-frame {
 }
 
 .systemsculpt-agent-media-caption {
-  /* Follows the frame's width instead of widening it; a long name ends in an ellipsis on one line. */
   width: 0;
   min-width: 100%;
   overflow: hidden;
@@ -395,9 +382,6 @@ video.systemsculpt-agent-media-frame {
   font-size: var(--ss-text-base);
 }
 
-/* A generation and its result share one frame at the requested shape, so the
-   image or video lands in place (T-5955). TS writes --ss-media-ratio (width
-   over height) and --ss-media-progress (0-1, only with a server estimate). */
 .systemsculpt-agent-media.has-ratio {
   width: min(100%, calc(28rem * var(--ss-media-ratio)));
   min-width: 0;
@@ -423,7 +407,6 @@ video.systemsculpt-agent-media-frame {
   object-fit: contain;
 }
 
-/* An asked-for shape holds even if the file comes back another one: shown whole, never cropped. */
 .systemsculpt-agent-media.has-ratio[data-ratio="fixed"] .systemsculpt-agent-media-frame {
   height: 100%;
   object-fit: contain;
@@ -455,7 +438,6 @@ video.systemsculpt-agent-media-frame {
   isolation: isolate;
 }
 
-/* A soft band of light that sweeps across while the file is made. */
 .ss-media-pending-sheen {
   position: absolute;
   inset: 0;
@@ -479,7 +461,6 @@ video.systemsculpt-agent-media-frame {
   animation: ss-shimmer calc(var(--ss-dur-slow) * 7) var(--ss-ease) infinite;
 }
 
-/* Tiles in a grid sweep one after another, not in lockstep. */
 .systemsculpt-agent-media.is-pending:nth-child(2n) .ss-media-pending-sheen::before {
   animation-delay: calc(var(--ss-dur-slow) * 1);
 }
@@ -502,7 +483,6 @@ video.systemsculpt-agent-media-frame {
   animation: none;
 }
 
-/* Decorative glyph: quieter than the label, so the tile reads as a frame first. */
 .ss-media-pending-icon svg {
   width: var(--ss-space-8);
   height: var(--ss-space-8);
@@ -539,8 +519,6 @@ video.systemsculpt-agent-media-frame {
   font-variant-numeric: tabular-nums;
 }
 
-/* Thin progress line on the frame's bottom edge: the server's usual time
-   when it gives one, otherwise a travelling sliver. */
 .ss-media-pending-bar {
   position: absolute;
   right: 0;
@@ -565,7 +543,6 @@ video.systemsculpt-agent-media-frame {
   transition: width var(--ss-dur-slow) var(--ss-ease-out);
 }
 
-/* Without motion an unknown-length bar would sit still and read as a percentage. */
 .systemsculpt-agent-workspace.is-reduced-motion .systemsculpt-agent-media:not(.is-estimated) .ss-media-pending-fill {
   visibility: hidden;
 }
@@ -580,7 +557,6 @@ video.systemsculpt-agent-media-frame {
   white-space: nowrap;
 }
 
-/* The failure keeps the frame; the reason is the headline. */
 .systemsculpt-agent-media.is-failed .ss-media-pending-frame {
   justify-content: center;
   align-items: center;
@@ -610,7 +586,6 @@ video.systemsculpt-agent-media-frame {
   overflow-wrap: anywhere;
 }
 
-/* A Studio run has no known shape: one slim row across the grid. */
 .systemsculpt-agent-media.is-pending[data-kind="workflow"] {
   grid-column: 1 / -1;
   width: 100%;
@@ -691,8 +666,6 @@ video.systemsculpt-agent-media-frame {
   max-width: 100%;
 }
 
-/* Embedded files in an answer open in the vault (T-5956): images on click,
-   PDFs, audio and video through the file name under their player. */
 .systemsculpt-agent-conversation .internal-embed.image-embed img {
   cursor: zoom-in;
 }
@@ -727,12 +700,9 @@ video.systemsculpt-agent-media-frame {
   height: 12px;
 }
 
-/* Obsidian's PDF viewer keeps a 350px minimum; in a phone-width answer that
-   clips the page's right edge. The page fits the answer instead. */
 .systemsculpt-agent-conversation .pdf-embed :is(.pdf-container, .pdf-content-container) {
   min-width: 0;
 }
 .systemsculpt-agent-conversation .pdf-embed .pdf-toolbar {
-  /* The viewer's column would otherwise squeeze the toolbar and cut its icons. */
   flex-shrink: 0;
 }

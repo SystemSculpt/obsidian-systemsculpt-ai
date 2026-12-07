@@ -124,22 +124,6 @@ function resolveActions(
   return actions;
 }
 
-/**
- * Action bar for media nodes whose card IS the media. Image actions render as
- * a normal-flow toolbar below the image so they never obscure it. Video
- * actions remain a compact top overlay so the native playback controls stay
- * free. Both variants are always visible (the studio has no hover-revealed
- * chrome).
- *
- * The bar owns every pointer gesture that starts on it: pointerdown
- * stops here, before any card-drag, marquee, selection, or
- * pointer-capture machinery can see it, so the browser is guaranteed
- * to deliver the follow-up click back to the pressed button.
- *
- * Locked state uses is-locked + aria-disabled instead of the disabled
- * attribute: disabled form controls swallow pointer events inconsistently
- * across engines, and the bar must keep owning its gestures either way.
- */
 export function renderStudioMediaNodeActionBar(
   options: RenderStudioMediaNodeActionBarOptions
 ): void {

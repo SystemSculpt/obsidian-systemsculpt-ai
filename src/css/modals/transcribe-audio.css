@@ -1,5 +1,3 @@
-/** Transcribe audio modal: transcript format and its remember choice. The
- * source picker is components/audio-source-picker.css. */
 
 .ss-transcribe-audio {
   display: flex;

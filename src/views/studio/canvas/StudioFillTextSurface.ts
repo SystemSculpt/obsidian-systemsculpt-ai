@@ -9,12 +9,6 @@ import type { StudioFillTextLook } from "../../../studio/StudioFillTextNode";
 
 export type { StudioFillTextMeasure };
 
-/**
- * The DOM side of fill text: one styling routine for the field being typed
- * into and for the block that shows the finished text, so the two can never
- * disagree about size, line breaks, or where the first line sits. Appearance
- * that does not depend on the box lives with the `ss-studio-fill-text` class.
- */
 
 export type StudioFillTextAppearance = StudioFillTextLook & { text: string };
 
@@ -25,11 +19,6 @@ const OUTLINE_COLOR = "#000000";
 const contexts = new WeakMap<Document, CanvasRenderingContext2D | null>();
 const estimate = estimateStudioFillTextMeasure(0.5);
 
-/**
- * Measures text with a 2D canvas, the way it will be drawn. Where there is
- * no canvas it estimates half an em per character, which keeps layout
- * deterministic without one.
- */
 export function createStudioFillTextMeasure(host: Node): StudioFillTextMeasure {
   const doc = host.ownerDocument ?? (host.nodeType === 9 ? (host as Document) : null);
   let context: CanvasRenderingContext2D | null = null;
@@ -54,11 +43,6 @@ export function createStudioFillTextMeasure(host: Node): StudioFillTextMeasure {
   };
 }
 
-/**
- * Styles `surface` so that `appearance` exactly fills a box of `box` pixels.
- * `scale` is how many of the surface's CSS pixels one box pixel covers. An
- * empty text is sized as its placeholder, so the caret starts at full size.
- */
 export function fitStudioFillText(
   surface: HTMLElement,
   appearance: StudioFillTextAppearance,
@@ -82,8 +66,6 @@ export function fitStudioFillText(
     paddingRight: `${layout.padPx * scale}px`,
     textAlign: appearance.align,
     color: appearance.color ?? "",
-    // A scaled surface shows the glyphs at another size than they were laid
-    // out at. Pinning the optical size keeps them the shape that was measured.
     fontVariationSettings: scale === 1 ? "" : `"opsz" ${layout.fontPx}`,
     webkitTextStroke: `${layout.strokePx * scale}px ${layout.strokePx > 0 ? OUTLINE_COLOR : "transparent"}`,
   });

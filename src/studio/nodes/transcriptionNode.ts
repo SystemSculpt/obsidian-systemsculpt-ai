@@ -43,7 +43,6 @@ export const transcriptionNode: StudioNodeDefinition = {
       }
       return sourcePathInput;
     };
-    // Even the logical path stays lazy until the managed adapter admits the operation.
     const getSource = (): ManagedFileSource => {
       if (source) return source;
       const sourcePath = resolveSourcePath();

@@ -15,7 +15,6 @@ import {
 } from "./shared";
 
 const IMAGE_PROMPT_MAX_CHARS = 8_000;
-/** House default quality. A blank model runs the server's default image model. */
 const DEFAULT_IMAGE_QUALITY = "max";
 const LOG_PREFIX = "[studio.image_generation]";
 
@@ -36,7 +35,6 @@ function resolveImagePrompt(context: StudioNodeExecutionContext): { prompt: stri
   if (structured.systemPrompt.trim().length > 0) {
     context.log(`${LOG_PREFIX} Ignoring system prompt for node "${context.node.id}". Build prompt strategy upstream in a text-generation node.`);
   }
-  // A wired prompt input wins; the node's own Prompt box is the fallback.
   const wiredPrompt = structured.prompt.trim() || getText(rawPromptInput).trim();
   const prompt = wiredPrompt || getText(context.node.config.prompt).trim();
   if (prompt.length > IMAGE_PROMPT_MAX_CHARS) {
@@ -45,7 +43,6 @@ function resolveImagePrompt(context: StudioNodeExecutionContext): { prompt: stri
   return { prompt, structuredInputImages: structured.inputImages };
 }
 
-/** Distinct references in edge order; extras past the protocol cap are dropped with a log line. */
 async function resolveReferenceImages(
   context: StudioNodeExecutionContext,
   structuredInputImages: StudioImageInputCandidate[],
@@ -79,7 +76,6 @@ export const imageGenerationNode: StudioNodeDefinition = {
   version: "1.0.0",
   requiredHostCapabilities: [],
   capabilityClass: "api",
-  // A generated image is node state, not a memoized pure function.
   cachePolicy: "never",
   inputPorts: [
     { id: "prompt", type: "text", required: false },
@@ -136,8 +132,6 @@ export const imageGenerationNode: StudioNodeDefinition = {
         const inputImages = await resolveReferenceImages(context, structuredInputImages);
         const countRaw = Number(context.node.config.count);
         const count = Number.isFinite(countRaw) && countRaw > 0 ? Math.min(MANAGED_IMAGE_OUTPUT_MAX_COUNT, Math.floor(countRaw)) : 1;
-        // Saved projects from the retired card carry a blank model and
-        // quality; they run on the server default model at max quality.
         const model = getText(context.node.config.model).trim() || undefined;
         const aspectRatio = pick(context.node.config.aspectRatio, ASPECT_RATIO_OPTIONS);
         const quality = pick(context.node.config.quality, QUALITY_OPTIONS, DEFAULT_IMAGE_QUALITY);
@@ -146,7 +140,6 @@ export const imageGenerationNode: StudioNodeDefinition = {
           ...(model ? { model } : {}),
           prompt,
           count,
-          // "auto" is the server default; omitting it keeps every model happy.
           ...(aspectRatio && aspectRatio !== "auto" ? { aspectRatio } : {}),
           ...(quality ? { quality } : {}),
           ...(background && background !== "auto" ? { background } : {}),

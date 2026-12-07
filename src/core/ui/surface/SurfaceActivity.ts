@@ -1,4 +1,3 @@
-/** Pause decorative motion, not execution, when its owning surface cannot be seen. */
 export function bindSurfaceActivity(root: HTMLElement): () => void {
   let detachOwner = () => {};
 

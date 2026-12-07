@@ -6,7 +6,6 @@ import {
 import type { StudioNodeConfigDynamicOptionsSource, StudioNodeConfigSelectOption, StudioNodeInstance } from "./types";
 
 export const STUDIO_VIDEO_GENERATION_NODE_KIND = "studio.video_generation";
-/** Config keys whose change re-renders the card so dependent pickers refresh. */
 export const STUDIO_VIDEO_MODEL_CONFIG_KEYS: readonly string[] = ["model", "durationSeconds", "resolution", "aspectRatio", "generateAudio"];
 
 function formatCredits(value: number): string {
@@ -31,12 +30,6 @@ export function isStudioVideoOptionsSource(source: StudioNodeConfigDynamicOption
   return source.startsWith("video_generation_");
 }
 
-/**
- * Dynamic select options for the video node. The model picker lists every
- * billable model with its default-combination price; the dependent pickers
- * offer the selected model's own matrix, or the first model's when none is
- * chosen yet, each with a "Model default" blank entry.
- */
 export async function resolveStudioVideoModelOptions(
   catalog: Pick<ManagedVideoModelCatalog, "load">,
   source: StudioNodeConfigDynamicOptionsSource,
@@ -61,7 +54,6 @@ export async function resolveStudioVideoModelOptions(
   return [blank, ...values.map(value => ({ value, label: value }))];
 }
 
-/** Picking a different model returns the dependent options to that model's defaults. */
 export function resetStudioVideoModelOptions(node: StudioNodeInstance, changedKey: string): void {
   if (node.kind !== STUDIO_VIDEO_GENERATION_NODE_KIND || changedKey !== "model") return;
   node.config.durationSeconds = "";

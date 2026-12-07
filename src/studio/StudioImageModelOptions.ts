@@ -15,10 +15,6 @@ function option(model: ManagedImageModel): StudioNodeConfigSelectOption {
   };
 }
 
-/**
- * Image model options from the server catalog. A saved model the catalog no
- * longer lists stays selectable so the card never silently switches models.
- */
 export async function resolveStudioImageModelOptions(
   catalog: Pick<ManagedImageModelCatalog, "load">,
   node: StudioNodeInstance,

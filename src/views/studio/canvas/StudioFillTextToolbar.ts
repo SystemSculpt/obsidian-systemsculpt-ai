@@ -24,26 +24,15 @@ const CHOSEN: StudioGraphNodeMutationOptions = { mode: "discrete", captureHistor
 
 export type StudioFillTextToolbar = {
   element: HTMLElement;
-  /** Shows `look` as the current choice. */
   sync: (look: StudioFillTextLook) => void;
   dispose: () => void;
 };
 
-/**
- * The style bar for text being typed on the canvas: the same choices a
- * caption gets in the image editor, in the same toolbar chrome.
- *
- * Pressing a control leaves the caret where it is. The colour picker is the
- * one control that takes focus; `onFocusLeft` reports when focus then goes
- * somewhere other than back to the text.
- */
 export function mountStudioFillTextToolbar(options: {
   host: HTMLElement;
   docked: boolean;
   look: StudioFillTextLook;
-  /** `how` says how the change is saved: a drag through the colour picker is one undo step, not one per shade. */
   onChange: (change: Partial<StudioFillTextLook>, how: StudioGraphNodeMutationOptions) => void;
-  /** Hands focus back to the text once the colour picker is finished with. */
   returnFocus: () => void;
   onFocusLeft: (next: EventTarget | null) => void;
 }): StudioFillTextToolbar {
@@ -124,14 +113,12 @@ export function mountStudioFillTextToolbar(options: {
     onChange({ color: custom.value }, { mode: "continuous", captureHistory: !picking });
     picking = true;
   });
-  // Closing the picker goes back to typing; clicking away from it ends the edit.
   custom.addEventListener("change", () => {
     picking = false;
     options.returnFocus();
   });
   custom.addEventListener("blur", (event) => options.onFocusLeft(event.relatedTarget));
   updaters.push((look) => {
-    // Leave the native picker alone while it is open and driving the value.
     if (look.color && /^#[0-9a-f]{6}$/i.test(look.color) && custom.ownerDocument.activeElement !== custom) {
       custom.value = look.color;
     }

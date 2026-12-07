@@ -12,11 +12,6 @@ export interface ModalAsyncTaskScope {
   isCurrent(): boolean;
 }
 
-/**
- * StandardModal provides a consistent base for all modals in the application.
- * It includes standardized header, content, and footer sections, as well as
- * focused helpers for titles, actions, and search fields.
- */
 export class StandardModal extends Modal {
   private static nextTitleId = 0;
   private static readonly fallbackAccessibleName = "SystemSculpt";
@@ -46,26 +41,19 @@ export class StandardModal extends Modal {
     this.invalidateAsyncTasks();
     this.modalIsOpen = true;
     this.applyBaseSemantics();
-    // Create the standard modal structure
     this.createModalStructure();
   }
 
   onClose() {
     this.modalIsOpen = false;
     this.invalidateAsyncTasks();
-    // Clean up event listeners
     this.removeAllListeners();
     this.searchHandles.forEach((search) => search.destroy());
     this.searchHandles = [];
-    // Clean up
     this.modalEl.empty();
     this.applyBaseSemantics();
   }
 
-  /**
-   * Starts the latest async task for a semantic key. Starting the same key,
-   * closing, or reopening the modal aborts the previous scope.
-   */
   protected beginAsyncTask(key: string): ModalAsyncTaskScope {
     this.asyncTaskControllers.get(key)?.abort();
 
@@ -100,9 +88,6 @@ export class StandardModal extends Modal {
     this.modalEl.setAttr("aria-label", StandardModal.fallbackAccessibleName);
   }
 
-  /**
-   * Registers a DOM event on the given element and ensures it will be cleaned up when the modal is closed
-   */
   protected registerDomEvent<K extends keyof HTMLElementEventMap>(
     element: HTMLElement,
     type: K,
@@ -112,18 +97,11 @@ export class StandardModal extends Modal {
     this.listenerCleanups.push(() => element.removeEventListener(type, listener));
   }
 
-  /**
-   * Removes all registered DOM event listeners
-   */
   private removeAllListeners() {
     this.listenerCleanups.forEach((cleanup) => cleanup());
     this.listenerCleanups = [];
   }
 
-  /**
-   * Create the standard three-part modal structure:
-   * header, content, and footer
-   */
   protected createModalStructure() {
     this.modalEl.empty();
     this.headerEl = this.modalEl.createDiv("ss-modal__header");
@@ -131,23 +109,12 @@ export class StandardModal extends Modal {
     this.footerEl = this.modalEl.createDiv("ss-modal__footer");
   }
 
-  /**
-   * Set the size variant of the modal
-   * @param size small, medium, large, or fullwidth
-   */
   setSize(size: "small" | "medium" | "large" | "fullwidth") {
-    // Remove any existing size classes
     this.modalEl.removeClass("ss-modal--small", "ss-modal--medium", "ss-modal--large", "ss-modal--fullwidth");
     
-    // Add the requested size class
     this.modalEl.addClass(`ss-modal--${size}`);
   }
 
-  /**
-   * Add a title to the header
-   * @param title Title text
-   * @param description Optional description text
-   */
   addTitle(title: string, description?: string) {
     const titleContainer = this.headerEl.createDiv({ cls: "ss-modal__title-container" });
     const titleId = `ss-modal-title-${++StandardModal.nextTitleId}`;
@@ -160,7 +127,6 @@ export class StandardModal extends Modal {
     this.modalEl.removeAttribute("aria-label");
     this.modalEl.setAttr("aria-labelledby", titleId);
     
-    // Add close button to the title container
     this.addCloseButton(titleContainer);
     
     if (description) {
@@ -174,13 +140,6 @@ export class StandardModal extends Modal {
     }
   }
 
-  /**
-   * Add an action button to the footer
-   * @param text Button text
-   * @param callback Click handler
-   * @param primary Whether this is a primary button
-   * @param icon Optional icon name to show before text
-   */
   addActionButton(
     testId: string,
     text: string,
@@ -199,11 +158,6 @@ export class StandardModal extends Modal {
     return button;
   }
 
-  /**
-   * Add a search bar to the modal
-   * @param placeholder Placeholder text
-   * @param callback Function called when search input changes
-   */
   addSearchBar(testId: string, placeholder: string, callback: (query: string) => void) {
     const search = createUiSearch(this.contentEl, {
       placeholder,

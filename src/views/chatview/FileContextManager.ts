@@ -22,7 +22,6 @@ export class FileContextManager {
   private readonly onContextChange: () => Promise<void>;
 
   private pinnedFiles = new Set<string>();
-  /** One view lifetime owns both direct/drop pins and its open pickers. */
   private readonly pinning = new AbortController();
 
   constructor(options: FileContextManagerOptions) {

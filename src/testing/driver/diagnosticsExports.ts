@@ -10,10 +10,6 @@ import {
   throwIfActionCancelled,
 } from "./actionCore";
 
-/**
- * Diagnostics files the harness reads or removes: the incident report a
- * failure card copied, and diagnostics snapshot exports.
- */
 
 const INCIDENT_REPORT_ID_PATTERN = /^report_(?!0{32}$)[a-f0-9]{32}$/u;
 
@@ -23,11 +19,6 @@ const INCIDENT_REPORT_MAX_BYTES = 256 * 1024;
 
 const INCIDENT_REPORT_PERSIST_TIMEOUT_MS = 5000;
 
-/**
- * Diagnostics-export attribution state. The harness may only trash a
- * snapshot it baselined, attributed as the single new export, and validated
- * against the allowlisted content-free schema. Evidence stays metadata-only.
- */
 interface DiagnosticsExportAttribution {
   baseline: Set<string> | null;
   attributed: {
@@ -57,10 +48,6 @@ const DIAGNOSTICS_SNAPSHOT_TOP_LEVEL_KEYS = new Set([
   "resources",
 ]);
 
-/**
- * The failure card copies only the report ID. Resolve it to the report the
- * plugin persisted under that ID, allowing a bounded wait for the local save.
- */
 async function readCopiedIncidentReport(
   ctx: ActionContext,
 ): Promise<Readonly<{ reportId: string; serialized: string }>> {
@@ -140,10 +127,6 @@ async function listDiagnosticsExportBasenames(
   return names;
 }
 
-/**
- * Validate an export against the allowlisted content-free snapshot schema.
- * Throws with metadata-only messages; never includes snapshot content.
- */
 function validateDiagnosticsSnapshotText(ctx: ActionContext, text: string): {
   eventCount: number;
   resourceSampleCount: number;

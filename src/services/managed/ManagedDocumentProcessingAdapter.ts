@@ -22,7 +22,6 @@ const CAPABILITY = "document_processing" as const;
 const MAX_DOCUMENT_BYTES = 25 * 1024 * 1024;
 const UNVERIFIABLE_SOURCE_MESSAGE = "The document changed or its preserved source cannot be verified; automatic retry is unavailable.";
 const LEGACY_OPERATION_NOTICE = "An unfinished conversion from an earlier SystemSculpt version could not be checked against this file, so a new conversion was started.";
-/** How far an operation got; operations that cannot continue rank last. */
 const PHASE_PROGRESS: Partial<Record<ManagedRecoveryPhase, number>> = {
   admitted: 0, content_ready: 1, create_dispatching: 2, created: 3, part_dispatching: 4, uploading: 4,
   complete_dispatching: 5, upload_completed: 6, start_dispatching: 7, processing: 8, result_ready: 9, local_commit_pending: 10,
@@ -31,7 +30,6 @@ const PHASE_PROGRESS: Partial<Record<ManagedRecoveryPhase, number>> = {
 export type ManagedDocumentProcessingContext = Readonly<{
   signal?: AbortSignal;
   onProgress?: (progress: number, status: string) => void;
-  /** Explains a recovery decision the caller did not request, such as a replacement conversion. */
   onNotice?: (message: string) => void;
 }>;
 
@@ -82,25 +80,16 @@ function throwIfAborted(signal: AbortSignal): void {
   throwIfManagedAborted(signal, "Document conversion was cancelled locally.");
 }
 
-// Records written before byte fingerprints hashed only their path identity,
-// so they cannot show which bytes their operation uploaded.
 function hasPathOnlyFingerprint(record: ManagedJobRecoveryRecord): boolean {
   return record.source.fingerprint === `sha256:${sha256HexFromBytesPortable(new TextEncoder().encode(record.source.identity))}`;
 }
 
-/** The selections of one source that run or wait now, one at a time. */
 type SourceQueue = {
   tail: Promise<void>;
-  /** Selections running or waiting their turn. The queue ends when none are left. */
   active: number;
-  /** The last result a selection of the source delivered, for the selections behind it. */
   delivered?: Readonly<{ fingerprint: string; result: ManagedDocumentProcessingResult }>;
 };
 
-/**
- * Source queues per recovery ledger. Adapters are made per chat view, but they
- * share the plugin's one ledger.
- */
 const sourceQueues = new WeakMap<object, Map<string, SourceQueue>>();
 
 function waitForTurn(previous: Promise<void>, signal: AbortSignal): Promise<void> {
@@ -138,15 +127,6 @@ export class ManagedDocumentProcessingAdapter {
     return this.processAndCommit(source, context, async (result) => result);
   }
 
-  /**
-   * Selects the conversion of the source's bytes and runs `commit` with its
-   * result, both in the source's turn: one selection of a source runs at a
-   * time in this Obsidian session. A selection that waited behind one that
-   * delivered a result for the same bytes commits that result too, instead of
-   * converting again; to find it, that selection reads its fingerprint before
-   * any admission. `commit` must not select the same source, since that
-   * selection would wait for the turn it runs in.
-   */
   async processAndCommit<T>(
     source: ManagedDocumentSource,
     context: ManagedDocumentProcessingContext,
@@ -177,7 +157,6 @@ export class ManagedDocumentProcessingAdapter {
     const { identity } = (await this.dependencies.recovery.read(CAPABILITY, operationId)).source;
     throwIfAborted(signal);
     return this.inSourceTurn(identity, context, signal, async () => {
-      // A selection that ran first may have advanced the operation.
       const record = await this.dependencies.recovery.read(CAPABILITY, operationId);
       throwIfAborted(signal);
       if (context.source) {
@@ -191,12 +170,6 @@ export class ManagedDocumentProcessingAdapter {
     }).finally(() => context.source?.release?.());
   }
 
-  /**
-   * Drops every operation retained for a source its owner discarded, such as a
-   * removed chat attachment. The next selection of those bytes starts over.
-   * While a selection of the source runs or waits, including its commit, the
-   * operations stay for it.
-   */
   async discard(identity: string): Promise<void> {
     if (sourceQueues.get(this.dependencies.recovery)?.has(identity)) return;
     for (const record of await this.dependencies.recovery.findSourceIdentityMatches(CAPABILITY, identity)) {
@@ -204,12 +177,6 @@ export class ManagedDocumentProcessingAdapter {
     }
   }
 
-  /**
-   * Runs `run` in the source's turn. A chat that selects a PDF another chat is
-   * converting waits, then uses what the first one delivered or kept, instead
-   * of starting or advancing its own operation. A selection that stops while
-   * waiting leaves at once, and the ones behind it still wait their turn.
-   */
   private async inSourceTurn<T>(
     identity: string,
     context: ManagedDocumentProcessingContext,
@@ -239,10 +206,6 @@ export class ManagedDocumentProcessingAdapter {
     }
   }
 
-  // Selecting a document again is how every caller retries, so recovery
-  // selection stays with this owner, before another admission. The selected
-  // bytes choose among the operations retained for one source: an edited
-  // file starts its own operation and leaves earlier ones for their bytes.
   private async select(
     source: ManagedDocumentSource,
     context: ManagedDocumentProcessingContext,
@@ -257,19 +220,11 @@ export class ManagedDocumentProcessingAdapter {
       fingerprint ??= await this.readFingerprint(source, signal);
       const exact = retained.filter((record) => record.source.fingerprint === fingerprint);
       if (exact.length) {
-        // Several operations can hold the same bytes, such as ones kept by an
-        // earlier version or by another device through sync. The one that got
-        // furthest continues, and the rest only repeat its work. Retiring them
-        // is best effort: one still advancing elsewhere can refuse, and a
-        // later selection retires it.
         const [furthest, ...repeats] = [...exact].sort(furthestFirst);
         for (const record of repeats) await this.retire(record).catch(() => undefined);
         throwIfAborted(signal);
         return { fingerprint, result: await this.continueRecord(furthest, source, context, signal) };
       }
-      // A record fingerprinted by its path alone cannot show which bytes its
-      // operation uploaded. It must not lock the file: retire it and convert
-      // the selected bytes as a new operation.
       const legacy = retained.filter(hasPathOnlyFingerprint);
       if (legacy.length) {
         for (const record of legacy) await this.retire(record);
@@ -303,16 +258,11 @@ export class ManagedDocumentProcessingAdapter {
     return { fingerprint, result: await this.continueRecord(record, source, context, signal) };
   }
 
-  /**
-   * Whether no selection can continue the operation any more, because it was
-   * retired or removed, for example by another chat that gave up the same PDF.
-   */
   async isRetired(operationId: string): Promise<boolean> {
     const record = await this.dependencies.recovery.readOptional(CAPABILITY, operationId);
     return !record || isRetiredManagedRecoveryRecord(record);
   }
 
-  /** An abandoned record that could not be deleted is already ignored, and pruned at startup. */
   private async retire(record: ManagedJobRecoveryRecord): Promise<void> {
     const abandoned = await this.dependencies.recovery.abandon(CAPABILITY, record.operationId, record.revision);
     await this.dependencies.recovery.delete(CAPABILITY, abandoned.operationId, abandoned.revision).catch(() => undefined);
@@ -334,9 +284,6 @@ export class ManagedDocumentProcessingAdapter {
     try {
       return await this.advance(record, source, context, signal);
     } catch (error) {
-      // A document the service failed, or no longer has, can never finish.
-      // Retiring it lets the next selection of these bytes start a new
-      // conversion instead of replaying the same failure.
       if (error instanceof ManagedJobError) await this.retireTerminal(record.operationId, error).catch(() => undefined);
       throw error;
     }
@@ -344,7 +291,6 @@ export class ManagedDocumentProcessingAdapter {
 
   private async retireTerminal(operationId: string, error: ManagedJobError): Promise<void> {
     const record = await this.dependencies.recovery.read(CAPABILITY, operationId);
-    // A 404 ends only a document the service acknowledged creating.
     const terminal = error.code === "document_processing_failed" || (error.status === 404 && Boolean(record.jobId));
     if (terminal && !isRetiredManagedRecoveryRecord(record)) await this.retire(record);
   }
@@ -368,9 +314,6 @@ export class ManagedDocumentProcessingAdapter {
       if (!loaded.filename || loaded.filename.length > 512 || !loaded.contentType) {
         throw new Error("Document filename or content type is invalid.");
       }
-      // A recorded request is replayed as sent. The selected bytes match the
-      // record's fingerprint, so a copy under another name, such as a renamed
-      // chat attachment, continues with the filename it was created with.
       if (recordedRequest && recordedRequest.contentType !== loaded.contentType) {
         throw new Error("The original document upload metadata does not match the retained source.");
       }
@@ -437,11 +380,6 @@ export class ManagedDocumentProcessingAdapter {
       this.dependencies.recovery.completeLocalCommit(CAPABILITY, operationId, record.revision));
   }
 
-  /**
-   * Selections of the same bytes commit one delivered result, each in its own
-   * turn, and a caller can finish its commit after its turn. The first to
-   * commit advances the operation, and the others find it there.
-   */
   private async advanceLocalCommit(
     operationId: string,
     reached: readonly ManagedRecoveryPhase[],

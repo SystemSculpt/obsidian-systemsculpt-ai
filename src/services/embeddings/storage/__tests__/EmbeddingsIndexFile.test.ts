@@ -214,15 +214,12 @@ describe("EmbeddingsIndexFile", () => {
     const adapter = Object.assign(makeAdapter(), {
       rename: jest.fn(async (from: string, to: string) => {
         renames.push([from, to]);
-        // 1: next -> primary refused because the target exists.
         if (renames.length === 1) throw new Error("target exists");
-        // 2: primary -> previous succeeds.
         if (renames.length === 2) {
           adapter.files.set(to, adapter.files.get(from) as string);
           adapter.files.delete(from);
           return;
         }
-        // 3: next -> primary fails; 4: rollback previous -> primary fails too.
         throw new Error(renames.length === 3 ? "disk detached" : "rollback failed");
       }),
       remove: jest.fn(async (path: string) => { adapter.files.delete(path); }),
@@ -239,7 +236,6 @@ describe("EmbeddingsIndexFile", () => {
       [previous, primary],
     ]);
     expect(adapter.files.has(next)).toBe(false);
-    // The last good snapshot is still served through the .previous fallback.
     expect(await file.read()).toEqual({ old: true });
   });
 

@@ -91,11 +91,6 @@ function boundedIncidentCount(value: number): number {
   return Math.min(INCIDENT_COUNT_LIMIT, Math.max(0, Math.floor(finite(value))));
 }
 
-/**
- * Owns conversation scrolling without owning messages, rendering, transport,
- * persistence, or agent state. Rows are registered by stable id so history
- * replacement never has to guess from raw pixels alone.
- */
 export class AnchoredScroller {
   private readonly viewport: HTMLElement;
   private readonly content: HTMLElement;
@@ -144,7 +139,6 @@ export class AnchoredScroller {
     this.viewport.setAttribute("tabindex", this.viewport.getAttribute("tabindex") || "0");
     this.content.setAttribute("role", this.content.getAttribute("role") || "log");
     this.content.setAttribute("aria-relevant", this.content.getAttribute("aria-relevant") || "additions");
-    // Intrinsic SVG height reserves prompt-follow space without inline styles.
     this.submittedPromptSpacer = createSurfaceSvgElement(
       getSurfaceOwnerDocument(this.content),
       "svg",
@@ -189,10 +183,6 @@ export class AnchoredScroller {
     this.rowsChanged();
   }
 
-  /**
-   * Applies many row changes with one measurement at the end. Measuring after
-   * each row write forces a layout per row (500 on a long saved chat).
-   */
   public batchRowChanges(apply: () => void): void {
     this.rowBatchDepth += 1;
     try {
@@ -239,9 +229,6 @@ export class AnchoredScroller {
       this.maintainFollowPosition("smooth");
       return;
     }
-    // Starting another turn must not steal the viewport from someone reading
-    // earlier content. End following resumes only after they return to the
-    // bottom themselves or explicitly use the Latest control.
     if (this.mode === "manual" && !this.isNearEnd()) {
       this.updateScrollButton();
       return;
@@ -260,10 +247,6 @@ export class AnchoredScroller {
     this.updateScrollButton();
   }
 
-  /**
-   * Reconciles an owned layout change, such as the composer growing, before a
-   * browser-generated scroll event can be mistaken for manual reading.
-   */
   public notifyViewportGeometryChanged(): void {
     this.assertLive();
     if (this.layoutMutation?.disclosureAnchor) {
@@ -283,19 +266,6 @@ export class AnchoredScroller {
     else this.content.removeAttribute("aria-busy");
   }
 
-  /**
-   * Preserves scroll ownership across an owned DOM mutation. Call the returned
-   * function after the mutation and after registering its current rows.
-   *
-   * Manual readers keep the first visible keyed part at the same pixel offset.
-   * A response row remains the fallback when no visible keyed part survives.
-   * End followers remain pinned to the exact end. User scroll input during an
-   * asynchronous mutation takes ownership and cancels the pending restore.
-   * Overlapping mutations share the outermost snapshot and restore only after
-   * every returned function finishes. A connected target strictly below the
-   * viewport cannot move earlier content, so manual readers skip the full row
-   * scan for that mutation.
-   */
   public beginLayoutMutation(target?: HTMLElement): () => void {
     this.assertLive();
     const mutationMode = this.layoutMutation?.mode ?? this.mode;
@@ -308,11 +278,6 @@ export class AnchoredScroller {
     );
   }
 
-  /**
-   * Preserves the activated disclosure control while its drawer changes the
-   * transcript height. A disclosure interaction takes manual scroll ownership
-   * so delayed resize delivery cannot pull the reader back to the end.
-   */
   public beginDisclosureLayoutMutation(control: HTMLElement): () => void {
     this.assertLive();
     return this.beginOwnedLayoutMutation(
@@ -404,7 +369,6 @@ export class AnchoredScroller {
     this.setScrollTop(this.maximumScrollTop(), options.smooth === false ? "auto" : "smooth");
   }
 
-  /** Returns content-free state maintained by the scroller during normal work. */
   public captureIncidentSnapshot(): AnchoredScrollerIncidentSnapshot {
     const pendingLayoutMutationCount = boundedIncidentCount(
       this.layoutMutation?.pendingFinishes ?? 0,

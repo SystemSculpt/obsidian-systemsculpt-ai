@@ -80,15 +80,9 @@ function projectPublicSupportResourceSample(sample: unknown): PublicSupportResou
   return metricCount > 0 ? Object.freeze(projected) : null;
 }
 
-/** Owns the public support projection and its explicit local export operations. */
 export class DiagnosticsFacade {
   constructor(private readonly options: DiagnosticsFacadeOptions) {}
 
-  /**
-   * Build the only diagnostic surface intended for clipboard or support use.
-   * Raw console entries and local log files deliberately stay outside this
-   * allowlisted, content-free schema.
-   */
   public buildDiagnosticsSnapshot(eventLimit: number = 200, resourceLimit: number = 8): string {
     const monitor = this.options.getResourceMonitor();
     let resources: PublicSupportResourceSample[] = [];
@@ -165,7 +159,6 @@ export class DiagnosticsFacade {
     try {
       await storage.ensureLocation("diagnostics");
     } catch {
-      // Best effort; continue without blocking
     }
     const relativePath = storage.getPath("diagnostics");
     const adapter = this.options.getAdapter();

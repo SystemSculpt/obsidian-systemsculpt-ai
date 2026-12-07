@@ -1,6 +1,4 @@
-/** Native settings modals and lightweight progress surfaces. */
 
-/* The pending-files list keeps the full scroll range without mounting every note. */
 .ss-modal__list.ss-pending-files__list {
   display: block;
   padding: 0;
@@ -14,8 +12,6 @@
   height: var(--ss-pending-list-height);
 }
 
-/* Include both interface-text lines, their line height, padding, border and gap.
- * The probe's layout height is not affected by ancestor entrance transforms. */
 .ss-pending-files__measure {
   position: absolute;
   visibility: hidden;
@@ -47,9 +43,6 @@
 }
 
 
-/* ------------------------------------------------------------------ *
- * Settings backup restore. Manual-backup form + focused backup choices.
- * ------------------------------------------------------------------ */
 .ss-backup-selection__item {
   width: 100%;
   color: inherit;
@@ -97,7 +90,6 @@
   border-radius: var(--ss-radius-xs);
 }
 
-/* On-machine agent approval details: show long paths and edits without clipping. */
 .ss-native-request-details {
   max-height: 50vh;
   overflow: auto;

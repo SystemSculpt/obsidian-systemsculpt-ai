@@ -31,7 +31,6 @@ function emptyMutation(path: string, mode: MutationMode, requestedCount = 0): Pr
   return { path, file: null, adapterBacked: false, exists: false, original: '', modified: '', disposition: 'write', mode, requestedCount, appliedCount: 0, skipped: [] };
 }
 
-/** Read-only admission shared by hosted previews and execution. It never grants permission or writes bytes. */
 export class VaultMutationPreparation {
   constructor(private readonly app: App, private readonly allowedPaths: string[] = ['/']) {}
 
@@ -44,8 +43,6 @@ export class VaultMutationPreparation {
       }
       await this.resolveTarget(prepared, params.path, 'write');
       const policy = params.ifExists ?? 'overwrite';
-      // Ordinary overwrites and skips still work without reading the old file.
-      // Previews request before-content; append and Studio admission require it.
       const requiresContent = policy === 'append' || (policy !== 'skip' && policy !== 'error' && isStudioProjectDocumentPath(prepared.path));
       if (prepared.exists && (includeBefore || requiresContent)) await this.read(prepared, false);
       prepared.mode = prepared.exists && policy === 'append' ? 'append' : 'overwrite';
@@ -65,7 +62,6 @@ export class VaultMutationPreparation {
     try {
       this.assertAllowed(params.path);
       const normalized = normalizePath(normalizeVaultPath(params.path));
-      // Reject private Studio paths before reading, as execution always has.
       assertValidStudioProjectAgentFileMutation({ path: normalized, exists: true, mode });
       await this.resolveTarget(prepared, params.path, 'edit');
       if (!prepared.exists) {
@@ -103,7 +99,6 @@ export class VaultMutationPreparation {
         prepared = emptyMutation(path, 'multi_edit', Array.isArray(entry?.edits) ? entry.edits.length : 0);
         prepared.failure = { error: new Error('Each file requires a path and at least one edit.'), status: 'unavailable' };
       } else prepared = await this.edit({ ...entry, path }, 'multi_edit');
-      // Aliases that name the same file cannot appear twice in one batch.
       if (!prepared.failure && seen.has(prepared.path)) {
         prepared.failure = { error: new Error(`Duplicate file in multi_edit: ${path}`), status: 'unavailable' };
       }

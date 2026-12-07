@@ -1,7 +1,5 @@
 /** @jest-environment jsdom */
 
-// Each test takes a fresh registry so the language packs start unloaded, and
-// requires CodeMirror from that same registry so facets compare by identity.
 type Modules = {
   editor: typeof import('../StudioSourceEditor');
   view: typeof import('@codemirror/view');

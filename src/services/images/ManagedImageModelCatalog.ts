@@ -9,9 +9,7 @@ export type ManagedImageModel = Readonly<{
   provider: string;
   description: string;
   isDefault: boolean;
-  /** The model accepts reference images for image-to-image work. */
   supportsImageInput: boolean;
-  /** Reference images the model accepts per job; 0 for text-only models. */
   maxInputReferences: number;
   supportsSeed: boolean;
   estimatedCredits: number;
@@ -20,9 +18,7 @@ export type ManagedImageModel = Readonly<{
   aspectRatios: readonly string[];
   imageSizes: readonly string[];
   qualities: readonly string[];
-  /** Per-size prices for models with size tiers; providers charge more for larger images. */
   sizeEstimates: readonly ManagedImageSizeEstimate[];
-  /** ISO day (YYYY-MM-DD) the model was published upstream, when known. */
   releasedAt: string | null;
   typicalDurationMs: number | null;
   inputModalities: readonly string[];
@@ -58,7 +54,6 @@ function typicalDuration(value: unknown): number | null {
   return Number.isSafeInteger(value) && (value as number) > 0 && (value as number) <= 86_400_000 ? value as number : null;
 }
 
-/** The server's per-model input schema names the reference-image input and its cap. */
 function referenceLimit(schema: Record<string, unknown> | undefined, supportsImageInput: boolean): number {
   const inputs = Array.isArray(schema?.inputs) ? schema.inputs : [];
   for (const raw of inputs) {
@@ -114,11 +109,6 @@ function parseModel(raw: unknown, ids: Set<string>, defaultModelId: string): Man
   });
 }
 
-/**
- * Server-owned discovery. Unknown additive fields are ignored. A model whose
- * entry does not parse is skipped rather than blanking the picker; only a
- * wrong contract or a duplicate identity rejects the catalog.
- */
 function parseManagedImageModelCatalog(value: unknown): ManagedImageModelCatalogSnapshot {
   const body = record(value);
   if (body.contract !== "systemsculpt-media-models-v1" || !Array.isArray(body.models) || body.models.length > 512) {

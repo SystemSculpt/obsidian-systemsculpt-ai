@@ -1,15 +1,3 @@
-/**
- * The single owner of incident JSON bytes.
- *
- * canonicalJsonStringify is the only projection and encoding applied to an
- * incident report: the recorder sizes its reports with it and the store
- * persists exactly the bytes it returns, so the two cannot drift. It reads own
- * data properties through descriptors and never invokes getters, toJSON hooks
- * and fails closed when object inspection throws. It rejects cycles, symbol keys, accessors, non-plain
- * prototypes, reserved keys, sparse arrays, non-finite numbers and malformed
- * UTF-16, and emits RFC 8785 output (property names sorted by UTF-16 code
- * unit, arrays in order, shortest round-trip numbers).
- */
 
 const MAX_DEPTH = 64;
 const MAX_VALUES = 100_000;
@@ -26,7 +14,6 @@ export class CanonicalJsonError extends Error {
 }
 
 export interface CanonicalJsonLimits {
-  /** Stop early once strings and property names exceed this many UTF-16 code units. */
   readonly maximumCodeUnits?: number;
 }
 
@@ -123,8 +110,6 @@ function hasWellFormedUtf16(value: string): boolean {
   for (let index = 0; index < value.length; index += 1) {
     const code = value.charCodeAt(index);
     if (code >= 0xd800 && code <= 0xdbff) {
-      // A high surrogate at the very end has no pair: charCodeAt returns NaN
-      // there, and NaN fails both range comparisons below.
       if (index + 1 >= value.length) return false;
       const next = value.charCodeAt(index + 1);
       if (next < 0xdc00 || next > 0xdfff) return false;
@@ -136,7 +121,6 @@ function hasWellFormedUtf16(value: string): boolean {
   return true;
 }
 
-/** Escape an already well-formed string as a JSON literal. */
 function jsonStringLiteral(value: string): string {
   let serialized = "\"";
   for (let index = 0; index < value.length; index += 1) {

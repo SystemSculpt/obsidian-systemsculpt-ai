@@ -2,7 +2,6 @@ import { createManagedRequestId } from "./ManagedRequestId";
 import type { ManagedJobRecoveryStore } from "./ManagedJobRecoveryStore";
 import type { ManagedJobRecoveryRecord, ManagedMultipartCreateRequest, ManagedPendingDispatch } from "./ManagedTypes";
 
-/** Persists dispatch identity before transport; replay keeps the recorded identity. */
 export class ManagedJobDispatch {
   constructor(
     private readonly recovery: Pick<ManagedJobRecoveryStore, "beginDispatch">,

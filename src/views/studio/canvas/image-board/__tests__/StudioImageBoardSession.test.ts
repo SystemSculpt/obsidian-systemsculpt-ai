@@ -86,7 +86,6 @@ describe("StudioImageBoardSession", () => {
     const { session, saved } = harness();
     session.addLayer({ kind: "highlight" });
     const drawn = session.board;
-    // Edited while the picture was still being produced.
     session.addLayer({ kind: "redact" });
 
     session.recordRender(drawn, "assets/source.png", RENDERED);
@@ -104,7 +103,6 @@ describe("StudioImageBoardSession", () => {
     session.addLayer({ kind: "shape", shape: "arrow" });
     session.recordRender(session.board, "assets/source.png", RENDERED);
 
-    // Studio's undo merges field by field: the layers go back, the render recorded since stays.
     const undone = {
       [STUDIO_IMAGE_BOARD_CONFIG_KEY]: {
         ...(store[STUDIO_IMAGE_BOARD_CONFIG_KEY] as Record<string, StudioJsonValue>),
@@ -123,17 +121,14 @@ describe("StudioImageBoardSession", () => {
     expect(commits[commits.length - 1].options).toEqual({ mode: "discrete", captureHistory: false });
     const withEmptyCaption = { ...store };
 
-    // Being typed into, it is a layer like any other.
     session.sync(withEmptyCaption, caption.id);
     expect(session.board.layers.map((layer) => layer.kind)).toEqual(["base", "text"]);
 
-    // Brought back by an undo with nobody typing, it is not.
     session.removeLayer(caption.id, { mode: "discrete", captureHistory: false });
     expect(commits[commits.length - 1].options).toEqual({ mode: "discrete", captureHistory: false });
     session.sync(withEmptyCaption);
     expect(session.board.layers.map((layer) => layer.kind)).toEqual(["base"]);
 
-    // Nor when the editor opens on a board that was left with one.
     expect(harness(withEmptyCaption).session.board.layers.map((layer) => layer.kind)).toEqual(["base"]);
   });
 
@@ -151,7 +146,6 @@ describe("StudioImageBoardSession", () => {
     session.reorderLayer(copy.id, "backward");
     session.reorderLayer(copy.id, "backward");
     expect(saved().layers.map((layer) => layer.id)).toEqual([copy.id, "base", first.id]);
-    // The node image is a layer like any other, but there is only ever one.
     expect(session.duplicateLayer("base")).toBeNull();
   });
 

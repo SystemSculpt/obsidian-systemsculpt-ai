@@ -114,20 +114,16 @@ type NormalizedThinAgentFailure = Readonly<{
   dedupeKey: string;
 }>;
 
-/**
- * Structured logger that persists entries for later diagnostics.
- */
 export class PluginLogger {
   private readonly plugin: SystemSculptPlugin;
   private readonly buffer: PluginLogEntry[] = [];
   private readonly pendingFlush: PluginLogEntry[] = [];
-  /** Capture-time bytes, reused for flushing and trimming without cloning log details. */
   private readonly persistedEntries = new WeakMap<PluginLogEntry, string>();
   private flushTimer: number | null = null;
   private readonly maxEntries = 600;
   private readonly flushIntervalMs = 1500;
   private readonly logFileName: string = "systemsculpt.log";
-  private readonly maxLogFileBytes = 1_000_000; // 1 MB cap per log file
+  private readonly maxLogFileBytes = 1_000_000;
   private activeFlush: Promise<void> | null = null;
   private preUnloadFlush: Promise<void> | null = null;
   private drainingForUnload = false;
@@ -170,13 +166,6 @@ export class PluginLogger {
     return [...this.buffer];
   }
 
-  /**
-   * Return the content-free subset that may be copied into a support report.
-   * Generic logs remain available only to the local diagnostics file. Rebuild
-   * every record from the strict lifecycle/failure allowlists so a caller
-   * cannot smuggle messages, stacks, vault data, or arbitrary metadata through
-   * a mutated buffered entry.
-   */
   getSupportDiagnostics(limit: number = 200): SupportDiagnosticEvent[] {
     const boundedLimit = normalizeSupportLimit(limit);
     if (boundedLimit === 0) return [];
@@ -193,8 +182,6 @@ export class PluginLogger {
     error?: unknown,
     context?: PluginLogContext,
   ): PluginLogEntry | null {
-    // Disabled means inert (#214/#158): once the plugin is unloading, stop
-    // buffering and scheduling new diagnostics so nothing writes after disable.
     if (this.drainingForUnload || this.plugin?.isPluginUnloading?.()) {
       return null;
     }
@@ -226,9 +213,6 @@ export class PluginLogger {
       this.ensureFlushScheduled();
     }
     if (thinAgentFailure || entry.context?.source === "AgentLifecycle") {
-      // Thin-agent diagnostics stay in the bounded buffer and, when connected,
-      // are emitted through the strict client-diagnostic contract. Echoing them
-      // to the console would reintroduce arbitrary Error messages and stacks.
       return entry;
     }
     this.emitToConsole(entry, error);
@@ -263,7 +247,6 @@ export class PluginLogger {
       if (level === "warn" || level === "error") {
         return true;
       }
-      // info/debug entries fall through to standard level gating
     }
     if (context?.source === "AgentLifecycle" && level === "info") {
       return true;
@@ -273,11 +256,6 @@ export class PluginLogger {
     return settingsLevel >= LEVEL_TO_THRESHOLD[level];
   }
 
-  /**
-   * Lifecycle info bypasses the log level so support snapshots and incident
-   * correlation always see it in the in-memory ring. Disk recording still
-   * respects the selected log level, even with diagnostics recording enabled.
-   */
   private shouldPersist(level: PluginLogLevel, context?: PluginLogContext): boolean {
     const settings = this.plugin.settings;
     if (settings?.debugMode) {
@@ -310,10 +288,6 @@ export class PluginLogger {
     await this.flushPendingEntries(true);
   }
 
-  /**
-   * Quiesce the logger and persist every entry accepted before plugin unload.
-   * Repeated callers share the same drain.
-   */
   public flushBeforeUnload(): Promise<void> {
     if (this.preUnloadFlush) return this.preUnloadFlush;
     this.drainingForUnload = true;
@@ -329,11 +303,6 @@ export class PluginLogger {
     return this.preUnloadFlush;
   }
 
-  /**
-   * Stop the logger for plugin unload (#214/#158): cancel the self-rescheduling
-   * flush timer and drop any pending entries so the logger does not keep writing
-   * diagnostics to disk after the plugin is disabled.
-   */
   public dispose(): void {
     this.drainingForUnload = true;
     this.cancelFlushTimer();
@@ -362,7 +331,6 @@ export class PluginLogger {
   }
 
   private async performFlush(force: boolean): Promise<void> {
-    // Disabled means inert (#214/#158): never flush once unloading; drop queue.
     if (this.plugin?.isPluginUnloading?.()) {
       this.pendingFlush.length = 0;
       return;
@@ -371,8 +339,6 @@ export class PluginLogger {
     try {
       const storage = this.plugin.storage;
       if (!storage) {
-        // Storage not ready yet. Normal operation may retry; the unload drain
-        // makes one immediate attempt and disposal drops the undurable queue.
         if (!force) {
           this.ensureFlushScheduled();
         }
@@ -407,8 +373,6 @@ export class PluginLogger {
   }
 
   private async enforceSizeLimit() {
-    // Disabled means inert (#214/#158): this trims the log via a direct adapter
-    // write that bypasses the StorageManager guard, so it must bail on unload.
     if (this.plugin?.isPluginUnloading?.()) {
       return;
     }
@@ -425,13 +389,9 @@ export class PluginLogger {
         return;
       }
 
-      // Re-check after awaiting stat: unload may have begun mid-flight (#214).
       if (this.plugin?.isPluginUnloading?.()) {
         return;
       }
-      // Trim file to the last portion of buffered entries to keep context.
-      // Filter on the capture-time decision: re-evaluating the current
-      // settings would write entries captured while recording was off.
       const recent = this.buffer
         .map((entry) => this.persistedEntries.get(entry))
         .filter((entry): entry is string => entry !== undefined)
@@ -439,7 +399,6 @@ export class PluginLogger {
         .join("\n");
       await adapter.write(path, `${recent}\n`);
     } catch {
-      // Ignore trimming failures silently
     }
   }
 
@@ -460,7 +419,6 @@ function serializeEntry(entry: PluginLogEntry): string {
   try {
     return JSON.stringify(entry);
   } catch {
-    // A circular detail, bigint or throwing toJSON must not poison the batch.
     return JSON.stringify({
       ...entry,
       context: entry.context ? {
@@ -618,7 +576,6 @@ function snapshotThinAgentError(error: unknown): ThinAgentErrorSnapshot {
       message: source.message,
     };
   } catch {
-    // A hostile error must remain content-free, never fall back to raw logging.
     return { isObject: true, isError: false };
   }
 }

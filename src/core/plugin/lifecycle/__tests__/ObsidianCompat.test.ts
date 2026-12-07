@@ -14,7 +14,6 @@ describe("checkObsidianCompatibility (#212 min-version fail-soft)", () => {
   });
 
   it("fails soft — an unknown/unreadable version is treated as supported", () => {
-    // We never block on a version we cannot parse (e.g. apiVersion missing on a host).
     expect(checkObsidianCompatibility(undefined).supported).toBe(true);
     expect(checkObsidianCompatibility(null).supported).toBe(true);
     expect(checkObsidianCompatibility("").supported).toBe(true);

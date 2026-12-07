@@ -1,7 +1,6 @@
 import { normalizePath, type App } from 'obsidian';
 import type { LocalAgentId } from './LocalAgents';
 
-/** Local locator only: the on-machine agent keeps the authoritative thread history. No credentials are read or copied. */
 export class CodexThreadLocator {
   constructor(private readonly app: App, private readonly agent: LocalAgentId = 'codex') {}
   private folder(): string {
@@ -11,7 +10,6 @@ export class CodexThreadLocator {
     if (!/^[A-Za-z0-9_-]{1,160}$/.test(conversationId)) throw new Error('Invalid chat identity.');
     return `${this.folder()}/${conversationId}.json`;
   }
-  /** Conversations this agent ran in this vault, from locator names alone. */
   async conversationIds(): Promise<Set<string>> {
     const adapter = this.app.vault.adapter;
     try {

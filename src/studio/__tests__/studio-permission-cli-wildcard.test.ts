@@ -3,15 +3,6 @@ import { StudioPermissionManager } from "../StudioPermissionManager";
 import { STUDIO_POLICY_SCHEMA_V1 } from "../types";
 import type { StudioPermissionPolicyV1 } from "../types";
 
-/**
- * SEC-03 guard: a Studio policy file lives in the vault and can be shared /
- * synced / imported. A bare `"*"` CLI command pattern would grant arbitrary
- * local command execution on project open with no approval. The trust boundary
- * must refuse it both when the policy is parsed and inside the CLI gate
- * (defense-in-depth), while still honoring legitimate per-command patterns such
- * as the ffmpeg/ffprobe defaults (including path-prefix wildcards such as a
- * star-slash-ffmpeg pattern).
- */
 describe("Studio CLI wildcard rejection (SEC-03)", () => {
   function policyWithCliPatterns(patterns: string[]): string {
     return JSON.stringify({
@@ -40,9 +31,7 @@ describe("Studio CLI wildcard rejection (SEC-03)", () => {
       expect(cliGrant).toBeDefined();
       const patterns = cliGrant?.scope.allowedCommandPatterns || [];
 
-      // The blanket grant is gone...
       expect(patterns).not.toContain("*");
-      // ...but legitimate per-command patterns (incl. path-prefix wildcards) survive.
       expect(patterns).toEqual(["ffmpeg", "*/ffmpeg", "ffprobe", "*/ffprobe"]);
     });
 
@@ -74,8 +63,6 @@ describe("Studio CLI wildcard rejection (SEC-03)", () => {
     }
 
     it("refuses an arbitrary command even when a grant contains \"*\"", () => {
-      // Defense-in-depth: a policy that bypassed parsing (e.g. set in-memory)
-      // must still not grant everything via a bare wildcard.
       const manager = managerWithCliPatterns(["*"]);
       expect(() => manager.assertCliCommand("rm -rf /")).toThrow(
         "CLI permission denied"

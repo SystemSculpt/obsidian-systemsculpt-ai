@@ -81,7 +81,6 @@ function createTextSourceNode(): StudioNodeInstance {
   };
 }
 
-// Saved legacy fixture: production no longer creates separate text output cards.
 function addLegacyTextOutput(project: StudioProjectV1, source: StudioNodeInstance, id: string, edgeId: string, runId?: string): void {
   project.graph.nodes.push({
     id, kind: "studio.text_output", version: "1.0.0", title: "Saved text", position: { x: 500, y: 160 },
@@ -419,8 +418,6 @@ describe("StudioManagedOutputNodes video outputs", () => {
       expect.objectContaining({ fromNodeId: sourceNode.id, fromPortId: "videos", toNodeId: "video_media_0", toPortId: "media" }),
     ]);
 
-    // The view retires the run's placeholders before projecting the output,
-    // so the clip lands as a fresh connected card in the same slot.
     const removed = removePendingManagedOutputNodes({ project, sourceNodeId: sourceNode.id, runId: "run_1" });
     expect(removed.removedNodeIds).toEqual(["video_media_0"]);
     expect(project.graph.edges).toHaveLength(0);

@@ -110,10 +110,6 @@ type ProjectedTransport = Readonly<{
   segment: AgentIncidentTransportSegmentInput;
 }>;
 
-/**
- * Coordinates content-free failure evidence without blocking run settlement.
- * All persistence is local, bounded, best-effort, and detached from callers.
- */
 export class AgentIncidentCoordinator {
   private readonly recorder: AgentIncidentRecorder;
   private readonly store: AgentIncidentStore;
@@ -126,7 +122,6 @@ export class AgentIncidentCoordinator {
   private readonly settledCorrelations = new Map<string, true>();
   private readonly processingTasks = new Set<Promise<void>>();
   private readonly saveQueue: PendingSave[] = [];
-  // Failed saves retain their content-free report for an explicit session retry.
   private readonly reportPreparations = new Map<string, ReportPreparation>();
   private readonly drainWaiters = new Set<() => void>();
   private initialization: Promise<void> | null = null;
@@ -181,7 +176,6 @@ export class AgentIncidentCoordinator {
     return this.store.hasReport(reportId);
   }
 
-  /** Wait for persistence; retry only when the user explicitly requests it. */
   public prepareReport(reportId: string, retry = false): Promise<boolean> {
     if (!isReportId(reportId)) return Promise.resolve(false);
     const preparation = this.reportPreparations.get(reportId);
@@ -252,7 +246,6 @@ export class AgentIncidentCoordinator {
       this.armTerminalSegmentWait(state);
       void this.scheduleFinalize(state);
     } catch {
-      // Diagnostics are observational and cannot affect the product lifecycle.
     }
   }
 
@@ -292,7 +285,6 @@ export class AgentIncidentCoordinator {
         const candidate = this.recorder.reserveReportId(projected.correlation);
         if (isReportId(candidate)) reservedReportId = candidate;
       } catch {
-        // A report ID is reserved again during finalization.
       }
       state.capture = {
         context,
@@ -342,7 +334,6 @@ export class AgentIncidentCoordinator {
       }
       void this.scheduleFinalize(state);
     } catch {
-      // Failure-surface evidence is observational.
     }
   }
 
@@ -377,7 +368,6 @@ export class AgentIncidentCoordinator {
       this.clearSatisfiedTerminalSegmentWait(state);
       void this.scheduleFinalize(state);
     } catch {
-      // Transport diagnostics are observational.
     }
   }
 
@@ -396,7 +386,6 @@ export class AgentIncidentCoordinator {
       }
       await this.waitForStableWork();
     } catch {
-      // Diagnostics teardown is bounded and cannot block plugin unload.
     } finally {
       for (const [key, state] of [...this.pendingRuns.entries()]) {
         if (state.processing) continue;
@@ -416,7 +405,6 @@ export class AgentIncidentCoordinator {
       const environment = copyEnvironmentInput(this.environmentProvider());
       if (environment) return environment;
     } catch {
-      // The failure is recorded below.
     }
     pushFailure(failures, "environment_unavailable");
     return undefined;
@@ -431,7 +419,6 @@ export class AgentIncidentCoordinator {
       const samples = copyResourceSamplesInput(this.resourceSamplesProvider(event));
       if (samples) return samples;
     } catch {
-      // The failure is recorded below.
     }
     pushFailure(failures, "resource_sample_unavailable");
     return undefined;
@@ -507,7 +494,6 @@ export class AgentIncidentCoordinator {
         const reserved = this.recorder.reserveReportId(state.correlation);
         if (isReportId(reserved)) capture.reportId = reserved;
       } catch {
-        // The recorder allocates a report ID when it finalizes.
       }
     }
     if (!capture.evidenceAttached) {

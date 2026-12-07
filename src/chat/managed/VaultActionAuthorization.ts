@@ -17,13 +17,6 @@ type ActionRecord = {
   decision?: VaultActionDecision;
 };
 
-/**
- * One run's local authority to execute vault actions. Server approval state
- * cannot grant this authority. Call identities and approval bindings are
- * immutable once observed; a decision can only be recorded once for its exact
- * binding. Callers never synchronize identity, forward and reverse approval,
- * binding, and decision maps themselves.
- */
 export class VaultActionAuthorization {
   private readonly actions = new Map<string, ActionRecord>();
   private readonly approvals = new Map<string, string>();

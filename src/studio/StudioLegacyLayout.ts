@@ -33,7 +33,6 @@ function intersects(a: StudioLayoutBounds, b: StudioLayoutBounds, gap = 0): bool
     && a.y < b.y + b.height + gap && a.y + a.height + gap > b.y;
 }
 
-/** Deterministic layered placement. Cycles become feedback edges, never an endless traversal. */
 function layer(items: StudioLayoutBounds[], links: Link[], direction: "right" | "down", columnGap: number, rowGap: number): void {
   const byId = new Map(items.map((item) => [item.id, item]));
   const successors = new Map(items.map((item) => [item.id, new Set<string>()]));
@@ -78,7 +77,6 @@ function layer(items: StudioLayoutBounds[], links: Link[], direction: "right" | 
 }
 
 
-/** Parent-only collections read as a compact outline, not a column of empty space beside each heading. */
 function outline(items: StudioLayoutBounds[], nodes: Map<string, StudioNodeInstance>, gap: number): void {
   const ids = new Set(items.map((item) => item.id));
   const children = new Map<string, StudioLayoutBounds[]>();
@@ -103,7 +101,6 @@ function outline(items: StudioLayoutBounds[], nodes: Map<string, StudioNodeInsta
   }
 }
 
-/** Coordinates are derived from structure and measured geometry, never from previous free placement. */
 function arrangeStudioGraph(project: StudioProjectV1, measurements: StudioLayoutMeasurements = new Map()): string[] {
   checkBudget(project);
   const layout = project.graph.layout;
@@ -129,7 +126,6 @@ function arrangeStudioGraph(project: StudioProjectV1, measurements: StudioLayout
       const hasDataFlow = project.graph.edges.some((edge) => memberIds.has(edge.fromNodeId) && memberIds.has(edge.toNodeId));
       if (hasDataFlow) layer(members, links, "right", columnGap, rowGap);
       else if (members.some(member => memberIds.has(nodes.get(member.id)?.parentId || ''))) outline(members, nodes, rowGap);
-      // Unconnected peers share a rank. A frame alone must not imply a serial flow.
       else layer(members, [], layout?.direction || 'down', columnGap, rowGap);
     }
     const minX = Math.min(...members.map((member) => member.x)), minY = Math.min(...members.map((member) => member.y));
@@ -147,8 +143,6 @@ function arrangeStudioGraph(project: StudioProjectV1, measurements: StudioLayout
     blocks.push({ ...bound, id, members: [{ ...bound, x: 0, y: 0 }], fixed: pinned.has(bound.id) });
   }
   const movable = blocks.filter((block) => !block.fixed);
-  // A ticket's cross-group parent is a cross-reference, not ancestry of its entire lane.
-  // Data-flow connections and section roots determine placement between sections.
   const outerLinks = project.graph.edges.map((edge) => ({ from: edge.fromNodeId, to: edge.toNodeId }));
   for (const node of nodes.values()) if (node.parentId && (!blockByNode.get(node.id)?.startsWith("group:") || groupRoots.has(node.id))) {
     outerLinks.push({ from: node.parentId, to: node.id });
@@ -157,7 +151,6 @@ function arrangeStudioGraph(project: StudioProjectV1, measurements: StudioLayout
   movable.sort((a, b) => layout?.direction === "right" ? a.x - b.x || a.y - b.y : a.y - b.y || a.x - b.x);
   const occupied: StudioLayoutBounds[] = blocks.filter((block) => block.fixed);
   for (const shape of project.diagram?.shapes || []) occupied.push({ id: `shape:${shape.id}`, ...shape.position, ...shape.size });
-  // Fixed drawings and pinned groups are obstacles. Resolve by moving whole sections so their members stay together.
   for (const block of movable) {
     block.x += MARGIN; block.y += MARGIN;
     for (let attempt = 0; attempt <= occupied.length; attempt++) {
@@ -177,7 +170,6 @@ function arrangeStudioGraph(project: StudioProjectV1, measurements: StudioLayout
   return moved;
 }
 
-/** Old managed documents omitted coordinates. Recover them once on import only. */
 export function restoreLegacyStudioPositions(project: StudioProjectV1, raw: Record<string, unknown>): StudioProjectV1 {
   if (project.graph.layout?.mode !== "managed") return project;
   const container = raw.canvas || raw.graph;
@@ -189,7 +181,6 @@ export function restoreLegacyStudioPositions(project: StudioProjectV1, raw: Reco
   if (project.graph.nodes.some((node) => !authored.has(node.id))) {
     const recovered = JSON.parse(JSON.stringify(project)) as StudioProjectV1;
     recovered.graph.layout = { ...recovered.graph.layout, mode: "managed", pinnedNodeIds: [...authored] };
-    // Mixed legacy groups must not anchor members whose coordinates were omitted.
     recovered.graph.groups = (recovered.graph.groups || []).map((group) => ({
       ...group, nodeIds: group.nodeIds.filter((id) => !authored.has(id)), shapeIds: [],
     }));

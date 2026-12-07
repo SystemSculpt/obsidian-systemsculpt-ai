@@ -92,7 +92,6 @@ function parseMarkdownLinkTarget(reference: string): string | null {
   try {
     target = decodeURIComponent(target);
   } catch {
-    // Keep original text when URL decoding fails.
   }
   const normalized = normalizeObsidianLinkTarget(target);
   return normalized || null;
@@ -242,7 +241,6 @@ export function parsePathReferencesFromText(raw: string): string[] {
       }
     }
   } catch {
-    // Continue with line parsing.
   }
 
   collectInlinePathReferencesFromText(normalized, push);

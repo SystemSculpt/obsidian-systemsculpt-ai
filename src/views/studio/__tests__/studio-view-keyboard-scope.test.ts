@@ -14,11 +14,6 @@ import type { StudioProjectV1 } from "../../../studio/types";
 import { SystemSculptStudioView } from "../SystemSculptStudioView";
 import { installObsidianKeymap, type ObsidianKeymapHarness } from "./studio-obsidian-keymap-test-helpers";
 
-/**
- * Studio shortcuts live on the view scope. Obsidian hands keys to the active
- * view's scope only while no modal, menu or suggester has pushed its own, so
- * a key pressed in a modal over the canvas must never edit the canvas.
- */
 type ViewInternals = {
   currentProject: StudioProjectV1 | null;
   activeCanvasTool: string;
@@ -56,7 +51,6 @@ function paste(target: EventTarget, text: string): Event {
   return event;
 }
 
-/** Stand-in for an Obsidian Modal: parentless scope plus focusable controls outside the view. */
 function openModal(): { button: HTMLButtonElement; close(): void } {
   const scope = new Scope();
   scope.register([], "Escape", () => false);

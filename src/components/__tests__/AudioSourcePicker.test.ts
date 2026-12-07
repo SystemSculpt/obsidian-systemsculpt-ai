@@ -68,7 +68,6 @@ describe("AudioSourcePicker", () => {
     const addListener = jest.spyOn(HTMLElement.prototype, "addEventListener");
     const { picker, onChange, rows } = mountPicker(files);
 
-    // Newest first, audio only; nothing is chosen until the user acts.
     expect(rows().map((row) => row.dataset.path)).toEqual([
       "Meetings/newest.m4a",
       "Lectures/week-6.mp3",
@@ -100,13 +99,11 @@ describe("AudioSourcePicker", () => {
     expect(rows().filter((row) => row.getAttribute("aria-selected") === "true"))
       .toEqual([rows()[0]]);
 
-    // At the top edge the key is consumed without a new selection.
     onChange.mockClear();
     expect(press(rows()[0], "ArrowUp").defaultPrevented).toBe(true);
     expect(onChange).not.toHaveBeenCalled();
     expect(press(rows()[0], "a").defaultPrevented).toBe(false);
 
-    // Searching rebuilds the rows; none of them ever gets its own listener.
     const search = document.querySelector<HTMLInputElement>('.ss-search-field input[type="search"]')!;
     search.value = "week";
     search.dispatchEvent(new Event("input", { bubbles: true }));

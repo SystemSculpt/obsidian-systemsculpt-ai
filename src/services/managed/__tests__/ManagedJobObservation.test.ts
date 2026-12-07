@@ -74,7 +74,6 @@ describe("ManagedJobObservation", () => {
       break;
     }
 
-    // A paid result arriving after a long outage is still delivered.
     expect(yielded).toEqual({ done: true });
     expect(reads).toBe(41);
     expect(waits.slice(0, 10)).toEqual([
@@ -148,7 +147,6 @@ describe("ManagedJobObservation", () => {
           if (signal.aborted) throw new DOMException("Aborted", "AbortError");
         },
       })) {
-        // Transient reads never yield.
       }
     };
 
@@ -277,12 +275,6 @@ describe("ManagedJobObservation", () => {
   });
 });
 
-/**
- * The request that starts managed work is idempotent, so replaying it returns
- * the original job rather than paying twice. Before this retry existed, a
- * transient server fault during credit reservation ended a whole Studio run and
- * abandoned recordings that had already finished uploading.
- */
 describe("dispatchManagedJob", () => {
   it.each(fixture.cases)("dispatch waits for $name up to the existing one-hour ceiling", async ({ header, milliseconds }) => {
     const send = jest.fn().mockRejectedValueOnce({ status: 503, retryAfterMs: parseRetryAfterMs(header, { now: fixture.now }) }).mockResolvedValue("ok");

@@ -161,7 +161,6 @@ it('keeps an explicitly denied Edit through a later native error result and pers
   native.mockImplementation(async (_input, signal, callbacks) => {
     callbacks.tool({ id: 'tool1', name: 'Edit', input: request.input, state: 'running' });
     expect(await callbacks.permission(request, signal)).toEqual({ approved: false });
-    // LocalClaudeClient projects a tool_result with is_error: true as failed.
     callbacks.tool({ id: 'tool1', state: 'failed', output });
     afterResult = tools(session)[0];
     callbacks.tool({ id: 'tool1', name: 'Edit', input: request.input, state: 'running' });
@@ -194,7 +193,7 @@ it.each([false, true])('keeps a genuine native error as failed (approved first %
 it('withdraws native cancellation and rejects stale responses while text streams', async () => {
   const { session } = setup(false), request = new AbortController();
   native.mockImplementation(async (_input, _signal, callbacks) => {
-    try { await callbacks.permission(edit, request.signal); } catch { /* Native cancellation consumes no answer. */ }
+    try { await callbacks.permission(edit, request.signal); } catch {}
     callbacks.text('Other work'); return { text: 'Other work' };
   });
   const running = session.start(input()); await flush();
@@ -221,7 +220,7 @@ it.each([undefined, [{ type: 'setMode', mode: 'bypassPermissions' }], [{ type: '
 it('accepts an authoritative tool result after native permission cancellation', async () => {
   const { session } = setup(false), request = new AbortController();
   native.mockImplementation(async (_input, _signal, callbacks) => {
-    try { await callbacks.permission(edit, request.signal); } catch { /* withdrawn, not an execution result */ }
+    try { await callbacks.permission(edit, request.signal); } catch {}
     callbacks.tool({ id: 'tool1', state: 'succeeded', output: 'native result' }); return { text: '' };
   });
   const running = session.start(input()); await flush();

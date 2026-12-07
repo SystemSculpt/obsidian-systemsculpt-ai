@@ -124,10 +124,6 @@ export const mediaIngestNode: StudioNodeDefinition = {
   configSchema: {
     fields: [
       {
-        // Not required: media can arrive through the "media" input port
-        // instead (including managed image-generation placeholders that are
-        // persisted with an empty sourcePath while a run is in flight).
-        // execute() enforces the real contract: media input OR sourcePath.
         key: "sourcePath",
         label: "Source path",
         type: "media_path",
@@ -155,8 +151,6 @@ export const mediaIngestNode: StudioNodeDefinition = {
     const board = readStudioImageBoard(context.node.config);
     let finalAsset: StudioAssetRef | null = null;
 
-    // An edited image leaves this node as its flattened render, never as the
-    // source: a crop or redaction must hold for everything downstream.
     const edited = studioImageBoardHasEdits(board);
     if (edited && !previewAsset && inferPreviewMimeType(sourcePath).startsWith("image/")) {
       throw new Error(

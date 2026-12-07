@@ -46,7 +46,6 @@ jest.mock("../AudioProcessorPanel", () => ({
 
 const mockGetAudioProcessorAvailability = getAudioProcessorAvailability as jest.Mock;
 
-/** A loaded plugin component: unloading it runs what live runs registered. */
 const loadedPlugin = (extra: Record<string, unknown>): SystemSculptPlugin => {
   let unloading = false;
   const plugin = Object.assign(new Component(), {
@@ -57,7 +56,6 @@ const loadedPlugin = (extra: Record<string, unknown>): SystemSculptPlugin => {
   return plugin as unknown as SystemSculptPlugin;
 };
 
-/** Runs still registered for unload (the Obsidian mock keeps children in `children`). */
 const registeredRuns = (plugin: SystemSculptPlugin): number =>
   (plugin as unknown as { children: unknown[] }).children.length;
 
@@ -251,7 +249,6 @@ describe("resumeAudioProcessorJobs", () => {
     expect(mockPanelInstances).toHaveLength(4);
     expect(mockPanelInstances.every((panel) => panel.succeed.mock.calls.length === 1)).toBe(true);
     expect(mockPanelInstances.every((panel) => panel.fail.mock.calls.length === 0)).toBe(true);
-    // Discovery and all four jobs settled, so nothing waits for unload.
     expect(registeredRuns(plugin)).toBe(0);
   });
 
@@ -373,7 +370,6 @@ describe("resumeAudioProcessorJobs", () => {
 
     await resumeAudioProcessorJobs(plugin);
 
-    // Discovery and the terminal job are done; the watcher is the one live run.
     expect(registeredRuns(plugin)).toBe(1);
     expect(watcherSignal?.aborted).toBe(false);
 
@@ -396,7 +392,6 @@ describe("resumeAudioProcessorJobs", () => {
     mockResume.mockImplementation((job: AudioProcessorJob, options: { signal: AbortSignal }) => {
       signals.push(options.signal);
       if (signals.length === 2) started.resolve();
-      // A wrongly started queued job must settle too, so a regression cannot hang the test.
       if (signals.length > 2) return Promise.resolve({ jobId: job.id, notePath: "done.md", open: jest.fn() });
       return new Promise((_resolve, reject) => {
         options.signal.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")));
@@ -419,7 +414,6 @@ describe("resumeAudioProcessorJobs", () => {
       work = resumeAudioProcessorJobs(plugin);
     }
     plugin.unload();
-    // Real Component teardown runs while main.onunload awaits its producer/logger drains.
     expect(plugin.isPluginUnloading()).toBe(false);
     expect(signals.every((signal) => signal.aborted)).toBe(true);
     await work;

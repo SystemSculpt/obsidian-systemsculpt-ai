@@ -2,7 +2,6 @@ import { createCatalogSetting } from "./SettingsCatalog";
 import type { SystemSculptSettingTab } from "./SystemSculptSettingTab";
 import { sendPluginFeedback } from "../services/PluginFeedback";
 
-/** One opt-in form shared by settings and the chat menu; no modal or notices. */
 export function displayFeedbackTabContent(root: HTMLElement, tab: SystemSculptSettingTab): void {
   root.addClass("ss-feedback-form");
   root.createEl("h3", { text: "Send feedback" });

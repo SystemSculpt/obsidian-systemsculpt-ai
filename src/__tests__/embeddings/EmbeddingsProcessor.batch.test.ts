@@ -82,7 +82,6 @@ function fixture(result = indexedResult()) {
   };
   let content = "# Heading\n\nPrivate note";
   const read = jest.fn(async (_file: { path: string }) => content);
-  // Obsidian's cache holds what is on disk now; mirror read's current behavior.
   const cachedRead = jest.fn(async (file: { path: string }) => (read.getMockImplementation() ?? (async () => content))(file));
   const app = { vault: { read, cachedRead } };
   return {
@@ -97,7 +96,6 @@ function fixture(result = indexedResult()) {
   };
 }
 
-/** Holds the next index request until the test releases it; `started` settles once it is in flight. */
 function holdNextIndex(index: ReturnType<typeof fixture>["index"]) {
   let release!: (result: ManagedEmbeddingsIndexResult) => void;
   const started = new Promise<void>((markStarted) => {
@@ -486,9 +484,6 @@ describe("EmbeddingsProcessor server indexing", () => {
       inFlight -= 1;
       return indexedResult({ chunks: 1 });
     });
-    // Free a request only once every worker that can be busy is, and every note
-    // read so far is waiting on its request, so a worker past the bound shows in
-    // the peak. Hashing finishes on Node's thread pool: no tick count promises it.
     const allBusy = (remaining: number) => new Promise<void>((resolve) => {
       onRequest = () => {
         const started = state.app.vault.read.mock.calls.length - (files.length - remaining);
@@ -517,7 +512,6 @@ describe("EmbeddingsProcessor server indexing", () => {
 
     const processing = state.processor.processFiles([state.file] as never, state.app as never);
     await held.started;
-    // Same reported mtime, different bytes: a coarse clock or a sync tool.
     state.setContent("# Heading\n\nEdited while the request was in flight");
     held.release(indexedResult());
     const processed = await processing;

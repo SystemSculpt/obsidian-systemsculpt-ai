@@ -26,11 +26,6 @@ function hasExactKeys(record: Record<string, unknown>, expected: readonly string
   return actual.length === wanted.length && actual.every((key, index) => key === wanted[index]);
 }
 
-/**
- * Decode the negotiated admission-v1 envelope conservatively. Any response
- * that is incomplete, contradictory, or contains credential material is an
- * availability failure, never evidence that a paid license is invalid.
- */
 export function decodeManagedAdmissionResponse(
   status: number,
   value: unknown,
@@ -99,11 +94,6 @@ export type LegacyLicenseProfile = Readonly<{
   displayName: string;
 }>;
 
-/**
- * The established success envelope of servers that predate admission-v1.
- * Only license validation accepts it, and only as proof of a valid license;
- * managed admission never treats it as `allowed`.
- */
 export function decodeLegacyLicenseProfile(status: number, value: unknown): LegacyLicenseProfile | null {
   if (status !== 200 || !value || typeof value !== "object" || Array.isArray(value)) return null;
   const envelope = value as Record<string, unknown>;

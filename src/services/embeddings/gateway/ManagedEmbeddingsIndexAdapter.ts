@@ -184,7 +184,6 @@ function decodeFloat32Vector(value: unknown, dimensions: number): Float32Array |
   let bytes: Uint8Array;
   try {
     bytes = base64ToBytes(value);
-    // Reject non-canonical encodings: the payload must round-trip exactly.
     if (bytesToBase64(bytes) !== value) return null;
   } catch {
     return null;

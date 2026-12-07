@@ -1,8 +1,3 @@
-/**
- * Composer attachment chips: per-message attachments, pinned files, the
- * active-note suggestion, the "+N" overflow, and attachment errors in words.
- * Durable vault context keeps its own owner (FileContextManager).
- */
 
 .systemsculpt-agent-file-picker {
   display: none;
@@ -21,7 +16,6 @@
   display: none;
 }
 
-/* The list keeps its semantics while its chips wrap with the suggestion. */
 .systemsculpt-agent-composer-attachments {
   display: contents;
 }
@@ -154,7 +148,6 @@
   color: var(--ss-ink);
 }
 
-/* Active-note suggestion: a dashed ghost chip, added only on click. */
 .ss-surface .ss-button.systemsculpt-agent-attachment-suggestion,
 .ss-surface .ss-button.systemsculpt-agent-attachment-overflow {
   min-height: var(--ss-control-height-sm);

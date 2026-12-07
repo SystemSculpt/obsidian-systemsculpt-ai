@@ -135,7 +135,6 @@ describe("CreditsBalanceCache", () => {
     fresh.resolve(balance(0));
     await current;
     older.resolve(balance(9));
-    // The stale response still answers its own caller.
     await expect(stale).resolves.toMatchObject({ totalRemaining: 9 });
 
     expect(listener.mock.calls).toEqual([[balance(0)]]);

@@ -32,17 +32,6 @@ import type {
   AgentConnectionState,
 } from "./AuthoritativeSession";
 
-/**
- * Streaming-HTTP implementation of the session's connection port.
- *
- * A turn is one request whose response streams authoritative events and then
- * ends. The server terminates a segment at each client-tool boundary and
- * restores the next segment from durable state.
- *
- * HTTP delivery can still fail after the server accepts a command. The
- * transport marks that outcome unsynchronized. Its owner then obtains a fresh
- * snapshot before it replays the same idempotent command.
- */
 
 export type AgentStreamingTransportOptions = Readonly<{
   baseUrl: string;
@@ -98,10 +87,6 @@ export type AgentTransportSegmentCloseReason =
   | "stream_failed";
 
 export type AgentTransportSegmentSummaryEvent = Readonly<{
-  /**
-   * Internal live join keys only. Generic protocol-safe IDs are not a privacy
-   * boundary, so any persisted exporter must replace or omit both values.
-   */
   requestId: string;
   commandKind: AgentCommandKind;
   commandSegmentOrdinal: number;
@@ -122,12 +107,8 @@ type BootstrapAccess = Readonly<{
 }>;
 
 const ACCESS_REFRESH_MARGIN_MS = 5_000;
-// A ticket inside this window at a turn boundary is refreshed in the
-// background so the likely follow-up send starts with fresh access.
 const ACCESS_BACKGROUND_REFRESH_WINDOW_MS = 20_000;
 const MAX_SNAPSHOT_BYTES = 64 * 1024 * 1024;
-// A long history can approach the snapshot cap; its deadline admits that on a
-// slow link instead of the ordinary JSON exchange allowance.
 const SNAPSHOT_TIMEOUT_MS = platformTransferTimeoutMs(MAX_SNAPSHOT_BYTES);
 const MAX_EVENT_BYTES = 64 * 1024 * 1024;
 const MAX_SEGMENT_RECEIVED_BYTES = MAX_EVENT_BYTES;
@@ -198,12 +179,6 @@ function trailingBoundaryPrefixLength(value: string): number {
   return 0;
 }
 
-/**
- * Classify a frame for latency milestones by structural peek instead of a
- * full protocol parse. Milestones are observational diagnostics only — the
- * session re-validates every frame before it becomes authority — so reading
- * the discriminant fields directly keeps this off the per-token hot path.
- */
 function segmentFrameKind(
   frame: unknown,
   conversationId: string,
@@ -239,8 +214,6 @@ async function cancelReaderSafely(
   try {
     await reader.cancel();
   } catch {
-    // Closing a stale stream is best effort. The generation gate still blocks
-    // every callback after detach.
   }
 }
 
@@ -280,25 +253,7 @@ implements AgentConnectionPort {
     return () => { this.stateListeners.delete(listener); };
   }
 
-  /**
-   * Establishes identity, then synchronizes on the authoritative snapshot
-   * before reporting open.
-   *
-   * The snapshot is not optional. A session treats it as the beginning of
-   * authority: until one arrives it holds an unknown run state and refuses to
-   * dispatch, and it rejects every other frame as arriving out of order. The
-   * transport reads that snapshot over HTTP.
-   */
   public async connect(options?: Readonly<{
-    /**
-     * Skip the snapshot round trip when this transport is already open with
-     * no in-flight streams. Only a caller that has independently confirmed
-     * its session holds settled terminal authority (an idle run state
-     * delivered on the previous stream) may pass this: connect() is also the
-     * resynchronization primitive and the fence that supersedes wedged
-     * in-flight readers, so an unconditional shortcut would break stall and
-     * disconnect recovery.
-     */
     reuseWarmAuthority?: boolean;
   }>): Promise<void> {
     if (this.disposed) {
@@ -312,9 +267,6 @@ implements AgentConnectionPort {
     const generation = ++this.connectGeneration;
     this.setState("connecting");
     try {
-      // The replay-safe CORS decision is observational and shares its in-flight
-      // request with an immediate submit. It must not hold session readiness
-      // for the probe timeout when bootstrap and synchronization are complete.
       void this.prewarmStreamingTransport();
       const bootstrap = (await this.ensureBootstrap()).response;
       if (this.disposed || generation !== this.connectGeneration) return;
@@ -333,17 +285,6 @@ implements AgentConnectionPort {
     }
   }
 
-  /**
-   * Replaces every command stream that belonged to the previous connection
-   * generation with a fresh authoritative snapshot.
-   *
-   * A Worker restart can leave fetch's response reader open even though its
-   * upstream will never publish another byte. `connect()` advances the
-   * generation synchronously, so callbacks from those readers are fenced
-   * before the snapshot request begins. The readers are aborted only after the
-   * replacement synchronization settles, allowing a terminal snapshot to win
-   * before the command promise unwinds.
-   */
   public async forceReconnect(): Promise<void> {
     if (this.disposed) {
       throw new Error("This chat connection is closed.");
@@ -356,25 +297,18 @@ implements AgentConnectionPort {
     }
   }
 
-  /** Returns the same validated bootstrap used to authenticate this session. */
   public async bootstrap(): Promise<ThinAgentBootstrapResponse> {
     return (await this.ensureBootstrap()).response;
   }
 
-  /** Invalidates access rejected by another HTTP route for this session. */
   public invalidateBootstrap(): void {
     this.access = null;
   }
 
-  /** Marks a clean-but-incomplete turn stream as requiring fresh authority. */
   public markUnsynchronized(): void {
     if (!this.disposed) this.setState("closed");
   }
 
-  /**
-   * Delivers the authoritative session snapshot while the transport is still
-   * connecting, so the state it publishes on open is already synchronized.
-   */
   private async synchronize(
     token: string,
     conversationId: string,
@@ -450,9 +384,6 @@ implements AgentConnectionPort {
     if (parsed.kind !== "cancel") {
       throw new TypeError("sendCancel accepts only cancellation commands.");
     }
-    // Cancelling aborts every response stream this session holds before it
-    // tells the server. Parallel tool-result streams must not keep a stopped
-    // run attached to this renderer.
     for (const controller of this.inFlight) controller.abort();
     return this.runTurn(parsed);
   }
@@ -489,12 +420,6 @@ implements AgentConnectionPort {
     }
   }
 
-  /**
-   * Refreshes access at the turn boundary when a long stream consumed most of
-   * the ticket lifetime, so a prompt follow-up send never pays the bootstrap
-   * round trip inside its critical path. Tied to turn completion rather than
-   * a timer: an idle chat must not poll the licensed bootstrap route.
-   */
   private refreshExpiringAccessInBackground(): void {
     if (this.disposed) return;
     const current = this.access;
@@ -515,8 +440,6 @@ implements AgentConnectionPort {
         `${this.options.baseUrl}${THIN_AGENT_CONNECTIVITY_PATH}`,
       );
     } catch {
-      // Prewarming is observational. The state-changing request still performs
-      // the bounded safe probe on demand and retains its no-POST-replay fence.
     }
   }
 
@@ -529,10 +452,6 @@ implements AgentConnectionPort {
     };
   }
 
-  /**
-   * Sends one command and consumes the authoritative events its response
-   * streams, resolving when the server closes the stream at the turn boundary.
-   */
   private async runTurn(command:
     | AgentSubmitCommand
     | AgentRegenerateCommand
@@ -580,20 +499,9 @@ implements AgentConnectionPort {
           Authorization: `Bearer ${token}`,
           [THIN_AGENT_ACCEPT_EVENTS_HEADER]: THIN_AGENT_LIVE_DELTA_EVENT_KIND,
         },
-        // stream selects the direct-fetch transport, which is the only one
-        // that delivers frames as they are produced rather than buffering the
-        // whole turn. The request client serializes the body itself; handing
-        // it an already-encoded string would send a JSON string literal.
         stream: true,
-        // Prove direct CORS readability with a replay-safe GET before choosing
-        // the transport for this state-changing command. A failed probe may
-        // select requestUrl once up front; a failed POST must never be replayed.
         streamingProbeUrl:
           `${this.options.baseUrl}${THIN_AGENT_CONNECTIVITY_PATH}`,
-        // A direct fetch can fail after the server has admitted this command.
-        // Reconcile from authoritative state before any idempotent replay;
-        // never immediately send the same state-changing POST through the
-        // buffered requestUrl transport.
         allowTransportFallback: false,
         body: command,
         signal: controller.signal,
@@ -668,9 +576,6 @@ implements AgentConnectionPort {
         controller.signal,
       ) ?? "request_failed";
       if (!this.disposed && generation !== this.connectGeneration) {
-        // A newer authoritative synchronization owns the connection now.
-        // This command may already be durable, so neither a stale pre-abort
-        // error nor the intentional retirement can imply replay or failure.
         return;
       }
       const definitelyRejected = error !== null
@@ -804,10 +709,6 @@ implements AgentConnectionPort {
 
     const appendEventText = (text: string): void => {
       if (!text) return;
-      // UTF-8 never encodes fewer bytes than the UTF-16 unit count and never
-      // more than three per unit, so unit counting bounds the event without
-      // allocating an encoded copy of every fragment. Exact byte tracking
-      // starts only once the cheap bound could disagree with the byte cap.
       eventUnits += text.length;
       if (!measuringExactBytes && eventUnits * 3 > MAX_EVENT_BYTES) {
         measuringExactBytes = true;
@@ -990,7 +891,6 @@ implements AgentConnectionPort {
     }
   }
 
-  /** Returns whether a complete SSE event became an authoritative frame. */
   private emit(
     chunk: string,
     generation = this.connectGeneration,
@@ -1016,8 +916,6 @@ implements AgentConnectionPort {
     try {
       frame = JSON.parse(payload) as unknown;
     } catch {
-      // A frame the transport cannot parse is not authoritative; dropping it
-      // is safer than surfacing a partial event as conversation state.
       return false;
     }
     return this.emitValue(frame, generation, signal, onAccepted);
@@ -1073,7 +971,6 @@ implements AgentConnectionPort {
     try {
       this.options.onTiming?.(Object.freeze(event));
     } catch {
-      // Timing diagnostics are observational and cannot affect delivery.
     }
   }
 
@@ -1112,7 +1009,6 @@ implements AgentConnectionPort {
     try {
       this.options.onSegmentSummary?.(event);
     } catch {
-      // Segment diagnostics are observational and cannot affect delivery.
     }
   }
 }

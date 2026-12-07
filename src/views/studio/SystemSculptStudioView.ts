@@ -229,11 +229,9 @@ export class SystemSculptStudioView extends ItemView {
   private readonly textEdits = new StudioTextEditSessions();
   private readonly imageEditing: StudioImageEditingController;
   private graphWorkspace: StudioGraphWorkspaceRenderResult | null = null;
-  /** Armed diagram tool from the tools row; "select" is the normal pointer. */
   private activeCanvasTool: StudioCanvasTool = "select";
   private graphCanvasEl: HTMLElement | null = null;
   private readonly runPresentation = new StudioRunPresentationState();
-  /** Run-state presentation (views/studio/activity): first-paint activity for cards, in-place patches after. */
   private readonly activity = new StudioActivityController({ getProject: () => this.currentProject, presentation: this.runPresentation, targets: () => this.graphInteraction });
   private readonly graphInteraction: StudioGraphInteractionEngine;
   private readonly clipboardAndDropController: StudioClipboardAndDropController;
@@ -243,7 +241,6 @@ export class SystemSculptStudioView extends ItemView {
   private closePromise: Promise<void> | null = null;
   private closed = false;
   private readonly canvasSelection = new StudioCanvasSelection();
-  /** Diagram edits share the canvas selection with nodes and groups. */
   private readonly shapeController: StudioShapeController = new StudioShapeController({
     isBusy: () => this.busy,
     getCanvasEl: () => this.graphCanvasEl,
@@ -300,7 +297,6 @@ export class SystemSculptStudioView extends ItemView {
       presentation: this.runPresentation,
       commitMutation: (reason, mutator, options) => this.commitCurrentProjectMutationAsync(reason, mutator, options),
       selectNodeForEditing: (nodeId) => {
-        // Canvas drawing tools would otherwise claim the drags meant for the image.
         this.selectCanvasTool("select");
         this.graphInteraction.selectOnlyNode(nodeId);
       },
@@ -311,9 +307,6 @@ export class SystemSculptStudioView extends ItemView {
       const projectPath = this.currentProjectPath;
       return projectPath ? this.plugin.getStudioService().restoreAssetFile(projectPath, path) : false;
     });
-    // Obsidian routes keys to the active leaf's view scope before the global
-    // hotkeys in app.scope. Modals, menus and suggesters push their own scopes,
-    // so keys pressed there never reach the canvas. Unhandled keys fall through.
     this.scope = new Scope(this.app.scope);
     this.scope.register(null, null, (event) => (this.handleCanvasKeyDown(event) ? false : undefined));
     this.graphInteraction = new StudioGraphInteractionEngine({
@@ -447,7 +440,6 @@ export class SystemSculptStudioView extends ItemView {
   private detachSurfaceActivity: (() => void) | null = null;
   private detachLeafVisibility: (() => void) | null = null;
   private detachLeaveHandlers: (() => void) | null = null;
-  /** Typing saves once it pauses; leaving Studio's focus, window or leaf saves it at once. */
   private readonly saveOnLeave = (): void => { void this.flushPendingProjectSaveWork(); };
   private leafVisible = true;
   private readonly presentation = new StudioPresentation();
@@ -464,7 +456,6 @@ export class SystemSculptStudioView extends ItemView {
       this.resetViewportScrollingState();
       return;
     }
-    // Reconcile project/run state before retained card observers read it.
     this.render();
     this.presentation.setVisible(true);
     if (this.graphViewportEl) this.outputContainers.mount(this.graphViewportEl);
@@ -480,7 +471,6 @@ export class SystemSculptStudioView extends ItemView {
     const leafChange = this.app.workspace.on("active-leaf-change", leaf => {
       if (leaf === this.leaf) return;
       this.saveOnLeave();
-      // A connection started here ends once another leaf takes over.
       if (this.graphInteraction.getPendingConnection()) this.graphInteraction.clearPendingConnection();
     });
     this.detachLeaveHandlers = () => {
@@ -492,8 +482,6 @@ export class SystemSculptStudioView extends ItemView {
     this.bindOwnerWindowEvents(getStudioOwnerWindow(this.contentEl));
     this.detachWindowMigration?.();
     this.detachWindowMigration = this.contentEl.onWindowMigrated((ownerWindow) => {
-      // Presentation clocks belong to the new owner window, even when visibility
-      // itself did not change during migration.
       this.presentation.setVisible(false);
       this.outputContainers.dispose();
       this.bindOwnerWindowEvents(ownerWindow);
@@ -591,18 +579,11 @@ export class SystemSculptStudioView extends ItemView {
     return this.app.workspace.getActiveViewOfType(SystemSculptStudioView) === this;
   }
 
-  /**
-   * Canvas keys and pastes belong to this view only when they target it. The
-   * canvas itself is not focusable, so a key pressed after clicking it
-   * targets the document body; anything focused elsewhere belongs to that
-   * surface.
-   */
   private ownsKeyboardTarget(target: EventTarget | null): boolean {
     const ownerDocument = this.containerEl.ownerDocument;
     if (target === ownerDocument.body || target === ownerDocument.documentElement) {
       return true;
     }
-    // Duck-typed: nodes in a pop-out window fail a main-window instanceof check.
     return Boolean(target && "nodeType" in target && this.containerEl.contains(target as Node));
   }
 
@@ -638,7 +619,6 @@ export class SystemSculptStudioView extends ItemView {
     if (!this.currentProjectSession.applyHistorySnapshot(nextProject)) return null;
     this.projectSessionController.syncProjectFromSession();
     this.runPresentation.reset();
-    // The restored snapshot may not contain the selected shape or arrow.
     this.shapeController.clearSelection();
     this.textEdits.clear();
     this.nodeContextMenuOverlay?.hide();
@@ -792,7 +772,6 @@ export class SystemSculptStudioView extends ItemView {
     flashButtonResult(button, copied ? "Copied" : "Couldn't copy");
   }
 
-  /** Returns true when the key was consumed as a canvas shortcut. */
   private handleCanvasKeyDown(event: KeyboardEvent): boolean {
     if (this.currentProjectSession?.getReadOnlyReason()) return false;
     if (event.defaultPrevented) {
@@ -801,7 +780,6 @@ export class SystemSculptStudioView extends ItemView {
     if (!this.ownsKeyboardTarget(event.target)) {
       return false;
     }
-    // An image being edited in place takes its keys before the canvas does.
     if (this.imageEditing.handleKeyDown(event)) {
       return true;
     }
@@ -868,7 +846,6 @@ export class SystemSculptStudioView extends ItemView {
       return false;
     }
 
-    // One selection, one delete: a marquee that caught both layers removes both.
     const hasShapeSelection = this.shapeController.hasSelection();
     const selectedNodeIds = this.graphInteraction.getSelectedNodeIds();
     if (!hasShapeSelection && selectedNodeIds.length === 0) {
@@ -953,7 +930,6 @@ export class SystemSculptStudioView extends ItemView {
     });
   }
 
-  /** Bridges controller-owned creation flows back to private graph UI state. */
   private finalizeClipboardCreatedNodes(
     project: StudioProjectV1,
     options: StudioCreatedNodesFinalization,
@@ -1029,12 +1005,10 @@ export class SystemSculptStudioView extends ItemView {
         projectPath: this.currentProjectPath,
       });
     }
-    // The error line at the top of the view owns this; no toast on top.
     const mountedRoot = this.contentEl.querySelector<HTMLElement>(":scope > .ss-studio-view");
     if (mountedRoot) updateStudioError(mountedRoot, message);
   }
 
-  /** Activity-only events patch in place; graph changes (outputs, placeholders, lock state) rebuild. */
   private handleRunEvent(event: StudioRunEvent): void {
     this.runPresentation.applyEvent(event);
     let structural = event.type === "run.started" || event.type === "run.completed";
@@ -1059,7 +1033,6 @@ export class SystemSculptStudioView extends ItemView {
     } else if (event.type === "run.completed") {
       this.removePendingManagedOutputPlaceholders({ runId: event.runId });
     }
-    // A burst of run events (outputs for many nodes, say) renders once.
     if (structural) this.scheduleRender();
     else this.activity.refresh();
   }
@@ -1188,8 +1161,6 @@ export class SystemSculptStudioView extends ItemView {
     }
     for (const nodeId of removedNodeIds) {
       this.runPresentation.removeNode(nodeId);
-      // The workspace reconciles removed cards on show; removing their edge
-      // bindings now would repaint the hidden canvas.
       if (this.leafVisible !== false) this.graphInteraction.onNodeRemoved(nodeId);
       this.textEdits.end(nodeId);
     }
@@ -1301,8 +1272,6 @@ export class SystemSculptStudioView extends ItemView {
     };
     lifetime.addEventListener("abort", dispose, { once: true });
     this.markdownPreviewRequests.set(containerEl, dispose);
-    // The host renderer can finish asynchronously. Keep both success and fallback
-    // off the mounted card until the leaf can present them.
     const staging = createSurfaceElement(containerEl.ownerDocument, "div");
     const noteSourcePath = node.kind === "studio.note" ? normalizePath(readPrimaryStudioNotePath(node.config)) : "";
     const sourcePath = noteSourcePath || this.currentProjectPath || "SystemSculpt Studio";
@@ -1319,8 +1288,6 @@ export class SystemSculptStudioView extends ItemView {
       staging.setText(content);
     }
     if (disposed) {
-      // A renderer may register children after its card was removed. Reload only
-      // this detached owner so unload also drains those late registrations.
       component.load();
       component.unload();
       return;
@@ -1405,7 +1372,6 @@ export class SystemSculptStudioView extends ItemView {
     const zoom = this.graphInteraction.getGraphZoom() || 1;
     const menuX = normalizeGraphCoordinate(viewport.scrollLeft + localX);
     const menuY = normalizeGraphCoordinate(viewport.scrollTop + localY);
-    // No pointer anchor: the new node lands beside the selection, else centred.
     this.openNodeDefinitionMenu({ menuX, menuY, zoom });
   }
 
@@ -1459,8 +1425,6 @@ export class SystemSculptStudioView extends ItemView {
     const currentNode = this.currentProject
       ? this.findNode(this.currentProject, nodeId)
       : null;
-    // Everything done to a text node while it is being typed into, its style
-    // included, is one edit: one step to undo, and none if the box is left empty.
     const isActiveTextEdit =
       currentNode?.kind === "studio.text" &&
       this.textEdits.isEditing(nodeId);
@@ -1489,8 +1453,6 @@ export class SystemSculptStudioView extends ItemView {
         return true;
       },
       {
-        // Each real mutation has an origin; native typing coalesces into one
-        // transaction while independent changes in other views remain outside it.
         captureHistory: isActiveTextEdit ? true : options?.captureHistory,
         historyGroup: isActiveTextEdit ? `text:${nodeId}` : options?.historyGroup,
         mode: options?.mode,
@@ -1512,12 +1474,6 @@ export class SystemSculptStudioView extends ItemView {
     }
   }
 
-  /**
-   * Applies one resize-frame patch — any combination of size, position, and
-   * fontSize — as a single "node.geometry" mutation so a left/top or corner
-   * drag lands as one atomic change with one history entry. Single-node
-   * resizes are just a one-entry group resize.
-   */
   private handleNodeResize(
     nodeId: string,
     patch: StudioGraphNodeResizePatch,
@@ -1529,12 +1485,6 @@ export class SystemSculptStudioView extends ItemView {
     this.handleSelectionResize([{ nodeId, patch }], options);
   }
 
-  /**
-   * Applies a batch of resize patches — one per affected node — inside ONE
-   * "node.geometry" mutation. This is the multi-select resize frame's
-   * commit seam: a whole group transform lands atomically, so a single
-   * undo step restores every node's pre-gesture geometry.
-   */
   private handleSelectionResize(
     patches: Array<{ nodeId: string; patch: StudioGraphNodeResizePatch }>,
     options?: {
@@ -1631,7 +1581,6 @@ export class SystemSculptStudioView extends ItemView {
     const fromNodeId = String(options?.fromNodeId || "").trim();
     let scopedProject: StudioProjectV1;
     try {
-      // Preflight only the nodes that will execute; provided upstream outputs need no checks.
       const plan = planStudioRun(this.currentProject, fromNodeId ? [fromNodeId] : undefined, (node) => this.findNodeDefinition(node)?.cachePolicy);
       const executing = new Set(plan.executeNodeIds);
       scopedProject = { ...plan.project, graph: { ...plan.project.graph, nodes: plan.project.graph.nodes.filter((node) => executing.has(node.id)), edges: plan.project.graph.edges.filter((edge) => executing.has(edge.fromNodeId) && executing.has(edge.toNodeId)) } };
@@ -1697,7 +1646,6 @@ export class SystemSculptStudioView extends ItemView {
       new Notice(formatStudioHostUnavailableNodesNotice(blockedNodes));
       return;
     }
-    // Managed nodes require a plan; on-machine agent text execution does not.
     const needsManagedApi = scope.scopedProject.graph.nodes.some(
       (node) => this.findNodeDefinition(node)?.capabilityClass === "api" && !(node.kind === "studio.text_generation" && localTextAgent(this.plugin.settings) !== null),
     );
@@ -1737,7 +1685,6 @@ export class SystemSculptStudioView extends ItemView {
       const result = fromNodeId
         ? await studio.runProjectFromNode(this.currentProjectPath, fromNodeId)
         : await studio.runProject(this.currentProjectPath);
-      // A finished run shows on its nodes; only a failure needs saying.
       if (result.status !== "success") {
         const rawRunError = String(result.error || result.runId || "");
         if (/license_required|license_rejected/i.test(rawRunError)) {
@@ -1917,7 +1864,6 @@ export class SystemSculptStudioView extends ItemView {
       definition,
       selectedNodeIds: this.graphInteraction.getSelectedNodeIds(),
       viewportCenter: this.graphInteraction.getViewportCenterWorldPoint(),
-      // Rendered cards are often taller than their stored size; offset sizes are pre-transform world px.
       measure: (node) => { const el = this.graphInteraction.getNodeElement(node.id); return el ? { width: el.offsetWidth, height: el.offsetHeight } : null; },
     });
   }
@@ -1934,9 +1880,7 @@ export class SystemSculptStudioView extends ItemView {
     options?: {
       position?: { x: number; y: number };
       autoEditText?: boolean;
-      /** Config values applied on top of the definition defaults. */
       config?: Record<string, StudioJsonValue>;
-      /** Explicit canvas size; absent means the kind's default size. */
       size?: StudioNodeSize;
     }
   ): StudioNodeInstance | null {
@@ -1955,7 +1899,6 @@ export class SystemSculptStudioView extends ItemView {
     const position = options?.position
       ? this.normalizeNodePosition(options.position)
       : this.computeDefaultNodePosition(project, definition);
-    // Text made by hand is a box its type fills, unless the caller asks for another layout.
     const fillText = definition.kind === "studio.text" && options?.config?.[STUDIO_TEXT_NODE_LAYOUT_KEY] === undefined;
     const size = options?.size ?? (fillText
       ? { width: STUDIO_GRAPH_FILL_TEXT_DEFAULT_WIDTH, height: STUDIO_GRAPH_FILL_TEXT_DEFAULT_HEIGHT }
@@ -2002,7 +1945,6 @@ export class SystemSculptStudioView extends ItemView {
       this.setError('Missing node definition for "studio.text@1.0.0".');
       return;
     }
-    // The box lands around the point that was double-clicked, the way a caption lands on an image.
     this.createNodeFromDefinition(definition, {
       position: {
         x: position.x - STUDIO_GRAPH_FILL_TEXT_DEFAULT_WIDTH / 2,
@@ -2023,10 +1965,6 @@ export class SystemSculptStudioView extends ItemView {
     this.render();
   }
 
-  /**
-   * Freeform shape drawing: the armed tool draws the bounds, and the tool
-   * returns to the pointer once the shape lands.
-   */
   private startShapeDrawGesture(shape: StudioShapeKind, startEvent: PointerEvent): void {
     this.shapeController.startDrawGesture(shape, startEvent, () => {
       this.activeCanvasTool = "select";
@@ -2058,23 +1996,6 @@ export class SystemSculptStudioView extends ItemView {
     this.render();
   }
 
-  /**
-   * tldraw parity: when a `studio.text` edit session ends (blur, Escape,
-   * click-away — every path funnels through `stopTextNodeEdit`) with no
-   * visible content, the node is deleted in the same interaction instead
-   * of leaving an empty husk on the canvas. The removal reuses
-   * `removeNodes`, so it lands as a single "graph.node.remove" commit with
-   * one history checkpoint — a single undo restores the node, with its
-   * edit session closed — and it is intentionally silent: this is implicit
-   * cleanup, not a user command, so no notice is shown.
-   *
-   * Deliberate non-goals: while the view is busy the node is left in place,
-   * matching the manual Delete-key gating. Teardown paths (`onClose`,
-   * project switches, history application) clear edit sessions
-   * directly without ending the session, intentionally leaving an empty
-   * node in the graph rather than racing a fresh mutation against the
-   * pending save flush and session release.
-   */
   private removeTextNodeIfEmptyOnEditEnd(nodeId: string): boolean {
     if (this.busy || !this.currentProject) {
       return false;
@@ -2089,13 +2010,6 @@ export class SystemSculptStudioView extends ItemView {
     return this.removeNodes([nodeId], { captureHistory: false });
   }
 
-  /**
-   * Text-node edit sessions run in Obsidian's own embedded live-preview
-   * markdown editor, so editing a text card feels exactly like editing a
-   * note: syntax renders live, tables and checkboxes stay interactive. The
-   * factory returns null when the internal editor cannot be built, and the
-   * card falls back to its plain textarea.
-   */
   private readonly createTextNodeMarkdownEditor: StudioTextNodeMarkdownEditorFactory = (
     containerEl,
     options
@@ -2112,7 +2026,6 @@ export class SystemSculptStudioView extends ItemView {
     });
   };
 
-  /** Dispose mounted surfaces before graph DOM replacement; active edits retain native focus/selection. */
   private disposeTextNodeEditors(): void {
     this.graphWorkspace?.dispose();
     this.graphWorkspace = null;
@@ -2120,7 +2033,6 @@ export class SystemSculptStudioView extends ItemView {
   }
 
   private openNodeDefinitionMenu(options: {
-    /** World point for the new node; omitted means default placement. */
     graphX?: number;
     graphY?: number;
     menuX: number;
@@ -2472,7 +2384,6 @@ export class SystemSculptStudioView extends ItemView {
     this.viewportScrollCaptureFrame = ownerWindow.requestAnimationFrame(() => {
       this.viewportScrollCaptureFrame = null;
       this.viewportScrollCaptureWindow = null;
-      // The canvas is elastic: nearing an edge grows the scroll box first.
       this.graphInteraction.ensureWorldCoverage();
       this.captureGraphViewportState({ requestLayoutSave: true });
     });
@@ -2520,10 +2431,8 @@ export class SystemSculptStudioView extends ItemView {
     if (this.imageEditing.editingNodeId) {
       const editingEl = this.graphInteraction.getNodeElement(this.imageEditing.editingNodeId);
       if (editingEl?.contains(event.target as Node | null)) {
-        // The image being edited owns every press that lands on its card.
         return;
       }
-      // Pressing anywhere else finishes the edit, like clicking away from text.
       void this.imageEditing.finishImageEdit();
     }
     if (this.activeCanvasTool === "arrow" && event.button === 0) {
@@ -2539,7 +2448,6 @@ export class SystemSculptStudioView extends ItemView {
     this.blurActiveStudioEditableTarget();
     const target = event.target as HTMLElement | null;
     if (!target?.closest(".ss-studio-shape, .ss-studio-shape-arrow-hit")) {
-      // Clicking away drops the diagram selection, like the node canvas does.
       this.shapeController.clearSelectionInPlace();
     }
     if (this.activeCanvasTool === "select" || event.button !== 0 || !target) {
@@ -2547,11 +2455,8 @@ export class SystemSculptStudioView extends ItemView {
     }
     const shape = resolveStudioCanvasToolShape(this.activeCanvasTool);
     if (!shape || target.closest(".ss-studio-node-card, .ss-studio-port-pin")) {
-      // A drag that starts on a node is left to that node; drawing over an
-      // existing shape is allowed, so only the node graph is excluded here.
       return;
     }
-    // Suppress marquee selection so the drag paints the new shape instead.
     event.preventDefault();
     event.stopPropagation();
     this.startShapeDrawGesture(shape, event);
@@ -2580,7 +2485,6 @@ export class SystemSculptStudioView extends ItemView {
         await Promise.resolve(adapter.revealInFolder(revealTarget));
         return;
       } catch {
-        // Fallback to Electron shell reveal.
       }
     }
 
@@ -2606,7 +2510,6 @@ export class SystemSculptStudioView extends ItemView {
         return;
       }
     } catch {
-      // Continue through shell fallbacks.
     }
     try {
       if (typeof shell?.openPath === "function") {
@@ -2614,7 +2517,6 @@ export class SystemSculptStudioView extends ItemView {
         return;
       }
     } catch {
-      // Continue through shell fallbacks.
     }
     try {
       if (typeof shell?.openExternal === "function") {
@@ -2801,11 +2703,6 @@ export class SystemSculptStudioView extends ItemView {
     return this.projectSessionController.restoreGraphViewportState(viewport);
   }
 
-  /**
-   * Ask Obsidian to re-read getDisplayText() so the tab title reflects the
-   * current project path.  Uses the public setViewState API; the subsequent
-   * setState→loadProjectFromPath call is a no-op when the path hasn't changed.
-   */
   private refreshLeafDisplay(): void {
     try {
       void this.leaf?.setViewState({
@@ -2813,7 +2710,6 @@ export class SystemSculptStudioView extends ItemView {
         state: this.getState(),
       }).catch(() => undefined);
     } catch {
-      // Best-effort – never block the caller.
     }
   }
 
@@ -2829,11 +2725,6 @@ export class SystemSculptStudioView extends ItemView {
     }
   }
 
-  /**
-   * Coalesces renders that background work asks for (previews resolving, run
-   * events, catalogs and notes loading) into one frame. A direct render()
-   * supersedes a pending one.
-   */
   private scheduleRender(): void {
     if (this.closed || this.renderFrame) return;
     const ownerWindow = getStudioOwnerWindow(this.contentEl);
@@ -2859,7 +2750,6 @@ export class SystemSculptStudioView extends ItemView {
     const reason = this.currentProjectSession?.getReadOnlyReason();
     const recovery = reason ? { reason, retrying: this.retryingMigration, retry: () => { void this.retryMigration(); } } : undefined;
     if (this.imageEditing.editingNodeId && !(this.currentProject && this.findNode(this.currentProject, this.imageEditing.editingNodeId))) {
-      // The edited node is gone, e.g. an undo reached before it existed.
       this.imageEditing.clearEditingNode();
     }
     const mountedRoot = this.contentEl.querySelector<HTMLElement>(":scope > .ss-studio-view");
@@ -2874,7 +2764,6 @@ export class SystemSculptStudioView extends ItemView {
     this.shapeController.registerLayerHandle(null);
     this.captureGraphViewportState();
     this.resetViewportScrollingState();
-    // The render below replaces all card DOM; destroy live editors first.
     this.disposeTextNodeEditors();
     this.outputContainers.dispose();
     this.graphInteraction.clearRenderBindings();

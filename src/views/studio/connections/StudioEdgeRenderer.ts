@@ -4,28 +4,6 @@ import { createStudioSvgElement } from "../StudioDomContext";
 import type { StudioEdgeActivityPhase } from "../activity/StudioActivity";
 import { pulseStudioActivityElement } from "../activity/StudioActivityDomApplier";
 
-/**
- * Canonical Studio edge renderer.
- *
- * Rendering invariants:
- *  1. Visibility is inline — the base line's stroke is set INLINE through
- *     `--ss-studio-edge-stroke` with concrete fallbacks, so a line is never
- *     invisible because of a stylesheet regression. Activity colors, the
- *     glow, the energy dots, and every animation live on the
- *     `.ss-studio-edge-*` rules in views/studio/activity.css and
- *     views/studio/connections.css.
- *  2. Edge classes are exclusively `ss-studio-edge*`, keeping their styling
- *     contract local to the connection implementation.
- *  3. Geometry comes from the caller's data-driven anchor resolver, so a line
- *     is drawn whenever both endpoint nodes exist — independent of DOM
- *     measurement, paint timing, or visibility. A render resolves every
- *     anchor before it writes any path, so measuring forces one layout at
- *     most, and it leaves a path whose geometry didn't change untouched.
- *  4. Run activity is not stored here. Each group carries `data-activity`
- *     from the activity snapshot; groups persist across geometry renders,
- *     and a freshly created group asks `resolveEdgeActivity` so a lazily
- *     rendered cable is right on first paint.
- */
 
 export type EdgeGroupElements = {
   group: SVGGElement;
@@ -44,14 +22,11 @@ export type EdgePortAnchorResolver = (
 export type StudioEdgeRendererOptions = {
   store: StudioLinkStore;
   layer: SVGSVGElement;
-  /** Called once per render; the resolver it returns serves that render's anchors. */
   createPortAnchorResolver: () => EdgePortAnchorResolver;
   getCursorAnchorPoint: () => { x: number; y: number } | null;
   resolveEdgeActivity?: (edgeId: string) => StudioEdgeActivityPhase;
 };
 
-// Every entry has a concrete fallback so a line is NEVER invisible even if
-// the theme vars are undefined.
 const BASE_STROKE = "var(--ss-studio-edge-stroke, var(--ss-studio-link-stroke, var(--text-muted, #8a8a8a)))";
 
 function previewStroke(validity: string): string {
@@ -68,7 +43,6 @@ function previewStroke(validity: string): string {
 
 export class StudioEdgeRenderer {
   private readonly groupsByEdgeId = new Map<string, EdgeGroupElements>();
-  /** The geometry each group last drew. */
   private readonly drawnByEdgeId = new Map<string, { path: string; arrow: string }>();
   private previewPath: SVGPathElement | null = null;
 
@@ -120,12 +94,10 @@ export class StudioEdgeRenderer {
     this.drawPreview(preview);
   }
 
-  /** Redraws the pending connection's preview alone: a cursor move leaves every cable where it was. */
   renderPreview(): void {
     this.drawPreview(this.resolvePreview(this.options.createPortAnchorResolver(), this.options.getCursorAnchorPoint));
   }
 
-  /** Stamp a cable's phase; `pulse` marks a real transition for one-shot emphasis. */
   applyEdgeActivity(edgeId: string, phase: StudioEdgeActivityPhase, options?: { pulse?: boolean }): void {
     const group = this.groupsByEdgeId.get(edgeId);
     if (!group) return;
@@ -150,15 +122,11 @@ export class StudioEdgeRenderer {
     group.setAttribute("class", "ss-studio-edge-group");
     group.dataset.edgeId = edgeId;
 
-    // Wide, transparent hit target for hover/right-click selection.
-    // Static presentation for every path lives in views/studio/connections.css
-    // and views/studio/activity.css.
     const hitPath = createStudioSvgElement(this.options.layer, "path");
     hitPath.setAttribute("class", "ss-studio-edge-hit");
     hitPath.dataset.edgeId = edgeId;
     group.appendChild(hitPath);
 
-    // Soft halo under the line; only visible while power flows or has landed.
     const glowPath = createStudioSvgElement(this.options.layer, "path");
     glowPath.setAttribute("class", "ss-studio-edge-glow");
     group.appendChild(glowPath);
@@ -169,7 +137,6 @@ export class StudioEdgeRenderer {
     visiblePath.style.stroke = BASE_STROKE;
     group.appendChild(visiblePath);
 
-    // Bright dashes that travel source → target while the source works.
     const energyPath = createStudioSvgElement(this.options.layer, "path");
     energyPath.setAttribute("class", "ss-studio-edge-energy");
     group.appendChild(energyPath);
@@ -206,7 +173,6 @@ export class StudioEdgeRenderer {
   private drawPreview(preview: { path: string; validity: string } | null): void {
     const { layer, store } = this.options;
     if (!preview) {
-      // A drag whose source can't be resolved keeps its last preview, as before.
       if (store.getDragState()) return;
       if (this.previewPath?.parentNode) {
         this.previewPath.parentNode.removeChild(this.previewPath);
@@ -216,8 +182,6 @@ export class StudioEdgeRenderer {
     }
 
     if (!this.previewPath) {
-      // Static presentation lives on .ss-studio-edge-preview in
-      // views/studio/connections.css.
       this.previewPath = createStudioSvgElement(layer, "path");
       this.previewPath.setAttribute("class", "ss-studio-edge-preview");
     }

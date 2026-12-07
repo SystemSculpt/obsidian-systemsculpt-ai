@@ -205,11 +205,6 @@ export class StudioGraphInteractionEngine {
     this.selectionController.registerZoomLabelElement(label);
   }
 
-  /**
-   * `canvas` is the scroll box; `world` is the translated layer inside it
-   * where every positioned element lives in world px. Sub-controllers that
-   * mount layers or measure positions work in the world.
-   */
   registerCanvasElement(canvas: HTMLElement, world: HTMLElement = canvas): void {
     this.selectionController.registerCanvasElement(canvas, world);
     this.connectionEngine.registerCanvasElement(world);
@@ -217,7 +212,6 @@ export class StudioGraphInteractionEngine {
     this.selectionResizeController.registerCanvasElement(world);
   }
 
-  /** Client (screen) point → world px. */
   graphPointFromClient(clientX: number, clientY: number): { x: number; y: number } | null {
     return this.selectionController.graphPointFromClient(clientX, clientY);
   }
@@ -234,7 +228,6 @@ export class StudioGraphInteractionEngine {
     this.selectionController.setViewportWorldTopLeft(x, y);
   }
 
-  /** Grow the scroll box when the view nears an edge; call from scroll handling. */
   ensureWorldCoverage(): boolean {
     return this.selectionController.ensureWorldCoverage();
   }
@@ -335,7 +328,6 @@ export class StudioGraphInteractionEngine {
     this.selectionController.startNodeDrag(nodeId, startEvent, dragSurfaceEl);
   }
 
-  /** Node half of a drag the diagram layer owns; see the selection controller. */
   beginSelectionTranslation(): void {
     this.selectionController.beginSelectionTranslation();
   }
@@ -402,7 +394,6 @@ export class StudioGraphInteractionEngine {
     this.connectionEngine.renderEdgeLayer();
   }
 
-  /** Cable phases from the activity applier; see views/studio/activity. */
   setEdgeActivity(edges: ReadonlyMap<string, import("./activity/StudioActivityDomApplier").StudioEdgeActivityUpdate>): void {
     this.connectionEngine.setEdgeActivity(edges);
   }

@@ -1685,7 +1685,6 @@ describe("RecorderService", () => {
       };
     }
 
-    /** A vault whose hidden folder holds `hidden` files and whose index sees moved files. */
     function vaultWithHiddenFiles(hidden: Record<string, { size: number; ctime?: number; mtime?: number }>) {
       const files = new Map(Object.entries(hidden));
       const adapter = app.vault.adapter as unknown as Record<string, jest.Mock>;
@@ -1715,7 +1714,6 @@ describe("RecorderService", () => {
 
       expect(plugin.settings.pendingRecorderCaptures).toEqual([interruptedEntry()]);
 
-      // A recovery pass during capture leaves the live recording alone.
       service.recoverPendingCaptures();
       await flush();
       expect(plugin.settings.pendingRecorderCaptures).toEqual([interruptedEntry()]);

@@ -26,19 +26,9 @@ const COMPILED_API_BASE_URL =
     ? __SYSTEMSCULPT_API_BASE_URL__
     : undefined;
 if (COMPILED_API_BASE_URL === undefined) {
-  // Real bundles always carry the define; src/tests/setup.ts supplies it for
-  // Jest hosts. No literal fallback may live here: the artifact gate requires
-  // each built artifact to contain exactly one plugin API base, and esbuild
-  // keeps dead ternary branches in unminified output.
   throw new Error("The SystemSculpt API base was not compiled into this build.");
 }
 
-/**
- * Build-time API ownership. Runtime settings cannot change this route. Route
- * validity (release builds must target the canonical endpoint) is enforced at
- * build time by scripts/plugin-build-options.mjs and the artifact gate in
- * scripts/plugin-artifacts.mjs.
- */
 export const API_BASE_URL = normalizeCompiledApiBaseUrl(COMPILED_API_BASE_URL);
 
 export const SYSTEMSCULPT_API_ENDPOINTS = {

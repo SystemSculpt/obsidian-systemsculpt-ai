@@ -43,11 +43,6 @@ function presentPart(part: MultiPartContent, imageIndex: number): Readonly<{
   return { markdown: part.text };
 }
 
-/**
- * Converts durable model content into the small visual interface used by chat.
- * Attached file payloads stay in the model request without flooding the user
- * bubble; images remain visible after the chat is reloaded.
- */
 export function presentMessageContent(content: ChatMessage["content"]): PresentedMessageContent {
   if (typeof content === "string") return { markdown: content, attachments: [] };
   if (!Array.isArray(content)) return { markdown: "", attachments: [] };
@@ -67,11 +62,6 @@ export function presentMessageContent(content: ChatMessage["content"]): Presente
   return { markdown: markdown.join("\n\n"), attachments };
 }
 
-/**
- * Presents a durable message without requiring reference-backed attachment
- * bytes. Metadata supplies the compact file chips; an already-hydrated image
- * part contributes its preview URL only when those bytes were needed anyway.
- */
 export function presentChatMessage(message: Readonly<ChatMessage>): PresentedMessageContent {
   const content = presentMessageContent(message.content);
   if (!message.attachmentMetadata?.length) return content;

@@ -360,7 +360,6 @@ describe("SettingsManager managed settings contract", () => {
     const manager = new SettingsManager(plugin);
     await manager.loadSettings();
 
-    // Chats saved before the list existed are in the folder configured now.
     expect(manager.settings.knownChatsDirectories).toEqual(["Archive/Chats"]);
 
     await Promise.all([
@@ -371,8 +370,6 @@ describe("SettingsManager managed settings contract", () => {
     expect(manager.settings.knownChatsDirectories)
       .toEqual(["Archive/Chats", "Work/Chats", "Home/Chats"]);
 
-    // A restored backup, which carries its own list, cannot drop a folder
-    // that chats may still be in.
     await manager.restoreFromExternalSettings({
       schemaVersion: CURRENT_SCHEMA_VERSION,
       chatsDirectory: "SystemSculpt/Chats",
@@ -859,7 +856,6 @@ describe("SettingsManager managed settings contract", () => {
     });
 
     function installHiddenBackups(plugin: ReturnType<typeof createPlugin>, backups: Record<string, unknown>) {
-      // The hidden .systemsculpt/settings/backups copies older versions wrote.
       plugin.storage = {
         listFiles: jest.fn(async (type: string, subPath: string) =>
           type === "settings" && subPath === "backups" ? Object.keys(backups) : []),
@@ -948,7 +944,6 @@ describe("SettingsManager managed settings contract", () => {
 
       await manager.updateSettings({ automaticBackupsEnabled: false });
       expect(backupStart).toHaveBeenCalledTimes(2);
-      // A restored backup or an import can turn them back on.
       await manager.restoreFromExternalSettings({ schemaVersion: CURRENT_SCHEMA_VERSION, automaticBackupsEnabled: true });
       expect(backupStart).toHaveBeenCalledTimes(3);
     });
@@ -970,7 +965,6 @@ describe("SettingsManager managed settings contract", () => {
       await upgraded.loadSettings();
       await upgraded.updateSettings({ chatFontSize: "large" });
 
-      // Search keeps excluding the folders those values name.
       expect(plugin.saveData.mock.calls.at(-1)?.[0]).toMatchObject({
         savedChatsDirectory: "Archive/Saved Chats",
         attachmentsDirectory: "Archive/Attachments",

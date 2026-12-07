@@ -41,8 +41,6 @@ function resolveElectron(hostWindow?: Window): ElectronLike | null {
 }
 
 function toBase64(bytes: ArrayBuffer): string | null {
-  // Base64 does not depend on which window owns the surface, so the shared
-  // codec is correct for popouts too.
   try {
     return bytesToBase64(new Uint8Array(bytes));
   } catch {
@@ -118,7 +116,6 @@ export async function tryCopyToClipboard(text: string, host?: Node): Promise<boo
       await ownerNavigator.clipboard.writeText(text);
       return true;
     } catch {
-      // Fallback to DOM-based copy below
     }
   }
 
@@ -162,7 +159,6 @@ export async function tryCopyImageFileToClipboard(
   }
 }
 
-/** Copies already encoded image bytes, e.g. a freshly rendered PNG. */
 export async function tryCopyImageBytesToClipboard(
   bytes: ArrayBuffer,
   mime: string,

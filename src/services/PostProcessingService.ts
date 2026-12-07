@@ -5,7 +5,6 @@ import type { ManagedTextGenerationOperation } from "./managed/ManagedTextGenera
 export type PostProcessingContext = Readonly<{
   operationId?: string;
   signal?: AbortSignal;
-  /** Task-scoped snapshot so settings changes cannot alter in-flight output. */
   enabled?: boolean;
   prompt?: string;
 }>;
@@ -71,8 +70,6 @@ export class PostProcessingService {
       return { text: cleanedText };
     } catch (error) {
       if (error instanceof Error && error.name === "AbortError") throw error;
-      // Cleanup is optional. Admission and first-party failures preserve the
-      // acknowledged raw transcript without invoking another remote path.
       return {
         text,
         warning: "Cleanup unavailable. Saved the raw transcript.",

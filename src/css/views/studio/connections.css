@@ -1,9 +1,3 @@
-/* ------------------------------------------------------------------ *
- * Edges — static presentation for StudioEdgeRenderer's SVG paths.
- * The base stroke and the preview stroke/dash stay inline (set by
- * StudioEdgeRenderer.ts); run-state colors, glow and energy live in
- * activity.css.
- * ------------------------------------------------------------------ */
 .ss-studio-edge-line {
   transition: stroke var(--ss-dur-fast) var(--ss-ease), stroke-width var(--ss-dur-fast) var(--ss-ease);
 }
@@ -17,9 +11,6 @@
   pointer-events: none;
 }
 
-/* Hover polish. The hit path precedes the line and arrow in each group, and
- * their inline stroke reads --ss-studio-edge-stroke, so the hover color is set
- * through that variable on the paths themselves. */
 .ss-studio-edge-group > .ss-studio-edge-hit:hover ~ .ss-studio-edge-line,
 .ss-studio-edge-group > .ss-studio-edge-hit:hover ~ .ss-studio-edge-arrow {
   --ss-studio-edge-stroke: var(--ss-studio-link-stroke-hover);
@@ -27,7 +18,6 @@
   opacity: 1;
 }
 
-/* Wide, transparent hit target for hover/right-click selection. */
 .ss-studio-edge-hit {
   fill: none;
   stroke: transparent;
@@ -37,7 +27,6 @@
   cursor: pointer;
 }
 
-/* Drag-to-connect preview line (stroke color/dash set inline per validity). */
 .ss-studio-edge-preview {
   fill: none;
   stroke-width: 2.2;

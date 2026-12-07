@@ -74,7 +74,6 @@ interface QueuedTranscription {
 
 type TranscriptionIntent = "automatic" | "manual";
 
-/** Bounds the audio a capture holds in memory; streaming to disk adds its own bound. */
 function memoryCaptureLimitBytes(): number {
   return getHostDeviceType() === "Mobile"
     ? MOBILE_MAX_ENCODED_CAPTURE_BYTES
@@ -92,10 +91,6 @@ export type RecorderTranscriptionListener = (
   outputPath: string,
 ) => boolean | void;
 
-/**
- * One explicit recorder workflow: capture, durable save, optional managed
- * transcription, and delivery back to the initiating surface.
- */
 export class RecorderService {
   private static instance: RecorderService | null = null;
 
@@ -128,7 +123,6 @@ export class RecorderService {
   private pendingRecoveryVisibilityDocument: Document | null = null;
   private pendingRecoveryVisibilityListener: (() => void) | null = null;
   private readonly activePendingPaths = new Set<string>();
-  /** The hidden file the current capture is streaming into, if any. */
   private captureInProgressPath: string | null = null;
   private interruptedCapturesRecovered = false;
 
@@ -157,7 +151,6 @@ export class RecorderService {
     return RecorderService.instance;
   }
 
-  /** Include orphaned crash fragments, even if their settings write never landed. */
   public static async findInterruptedCaptureFiles(app: App): Promise<readonly string[]> {
     const adapter = app.vault.adapter;
     if (!await adapter.exists(RECORDINGS_IN_PROGRESS_DIRECTORY)) return [];
@@ -174,16 +167,9 @@ export class RecorderService {
     return () => this.transcriptionListeners.delete(callback);
   }
 
-  /**
-   * Resume recorder-owned work that survived an app/process restart.
-   * Origins are intentionally not reconstructed: recovered text is saved to a
-   * transcript file and reported, never inserted into a guessed note or chat.
-   */
   public recoverPendingCaptures(interruptedFiles?: readonly string[]): void {
     if (this.unloaded || this.pendingRecoveryRunning) return;
     if (!this.interruptedCapturesRecovered) {
-      // Once per session: bring audio from a capture that Obsidian quit or
-      // crashed during out of hiding. A capture running now is left alone.
       this.interruptedCapturesRecovered = true;
       this.pendingRecoveryRunning = true;
       void this.recoverInterruptedCaptures(interruptedFiles)
@@ -467,7 +453,6 @@ export class RecorderService {
       microphoneLabel: this.microphoneLabel,
     };
     this.notifyRecordingListeners();
-    // A streamed capture was moved out of its hidden in-progress file.
     const streamedPath = this.captureInProgressPath;
     this.captureInProgressPath = null;
     if (this.plugin.settings.autoTranscribeRecordings) {
@@ -537,7 +522,6 @@ export class RecorderService {
       logError("RecorderService", "Recording save failed; audio retained in memory", normalized);
       return;
     }
-    // Audio already streamed stays registered; the next launch moves it into place.
     this.captureInProgressPath = null;
     this.session = null;
     this.captureTask = null;
@@ -557,8 +541,6 @@ export class RecorderService {
     const capture = this.completedCapture;
     if (!capture || this.transcriptionTask || this.unloaded) return;
 
-    // The recording itself is local and already saved; only transcription is
-    // a managed AI feature. Gate here so the failure is guidance, not silence.
     if (!hasActivePlan(this.plugin)) {
       this.state = "warning";
       this.renderRecovery({
@@ -575,9 +557,6 @@ export class RecorderService {
     }
 
     try {
-      // Persist intent before any remote dispatch. This closes the restart
-      // window for user-requested transcription when the automatic setting is
-      // off, and also retries a failed automatic pending-state write.
       await this.ensurePendingCapture(capture, intent);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -712,8 +691,6 @@ export class RecorderService {
         });
       }
       if (!isDisplayed || !this.ui.isVisible()) {
-        // Out of sight: text inserted where recording started is its own
-        // receipt. A warning, or a transcript that only reached a file, is said.
         if (warning) new Notice(`${warning} Saved to ${result.outputPath}.`, 8000);
         else if (!delivered) new Notice(`Transcript saved to ${result.outputPath}.`, 6000);
       } else if (!warning) {
@@ -801,11 +778,6 @@ export class RecorderService {
     }
   }
 
-  /**
-   * Recorder capture stays independent from upload work, but recorder-owned
-   * uploads are serialized so repeated stop/start cycles cannot materialize
-   * several large audio files in a mobile WebView at once.
-   */
   private enqueueTranscription(
     capture: CompletedCapture,
     resumeOperationId: string | null,
@@ -946,11 +918,6 @@ export class RecorderService {
     return next;
   }
 
-  /**
-   * Register a streamed capture's partial file as soon as its first audio is
-   * on disk. If Obsidian quits or crashes before Stop, the next launch finds
-   * this entry and recovers the audio instead of losing the whole recording.
-   */
   private rememberCaptureInProgress(
     session: RecordingSession,
     capture: RecordingCaptureFile,
@@ -974,13 +941,6 @@ export class RecorderService {
     });
   }
 
-  /**
-   * A capture that was streaming when Obsidian quit or crashed left its audio
-   * in the hidden in-progress folder, usually with an in-progress entry.
-   * Move each such file into the recordings folder and report it. It is
-   * transcribed only when automatic transcription is on, as for any
-   * recording that stops. A file whose entry was lost is still recovered.
-   */
   private async recoverInterruptedCaptures(interruptedFiles?: readonly string[]): Promise<void> {
     const adapter = this.app.vault.adapter;
     const pending = this.plugin.settings.pendingRecorderCaptures ?? [];
@@ -1015,11 +975,6 @@ export class RecorderService {
     }
   }
 
-  /**
-   * A capture that fell back to memory could neither delete nor rename the
-   * fragment of its in-progress file. Record it so recovery deletes it
-   * instead of presenting it as an interrupted recording.
-   */
   private rememberDiscardedFragment(filePath: string): void {
     if (this.unloaded) return;
     const entry: PendingRecorderCapture = {
@@ -1044,12 +999,11 @@ export class RecorderService {
     try {
       if (await adapter.exists(filePath)) await adapter.remove(filePath);
     } catch {
-      return; // Kept, and skipped again, until it can be deleted.
+      return;
     }
     await this.forgetPendingCapture(filePath);
   }
 
-  /** The in-progress file of the capture running now, which recovery must not move. */
   private isActiveCaptureFile(filePath: string): boolean {
     return filePath === this.captureInProgressPath
       || (this.session !== null && filePath === this.session.inProgressPath);
@@ -1315,11 +1269,6 @@ export class RecorderService {
     this.visibilityListener = resume;
     hostDocument.addEventListener("visibilitychange", resume);
     this.visibilityWindow?.addEventListener("pageshow", resume);
-    // A hidden app can return while the Blob is still being persisted. Recheck
-    // after listeners are installed so that transition cannot strand the
-    // saved capture until an unrelated second background/foreground cycle.
-    // pagehide is different: WebKit can still report a visible document during
-    // teardown, so it must observe a real pageshow before network work starts.
     if (pageShown) resume();
   }
 
@@ -1460,7 +1409,6 @@ export class RecorderService {
       try {
         listener(recording);
       } catch {
-        // Presentation observers cannot change recorder state.
       }
     }
   }
@@ -1502,11 +1450,6 @@ export class RecorderService {
     this.ui.close();
   }
 
-  /**
-   * Leave an already-uploading transcript in the shared task registry while
-   * the recorder card is reused for another capture. Completion still inserts
-   * into its pinned origin and reports through a notice.
-   */
   private detachDisplayedTranscription(): void {
     if (!this.transcriptionTask) return;
     this.transcriptionTask = null;

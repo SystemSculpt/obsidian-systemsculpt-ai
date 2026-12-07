@@ -512,7 +512,6 @@ describe("EmbeddingsManager local empty-note lifecycle", () => {
 
     await expect(state.manager.processVault()).resolves.toMatchObject({ status: "complete", processed: 0 });
 
-    // Indexing runs never save settings: the write-only rebuild flag is gone (#341).
     expect(state.updateSettings).not.toHaveBeenCalled();
   });
 
@@ -540,7 +539,6 @@ describe("EmbeddingsManager local empty-note lifecycle", () => {
       },
     });
 
-    // The Similar notes view's Start processing path: clear failures, then run.
     await state.manager.resumeProcessing("prepare");
     await expect(state.manager.processVault()).resolves.toMatchObject({
       status: "complete",
@@ -648,7 +646,6 @@ describe("EmbeddingsManager local empty-note lifecycle", () => {
       const failed = waitForLifecycle(state.manager, (snapshot) => snapshot.phase === "error");
       await state.manager.initialize();
       await failed;
-      // The notification precedes the automatic run's final scheduler cleanup.
       await new Promise<void>((resolve) => setImmediate(resolve));
 
       expect(state.manager.getLifecycleSnapshot()).toMatchObject({
@@ -703,8 +700,6 @@ describe("EmbeddingsManager local empty-note lifecycle", () => {
       expect(state.vault.read).not.toHaveBeenCalled();
       expect(state.index).not.toHaveBeenCalled();
 
-      // Resume/settings callbacks are not recovery evidence: only a completed
-      // index with no outstanding work proves the automatic retry succeeded.
       const recovered = waitForLifecycle(state.manager, (snapshot) => (
         snapshot.phase === "idle" && snapshot.completed === 1
         && snapshot.pending === 0 && snapshot.failed === 0

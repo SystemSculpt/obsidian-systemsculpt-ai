@@ -28,7 +28,6 @@ jest.mock('../../../services/claude/LocalClaudeClient', () => ({
 }));
 const mockRun = jest.fn();
 
-/** A real chat view, Markdown chat storage and native session; only the agent process is replaced. */
 function harness(backend: LocalAgentId) {
   const app = new App();
   const notes = new Map<string, { file: TFile; content: string }>();
@@ -148,7 +147,6 @@ it.each(preSend)('$agent: a message that fails before sending ($scenario) saves 
   expect(turns(saved)).toEqual(turns(before));
   expect(identities(saved)).toEqual(identities(before));
   if (h.view.conversationOriginToken === 'initial') {
-    // The composer gets the words back, and Retry resends them as a new message.
     expect(h.workspace.restoreRejectedSubmission).toHaveBeenCalledWith(expect.objectContaining({ text: 'Second question' }));
     expect(h.view["turns"].pendingRejectedRetry).toMatchObject({ turnId: result.snapshot.turnId });
   }
@@ -159,7 +157,6 @@ it.each(agents)('%s: a message committed before its start fails keeps its failur
   const h = harness(agent);
   await h.send('First question');
   mockRun.mockClear();
-  // beforeSend commits the user turn, then registering the native session fails.
   jest.spyOn(NativeChatSessions.prototype, 'retain').mockImplementationOnce(() => { throw new Error('This chat already has a native session.'); });
   const result = await h.send('Second question');
   expect(result.kind).toBe('failed');

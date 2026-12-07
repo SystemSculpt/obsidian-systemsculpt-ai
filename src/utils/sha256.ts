@@ -22,16 +22,10 @@ const ROUND_CONSTANTS = new Uint32Array([
 ]);
 
 export interface Sha256Hasher {
-  /** Consume these bytes synchronously without retaining the caller's buffer. */
   update(input: Uint8Array): Sha256Hasher;
-  /** Finalize once; repeated calls return the same lowercase hex digest. */
   digestHex(): string;
 }
 
-/**
- * Portable incremental SHA-256 with one 64-byte pending block and fixed-size
- * state/scratch storage. update() throws after digestHex() finalizes the hash.
- */
 export function createSha256(): Sha256Hasher {
   const state = new Uint32Array([
     0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
@@ -41,7 +35,6 @@ export function createSha256(): Sha256Hasher {
   const block = new Uint8Array(64);
   const blockView = new DataView(block.buffer);
   let blockLength = 0;
-  // Keep the length in two words so long streams do not lose integer precision.
   let byteLengthLow = 0;
   let byteLengthHigh = 0;
   let digest: string | undefined;
@@ -92,7 +85,6 @@ export function createSha256(): Sha256Hasher {
           blockLength = 0;
         }
       }
-      // Full blocks are read directly from the supplied view, never copied.
       for (; offset + 64 <= input.byteLength; offset += 64) compress(view, offset);
       if (offset < input.byteLength) {
         block.set(input.subarray(offset));
@@ -112,7 +104,6 @@ export function createSha256(): Sha256Hasher {
       blockView.setUint32(56, (byteLengthHigh << 3) | (byteLengthLow >>> 29));
       blockView.setUint32(60, byteLengthLow << 3);
       compress(blockView, 0);
-      // The pending block is no longer needed; reuse it to encode the digest.
       for (let index = 0; index < state.length; index += 1) blockView.setUint32(index * 4, state[index]);
       digest = bytesToHex(block.subarray(0, 32));
       return digest;
@@ -121,18 +112,13 @@ export function createSha256(): Sha256Hasher {
   return hasher;
 }
 
-// Self-contained SHA-256 fallback for runtimes without WebCrypto. Generation
-// identity must never degrade to a non-cryptographic hash.
 export function sha256HexFromBytesPortable(input: Uint8Array): string {
   return createSha256().update(input).digestHex();
 }
 
-/** Hash binary payloads natively; never hide a native failure with synchronous work. */
 export async function sha256HexFromBytes(input: Uint8Array): Promise<string> {
   const subtle = typeof crypto === "undefined" ? undefined : crypto?.subtle;
   if (!subtle) return sha256HexFromBytesPortable(input);
-  // WebCrypto cannot accept shared memory. Ordinary views, including subarrays
-  // and views from pop-out windows, pass through without another input copy.
   const bytes = Object.prototype.toString.call(input.buffer) === "[object SharedArrayBuffer]"
     ? new Uint8Array(input)
     : input as Uint8Array<ArrayBuffer>;

@@ -51,7 +51,6 @@ function isPdfAttachmentFile(file: Pick<File, "name" | "type">): boolean {
   return file.type.split(";", 1)[0].trim().toLowerCase() === "application/pdf" || extensionOf(file.name) === "pdf";
 }
 
-/** Whether a file name has a type the attachment gate accepts (PDF, PNG/JPEG/WebP, text). */
 export function isSupportedChatAttachmentName(name: string): boolean {
   const extension = extensionOf(name);
   return extension === "pdf" || extension in IMAGE_MIME_BY_EXTENSION || TEXT_EXTENSIONS.has(extension);
@@ -83,7 +82,6 @@ type FailedChatMessageAttachment = Readonly<{
   error: string;
 }>;
 
-/** A document still being converted; it becomes ready or failed. */
 type ProcessingChatMessageAttachment = Readonly<{
   status: "processing";
   id: string;
@@ -99,10 +97,6 @@ export type ChatAttachmentDisplay =
   | ProcessingChatMessageAttachment;
 
 export type ChatDocumentAttachmentProcessor = Readonly<{
-  /**
-   * Converts one PDF. Aborting `signal` ends only this attempt: its managed
-   * operation stays retained, and the next prepare of these bytes continues it.
-   */
   prepare: (input: Readonly<{
     name: string;
     mimeType: "application/pdf";
@@ -110,7 +104,6 @@ export type ChatDocumentAttachmentProcessor = Readonly<{
     fingerprint: `sha256:${string}`;
   }>, options: Readonly<{ signal: AbortSignal }>) => Promise<Readonly<{ operationId: string; markdown: string }>>;
   complete: (operationId: string) => Promise<void>;
-  /** Gives up the operation retained for these bytes; the next prepare starts over. */
   discard: (fingerprint: `sha256:${string}`) => Promise<void>;
 }>;
 
@@ -152,7 +145,6 @@ function safeFileName(name: string): string {
   return cleaned || "attachment";
 }
 
-/** Vault attachments keep their vault-relative path so the agent can find the note. */
 function safeVaultPath(path: string): string {
   const cleaned = replaceControlCharacters(path, "", true).trim().replace(/^\/+/, "").slice(0, 1024);
   return cleaned || "attachment";
@@ -209,26 +201,19 @@ async function readBrowserFile(file: File): Promise<ArrayBuffer> {
   });
 }
 
-/**
- * Owns ephemeral message attachments. Vault context remains a separate durable
- * concern; every paste, drop, and native picker funnels through this one gate.
- */
 export class ChatMessageAttachmentCollection {
   private readonly entries = new Map<string, ChatAttachmentDisplay>();
   private readonly retryDocuments = new Map<string, Readonly<{ file: File; name: string; bytes: ArrayBuffer; fingerprint: `sha256:${string}` }>>();
   private readonly completedDocuments = new Map<string, Readonly<{ operationId: string; attachment: ChatMessageAttachment }>>();
   private limits: ThinAgentInputLimits;
-  /** Aborts document processing this draft started; replaced after a cancel. */
   private processing = new AbortController();
   private generation = 0;
-  /** Document attempts still running. A failed attempt leaves, so Stop cannot reach its retained work. */
   private readonly documentControllers = new Map<string, AbortController>();
 
   public constructor(
     private readonly read: BrowserFileReader = readBrowserFile,
     private readonly documentProcessor?: ChatDocumentAttachmentProcessor,
     limits: ThinAgentInputLimits = DEFAULT_THIN_AGENT_INPUT_LIMITS,
-    /** Called when an entry changes while an ingestion is still running. */
     private readonly onChange?: () => void,
   ) {
     this.limits = limits;
@@ -269,17 +254,12 @@ export class ChatMessageAttachmentCollection {
     this.completedDocuments.clear();
   }
 
-  /**
-   * Stop document processing still running. Each unfinished document stays
-   * listed, and Retry continues its conversion instead of starting another.
-   */
   public cancelProcessing(): void {
     this.processing.abort();
     for (const controller of this.documentControllers.values()) controller.abort();
     this.processing = new AbortController();
   }
 
-  /** The draft is discarded: document processing it started stops. */
   public dispose(): void {
     this.clear();
     this.processing.abort();
@@ -307,12 +287,9 @@ export class ChatMessageAttachmentCollection {
       if (!existing) {
         this.entries.set(attachment.id, attachment);
       } else if (placement === "prepend" && current.includes(attachment)) {
-        // A newer current-draft entry wins a duplicate identity while retaining
-        // the older attachment's chronological position.
         this.entries.set(attachment.id, attachment);
       }
     }
-    // A document whose retry is still running keeps its retained conversion.
     const retained = (id: string) => {
       const status = this.entries.get(id)?.status;
       return status === "failed" || status === "processing";
@@ -333,7 +310,6 @@ export class ChatMessageAttachmentCollection {
     this.completedDocuments.delete(id);
     this.documentControllers.get(id)?.abort();
     this.documentControllers.delete(id);
-    // Removing a failed document is how the user gives up its conversion.
     if (retained) void this.documentProcessor?.discard(retained.fingerprint).catch(() => undefined);
     return true;
   }
@@ -438,11 +414,6 @@ export class ChatMessageAttachmentCollection {
     return this.ingest(files.map((file) => ({ file, name: safeFileName(file.name) })), userText);
   }
 
-  /**
-   * Attaches vault files to this one message. They pass the same gate as
-   * uploads; their vault-relative path names the attachment so the agent sees
-   * where the note lives.
-   */
   public addVaultFiles(
     files: readonly Readonly<{ path: string; file: File }>[],
     userText = "",
@@ -456,7 +427,6 @@ export class ChatMessageAttachmentCollection {
   ): Promise<ChatAttachmentIngestionResult> {
     const accepted: ChatMessageAttachment[] = [];
     const issues: ChatAttachmentIssue[] = [];
-    // One cancel stops every document this call has yet to finish.
     const signal = this.processing.signal;
     const generation = this.generation;
 
@@ -609,14 +579,11 @@ export class ChatMessageAttachmentCollection {
       bytes,
       fingerprint,
     }, { signal });
-    // A conversion that finishes after Stop or Remove stays with the
-    // processor, which continues it on the next prepare of these bytes.
     if (signal.aborted) throw new DOMException("Aborted", "AbortError");
     const markdownBytes = new TextEncoder().encode(prepared.markdown);
     const contentPart = createTextAttachmentPart(name, "text/markdown", markdownBytes);
     const contentBytes = contentPart.type === "text" ? utf8Bytes(contentPart.text) : 0;
     if (markdownBytes.byteLength < 1 || contentBytes > this.limits.maxTextBytesPerBlock) {
-      // Continuing this conversion could only return the same text.
       await processor.discard(fingerprint).catch(() => undefined);
       throw new Error(`The extracted document text is empty or exceeds ${formatMebibytes(this.limits.maxTextBytesPerBlock)}.`);
     }
@@ -629,13 +596,7 @@ export class ChatMessageAttachmentCollection {
       kind: "document" as const,
       contentPart,
     });
-    // The extracted text is the entire local effect of this managed job.
-    // Once the immutable ready attachment exists there is no later vault or
-    // transcript commit to recover, so settle the operation immediately.
     await processor.complete(prepared.operationId);
-    // Completion can finish after Stop. Retain its text and identity for an
-    // explicit Retry only while this attachment still belongs to this draft.
-    // Remove/clear replace that ownership before any late callback arrives.
     if (this.documentControllers.get(attachment.id)?.signal === signal) {
       this.completedDocuments.set(attachment.id, { operationId: prepared.operationId, attachment });
     }
@@ -737,7 +698,6 @@ async function fallbackAttachment(part: MultiPartContent, index: number): Promis
   });
 }
 
-/** Prompt recall needs only text, not image decoding or attachment hashing. */
 export function chatMessageDraftText(message: Readonly<ChatMessage>): string {
   if (typeof message.content === "string") return message.content;
   if (!Array.isArray(message.content)) return "";
@@ -752,11 +712,6 @@ export function chatMessageDraftText(message: Readonly<ChatMessage>): string {
   }).join("\n\n");
 }
 
-/**
- * Rebuilds the editable composer draft from one durable user message. Modern
- * messages retain exact attachment identity; pre-metadata chats get a safe,
- * deterministic best-effort reconstruction from their stored content parts.
- */
 export async function restoreChatMessageDraft(message: Readonly<ChatMessage>): Promise<RestoredChatMessageDraft> {
   if (typeof message.content === "string") {
     return Object.freeze({ text: message.content, attachments: Object.freeze([]) });

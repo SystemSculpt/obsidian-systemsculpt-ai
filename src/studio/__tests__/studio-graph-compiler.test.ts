@@ -166,9 +166,6 @@ describe("StudioGraphCompiler document validation mode", () => {
   const compiler = new StudioGraphCompiler();
 
   function pendingManagedMediaProject(): StudioProjectV1 {
-    // The exact shape Studio persists while an image-generation run is in
-    // flight: a managed media placeholder with an empty sourcePath fed by an
-    // edge from the generation node.
     const project = baseProject();
     project.graph.nodes.push(
       {
@@ -207,15 +204,11 @@ describe("StudioGraphCompiler document validation mode", () => {
   it("accepts Studio-persisted placeholder states that run mode also accepts", () => {
     const project = pendingManagedMediaProject();
     expect(compiler.compile(project, registry, { validation: "document" }).executionOrder).toEqual(["image", "media"]);
-    // sourcePath is intentionally not a required config field, so run mode
-    // accepts the edge-fed placeholder too.
     expect(compiler.compile(project, registry).executionOrder).toEqual(["image", "media"]);
   });
 
   it("accepts unfinished required configs in document mode but rejects them in run mode", () => {
     const project = baseProject();
-    // A freshly inserted CLI node is saved with its empty defaults before the
-    // user fills in the command; the document gate must accept it.
     project.graph.nodes.push({
       id: "cli",
       kind: "studio.cli_command",

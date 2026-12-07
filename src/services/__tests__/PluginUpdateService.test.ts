@@ -155,7 +155,6 @@ describe("PluginUpdateService", () => {
     expect(plugin.registerInterval).not.toHaveBeenCalled();
     expect(jest.getTimerCount()).toBe(1);
 
-    // Returning to the app before the window elapses never adds a request.
     now = HOUR_MS;
     window.dispatchEvent(new Event("focus"));
     setHidden(false);
@@ -194,7 +193,6 @@ describe("PluginUpdateService", () => {
     expect(request).toHaveBeenCalledTimes(1);
     expect(jest.getTimerCount()).toBe(1);
 
-    // Hiding the window disarms the timeout; nothing wakes while hidden.
     setHidden(true);
     expect(jest.getTimerCount()).toBe(0);
     now = 12 * HOUR_MS;
@@ -235,13 +233,11 @@ describe("PluginUpdateService", () => {
     await advance(30 * 60_000);
     expect(request).toHaveBeenCalledTimes(3);
 
-    // Retry-After is longer than the one-hour backoff.
     await advance(HOUR_MS);
     expect(request).toHaveBeenCalledTimes(3);
     await advance(2 * HOUR_MS);
     expect(request).toHaveBeenCalledTimes(4);
 
-    // A twelve-hour server cache lifetime stretches the six-hour floor.
     await advance(6 * HOUR_MS);
     expect(request).toHaveBeenCalledTimes(4);
     await advance(6 * HOUR_MS);
@@ -359,7 +355,6 @@ describe("PluginUpdateService", () => {
     expect(notify).not.toHaveBeenCalled();
     expect(plugin.addStatusBarItem).not.toHaveBeenCalled();
 
-    // Mobile has no status bar, so the manual check is its update entry point.
     await service.checkForUpdates({ manual: true });
     expect(notify).toHaveBeenCalledWith("SystemSculpt 6.6.2 is available.", 10_000, expect.objectContaining({
       label: "Open plugin updates",

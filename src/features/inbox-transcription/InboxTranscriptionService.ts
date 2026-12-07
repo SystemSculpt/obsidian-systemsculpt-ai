@@ -31,9 +31,7 @@ export class InboxTranscriptionService {
   private readonly app: App;
   private disposed = false;
   private pendingFiles: PendingFileEvent[] = [];
-  /** Only create/rename admits a file; modify invalidates its quiet interval. */
   private fileStability = new Map<TFile, { size: number; mtime: number; changedAt: number }>();
-  /** Files left waiting by Not now; only Resume inbox transcription sends them. */
   private deferredFiles = new Set<TFile>();
   private debounceTimer: number | null = null;
   private isProcessingBulk = false;
@@ -247,8 +245,6 @@ export class InboxTranscriptionService {
 
     this.isProcessingBulk = true;
     try {
-      // Bulk confirmation belongs to the arrival group, not just its ready
-      // subset. A still-syncing third file must not auto-send the first two.
       const filesToProcess: PendingFileEvent[] = [];
       for (const pending of candidates) {
         if (candidates.length >= BULK_THRESHOLD || await this.isFileStable(pending.file)) {
@@ -300,10 +296,6 @@ export class InboxTranscriptionService {
     });
   }
 
-  /**
-   * Sends the files Not now left waiting, as the user asked. Files since
-   * deleted, moved out of the inbox, or already skipped are left alone.
-   */
   async resumeDeferredFiles(): Promise<void> {
     if (!this.canResumeDeferredFiles()) return;
     const settings = this.getWorkflowSettings();
@@ -464,7 +456,6 @@ export class InboxTranscriptionService {
     if (!this.canTranscribe(file)) return false;
     const observed = this.fileStability.get(file);
     if (!observed) return false;
-    // A sync writer may advance before Obsidian updates its cached TFile.
     const stat = await this.app.vault.adapter.stat(file.path).catch(() => null);
     if (!this.canTranscribe(file) || this.fileStability.get(file) !== observed) return false;
     if (!stat || stat.type !== "file" || stat.size <= 0
@@ -474,13 +465,11 @@ export class InboxTranscriptionService {
       });
       return false;
     }
-    // The source reader captures TFile stats, so its length must match disk.
     return Date.now() - observed.changedAt >= DEBOUNCE_MS
       && file.stat.size === stat.size && file.stat.mtime === stat.mtime;
   }
 
   private async waitForStableFile(file: TFile, signal?: AbortSignal): Promise<boolean> {
-    // Recheck after confirmation and at each batch item's upload boundary.
     while (this.canTranscribe(file)) {
       signal?.throwIfAborted();
       if (await this.isFileStable(file)) {

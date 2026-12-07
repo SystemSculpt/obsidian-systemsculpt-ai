@@ -3,9 +3,6 @@ import { resolveStudioAssetPreviewSrc } from "./canvas/StudioGraphMediaPreviewMo
 
 type Preview = { path: string; src: string | null };
 
-/** A file reference can arrive before its bytes. Resolve once after checking
- * local availability, and let vault events wake missing previews. Each view
- * owns its queue and tears it down with the surface. */
 export class StudioAssetPreviewController {
   private readonly previews = new Map<string, Preview>();
   private readonly queue: Preview[] = [];
@@ -54,6 +51,6 @@ export class StudioAssetPreviewController {
       if (!available || this.disposed || this.previews.get(preview.path) !== preview) return;
       preview.src = resolveStudioAssetPreviewSrc(this.app, preview.path);
       if (preview.src) this.changed();
-    } catch { /* Missing or not yet readable: the next vault event retries. */ }
+    } catch {}
   }
 }

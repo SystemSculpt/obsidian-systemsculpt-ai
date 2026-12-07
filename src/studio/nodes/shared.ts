@@ -251,7 +251,6 @@ export function parseStructuredPromptInput(value: StudioJsonValue | undefined): 
         return parseStructuredPromptInput(parsed as StudioJsonValue);
       }
     } catch {
-      // Treat non-JSON prompt text as a direct user prompt.
     }
   }
 
@@ -264,8 +263,6 @@ function normalizeImageInputMimeType(value: string): "image/png" | "image/jpeg" 
   return mimeType === "image/jpeg" || mimeType === "image/jpg" ? "image/jpeg" : null;
 }
 
-/** Shared admission of image references and video stills. Existing staged assets
- * stay lazy; file paths cross their host permission gate once before staging. */
 export async function resolveStudioImageInput(
   context: StudioNodeExecutionContext,
   candidate: StudioImageInputCandidate,

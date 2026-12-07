@@ -156,7 +156,6 @@ describe("EmbeddingsStorage.storeVectors", () => {
 
       transaction.oncomplete();
       await expect(publication).resolves.toBeUndefined();
-      // The root cache keeps metadata only; vectors stay in IndexedDB.
       const { vector: _vector, ...rootMetadata } = vectors[0];
       expect((storage as any).cache.get(vectors[0].id)).toEqual(rootMetadata);
       expect((storage as any).pathsSet.has("Atomic.md")).toBe(true);

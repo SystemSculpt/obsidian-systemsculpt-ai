@@ -276,8 +276,6 @@ it("uses the initiating owner document when retaining focus in a pop-out", () =>
   const ui = setup();
   const first = item(), second = item({ id: "second" });
   ui.cards.render([first, second]);
-  // Obsidian reparents existing leaves when they move to a pop-out. Retain the
-  // patched host prototypes while giving the leaf a real second focus owner.
   owner.body.appendChild(ui.host);
   const summary = ui.container.querySelector("summary")!;
   summary.focus();

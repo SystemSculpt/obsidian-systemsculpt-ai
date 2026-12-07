@@ -88,7 +88,6 @@ describe("AgentRunLine", () => {
     ]);
     expect(buttons.map((button) => button.tabIndex)).toEqual([0, -1, -1]);
     expect(buttons.every((button) => button.getAttribute("aria-haspopup") === "menu")).toBe(true);
-    // The narrow form hides only the suffix (container query).
     expect(toolbar.querySelector(".systemsculpt-agent-run-wide")?.textContent).toBe(" on this Mac");
     expect(segment(parent, "mode").dataset.mode).toBe("auto");
     line.unload();
@@ -200,7 +199,6 @@ describe("AgentRunLine", () => {
       expect(hostEscape).not.toHaveBeenCalled();
       expect(document.activeElement).toBe(opener);
       expect(opener.getAttribute("aria-expanded")).toBe("false");
-      // Once closed, Escape belongs to the host again.
       opener.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
       expect(document.activeElement).toBe(note);
     } finally {
@@ -214,8 +212,6 @@ describe("AgentRunLine", () => {
     jest.useFakeTimers();
     const { parent, line } = mount();
     const note = document.body.createEl("textarea");
-    // Obsidian's keymap listens at window capture and hides the open menu
-    // before any document listener runs, without consuming the event.
     const keymap = (event: KeyboardEvent): void => {
       if (event.key === "Escape") menus().at(-1)?.hide();
     };
@@ -236,7 +232,6 @@ describe("AgentRunLine", () => {
       expect(escape.defaultPrevented).toBe(true);
       expect(hostEscape).not.toHaveBeenCalled();
       expect(document.activeElement).toBe(opener);
-      // The next Escape belongs to the host again.
       opener.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
       expect(document.activeElement).toBe(note);
     } finally {
@@ -251,8 +246,6 @@ describe("AgentRunLine", () => {
     jest.useFakeTimers();
     const { parent, line } = mount();
     const note = document.body.createEl("textarea");
-    // For pop-outs, Obsidian's keymap forwards a copy of the keydown to the
-    // main window and hides the menu while handling that copy.
     const copies = new WeakSet<Event>();
     const keymap = (event: KeyboardEvent): void => {
       if (event.key !== "Escape") return;
@@ -264,8 +257,6 @@ describe("AgentRunLine", () => {
       copies.add(copy);
       window.dispatchEvent(copy);
     };
-    // The pop-out's own bubbling Escape handler; the main window's handling of
-    // the copy is the host's business.
     const hostEscape = jest.fn((event: KeyboardEvent) => {
       if (event.key === "Escape" && !copies.has(event) && !event.defaultPrevented) note.focus();
     });

@@ -22,10 +22,6 @@ const CLIENT_ERROR_CODES: Readonly<Record<number, ManagedHttpErrorCode>> = Objec
   429: "rate_limited",
 });
 
-/**
- * HTTP fallback for managed requests, not a decoder for a negotiated error
- * envelope. A validated protocol's explicit retry decision takes precedence.
- */
 export function classifyManagedHttpError(status: number): Readonly<{
   code: ManagedHttpErrorCode | undefined;
   retryable: boolean;

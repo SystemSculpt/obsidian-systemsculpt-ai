@@ -5,11 +5,6 @@ type UiActionSize = "default" | "small" | "icon";
 
 export interface UiActionOptions {
   label: string;
-  /**
-   * Canonical stable identity stamped as `data-testid` (dot-namespaced,
-   * product-shaped, e.g. "chat.header.new"). Required so every action the
-   * product renders is addressable by the E2E driver and test tooling.
-   */
   testId: string;
   icon?: string;
   tone?: UiActionTone;
@@ -35,7 +30,6 @@ export interface UiActionState {
 export interface UiSearchOptions {
   label?: string;
   placeholder: string;
-  /** Stable `data-testid` identity for the search input. */
   testId: string;
   value?: string;
   onQuery: (query: string) => void;
@@ -66,7 +60,6 @@ const ACTION_TONE_CLASS: Record<UiActionTone, string | undefined> = {
   warning: "mod-warning",
 };
 
-/** Creates an accessible action with the canonical state and tone grammar. */
 export function createUiAction(
   parent: HTMLElement,
   options: UiActionOptions,
@@ -105,7 +98,6 @@ export function createUiAction(
   return button;
 }
 
-/** Updates an action without leaking CSS class or ARIA state grammar to callers. */
 export function updateUiAction(
   button: HTMLButtonElement,
   state: UiActionState,
@@ -114,7 +106,6 @@ export function updateUiAction(
   const tooltipEnabled = button.dataset.ssTooltip !== "off";
   if (state.label !== undefined) {
     if (iconOnly) {
-      // Obsidian's tooltip is the accessible name, even without a native title.
       setTooltip(button, state.label);
       if (tooltipEnabled) button.title = state.label;
     } else {
@@ -163,7 +154,6 @@ export function updateUiAction(
   }
 }
 
-/** Creates the canonical searchable text field and owns its tiny local state. */
 export function createUiSearch(
   parent: HTMLElement,
   options: UiSearchOptions,
@@ -208,7 +198,6 @@ export function createUiSearch(
   };
 }
 
-/** Renders a consistent loading, empty, error, success, or informational state. */
 export function createUiState(
   parent: HTMLElement,
   options: UiStateOptions,

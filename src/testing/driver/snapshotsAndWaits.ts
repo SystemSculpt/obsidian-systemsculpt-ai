@@ -19,11 +19,6 @@ import {
 } from "./actionCore";
 import { toolLifecycleCaptures, toolLifecycleReport, toolRowSnapshot } from "./chatToolLifecycle";
 
-/**
- * Read-only views of the chat and settings surfaces, and the waits built on
- * them: a target reaching a state, and a submitted run finishing or stopping
- * for approval.
- */
 
 export interface RunSubmissionBaseline {
   bannerFingerprint: string;
@@ -173,13 +168,6 @@ export async function waitForFailedTurnRetryAdmission(
   }
 }
 
-/**
- * Everything the chat surface can show that indicates the run moved.
- *
- * Deliberately content-derived rather than "is the stop button visible": a
- * wedged run keeps the stop button up forever, which is exactly why a plain
- * waitFor cannot tell a dead run from a slow one.
- */
 function runProgressFingerprint(snapshot: Record<string, unknown>): string {
   const composer = asRecord(snapshot.composer);
   const turns = Array.isArray(snapshot.turns) ? snapshot.turns : [];
@@ -258,14 +246,6 @@ export function completedSubmittedRun(
   return signals.feedbackVisible || bannerFingerprint !== baseline.bannerFingerprint;
 }
 
-/**
- * Waits for a chat run to finish, but fails fast and *specifically* when the
- * run stops producing anything.
- *
- * A flat timeout reports "waitFor timed out" for both a wedged run and a slow
- * model, which is how a hung run stayed invisible for nineteen minutes. This
- * reports which one happened, and returns the transcript either way.
- */
 async function waitForRun(
   ctx: ActionContext,
   params: Record<string, unknown>,
@@ -279,12 +259,6 @@ async function waitForRun(
   const submissionBaseline = pendingRunSubmissions.get(ctx.app) ?? null;
   pendingRunSubmissions.delete(ctx.app);
 
-  // Submitting is asynchronous, so the run has not necessarily begun when this
-  // action starts. Without waiting for it to appear, the very first poll sees
-  // an idle composer and reports success for a turn that never ran. A fast
-  // response can also finish before this separate driver action begins, so a
-  // baseline captured by the submit action proves that terminal DOM belongs to
-  // this submission without accepting arbitrary historical replies.
   let running = false;
   let completedBeforeRunningWasObserved: Record<string, unknown> | null = null;
   for (;;) {
@@ -372,9 +346,6 @@ async function waitForRun(
       };
     }
 
-    // Approve exactly as a user would, rather than relying on the composer's
-    // approval mode. A run that parks on approval is otherwise indisputably
-    // "not progressing", so a driven run would stall by design.
     const approvalButton = revealActivityTarget(ctx, "chat.approval.allow-for-chat")
       ?? revealActivityTarget(ctx, "chat.approval.allow-once");
     if (approvalButton && isVisible(approvalButton)) {

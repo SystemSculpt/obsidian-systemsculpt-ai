@@ -36,10 +36,6 @@ type HistoryHydrationOptions = Readonly<{
   ) => (() => void) | undefined;
 }>;
 
-/**
- * Owns deferred durable activity, not live part rendering. Visibility and
- * removal invalidate detached work without cancelling or adopting an active turn.
- */
 export class ConversationHistoryHydration {
   private readonly entries = new Map<HTMLElement, DeferredHistory>();
   private generation = 0;

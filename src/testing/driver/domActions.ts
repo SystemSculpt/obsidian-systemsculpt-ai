@@ -27,12 +27,6 @@ import {
 } from "./snapshotsAndWaits";
 import { developmentChatOwners } from "./chatDevelopmentState";
 
-/**
- * The driver's generic actions: its status, and what a person does on the
- * live UI (open chat, click, type, press, attach, scroll, select, read or
- * query targets, run a command, open or close settings), plus the driver's
- * captured logs and notices and exact vault assertions.
- */
 
 interface AppWithCommands extends App {
   commands: { executeCommandById(id: string): boolean };

@@ -1,4 +1,3 @@
-/** Find result scoring and formatting, including compound identifier queries. */
 import { normalizeSearchQuery, presentSearchTerms } from "./SearchLexicalSignals";
 
 interface ScoringContext {
@@ -51,40 +50,29 @@ export interface FormattedScoredResults {
   notice?: string;
 }
 
-/**
- * Extract search terms from user query
- */
 export function extractSearchTerms(query: string): string[] {
-  // Basic extraction - split by common delimiters
   const terms = normalizeSearchQuery(query)
     .split(/[\s\-_]+/)
     .filter(term => term.length > 0);
   
-  // Generate compound variations
   const variations: string[] = [];
   
-  // Add original terms
   variations.push(...terms);
   
-  // Add camelCase variations
   if (terms.length > 1) {
-    // "license upgrade" -> "licenseUpgrade"
     variations.push(terms.map((t, i) => 
       i === 0 ? t : t.charAt(0).toUpperCase() + t.slice(1)
     ).join(''));
     
-    // "license upgrade" -> "LicenseUpgrade"
     variations.push(terms.map(t => 
       t.charAt(0).toUpperCase() + t.slice(1)
     ).join(''));
   }
   
-  // Add snake_case variations
   if (terms.length > 1) {
     variations.push(terms.join('_'));
   }
   
-  // Add hyphenated variations
   if (terms.length > 1) {
     variations.push(terms.join('-'));
   }
@@ -92,9 +80,6 @@ export function extractSearchTerms(query: string): string[] {
   return [...new Set(variations)];
 }
 
-/**
- * Calculate score for a single result
- */
 export function calculateScore(
   filePath: string,
   content: string | undefined,
@@ -110,12 +95,10 @@ export function calculateScore(
   const matchLocations: ('filename' | 'path' | 'content')[] = [];
   const reasons: string[] = [];
   
-  // Check each search term
   for (const term of context.searchTerms) {
     const lowerTerm = term.toLowerCase();
     let termFound = false;
     
-    // Filename match (highest weight)
     if (lowerFilename.includes(lowerTerm)) {
       score += 40;
       termFound = true;
@@ -125,7 +108,6 @@ export function calculateScore(
       reasons.push(`"${term}" in filename (+40)`);
     }
     
-    // Path match (medium weight)
     if (pathParts.some(part => part.includes(lowerTerm))) {
       score += 20;
       termFound = true;
@@ -135,7 +117,6 @@ export function calculateScore(
       reasons.push(`"${term}" in path (+20)`);
     }
     
-    // Content match (lower weight)
     if (lowerContent.includes(lowerTerm)) {
       score += 10;
       termFound = true;
@@ -150,7 +131,6 @@ export function calculateScore(
     }
   }
   
-  // Bonus for having all original query terms
   const originalTerms = normalizeSearchQuery(context.originalQuery)
     .split(/[\s\-_]+/)
     .filter(t => t.length > 0);
@@ -162,16 +142,13 @@ export function calculateScore(
     reasons.push(`All original terms found (+30)`);
   }
   
-  // Bonus for exact phrase match
   if (content && content.toLowerCase().includes(context.originalQuery.toLowerCase())) {
     score += 20;
     reasons.push(`Exact phrase match (+20)`);
   }
   
-  // Cap score at 100
   score = Math.min(100, Math.max(0, score));
   
-  // Determine missing keywords
   const keywordsMissing = originalTerms.filter(term => 
     !keywordsFound.map(k => k.toLowerCase()).includes(term.toLowerCase())
   );
@@ -189,16 +166,10 @@ export function calculateScore(
   };
 }
 
-/**
- * Sort results by score (descending)
- */
 export function sortByScore(results: ScoredResult[]): ScoredResult[] {
   return results.sort((a, b) => b.score - a.score);
 }
 
-/**
- * Format results for display
- */
 export function formatScoredResults(
   results: ScoredResult[],
   maxResults: number = 25

@@ -14,7 +14,6 @@ export type CreditsBalanceSnapshot = {
   heldInFlight?: number;
   availableUnreserved?: number;
   includedPerMonth: number;
-  /** Undefined when an older server does not report plan entitlement. */
   includedCreditsEntitled?: boolean;
   usageClass?: "customer" | "master_auth";
   cycleEndsAt: string;
@@ -23,13 +22,7 @@ export type CreditsBalanceSnapshot = {
   turnInFlightUntil: string | null;
   purchaseUrl: string | null;
   billingCycle?: "monthly" | "annual" | "unknown";
-  /** The account has used the iOS app. False when an older server doesn't say. */
   iosAppLinked?: boolean;
-  /**
-   * The plan subscription that can still bill (T-5348); null with none.
-   * Undefined when an older server does not say. past_due and unpaid mean a
-   * failed renewal: the card needs fixing in the billing portal.
-   */
   subscriptionStatus?: "active" | "trialing" | "past_due" | "unpaid" | null;
   annualUpgradeOffer?: {
     amountSavedCents: number;
@@ -61,7 +54,6 @@ const CREDITS_SERVER_TIMING_NAMES = Object.freeze({
 } as const);
 const MAX_CREDITS_SERVER_TIMING_HEADER_LENGTH = 1_024;
 
-/** Parse only the bounded phase durations owned by the credits-balance route. */
 function parseCreditsBalanceServerTiming(
   header: string | null,
 ): CreditsBalanceServerTiming | undefined {
@@ -263,11 +255,6 @@ export type CreditsUsageHistoryPage = {
   nextBefore: string | null;
 };
 
-/**
- * Hosted credits access: credentialed requests, wire validation and shared balance
- * freshness belong here. Callers receive snapshots, never billing authority.
- * The license getter stays live across settings replacement and account changes.
- */
 export class HostedCreditsClient {
   private readonly balances: CreditsBalanceCache;
 
@@ -282,15 +269,10 @@ export class HostedCreditsClient {
     });
   }
 
-  /**
-   * Shared display/preflight read. Pass fresh after a billed turn, billing failure
-   * or purchase. Cancelling one caller never cancels another caller's read.
-   */
   public readBalance(options: CreditsBalanceReadOptions = {}): Promise<CreditsBalanceSnapshot> {
     return this.balances.read(options);
   }
 
-  /** Hear each newly published balance for the current account, e.g. after a top-up. */
   public subscribe(listener: (balance: CreditsBalanceSnapshot) => void): () => void {
     return this.balances.subscribe(listener);
   }
@@ -304,7 +286,6 @@ export class HostedCreditsClient {
         "License key required to fetch credits balance.",
         ERROR_CODES.INVALID_LICENSE,
         401,
-        // Route missing credentials through the managed Account recovery flow.
         { licenseFailure: true }
       );
     }
@@ -357,7 +338,6 @@ export class HostedCreditsClient {
     try {
       observer?.(observation);
     } catch {
-      // Diagnostics must never alter balance retrieval.
     }
   }
 

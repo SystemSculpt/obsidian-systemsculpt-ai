@@ -228,7 +228,6 @@ describe("ChatMessageAttachmentCollection", () => {
       : null).toBe("text/markdown");
   });
 
-  /** A document job that only ends when its signal aborts, as a stalled download does. */
   function stalledProcessor() {
     const signals: AbortSignal[] = [];
     const processor: ChatDocumentAttachmentProcessor = {
@@ -309,7 +308,6 @@ describe("ChatMessageAttachmentCollection", () => {
     const failed = collection.displaySnapshot();
     expect(failed).toEqual([expect.objectContaining({ status: "failed", name: "stalled.pdf" })]);
 
-    // A retry starts with a fresh signal.
     (processor.prepare as jest.Mock).mockImplementationOnce(async (_input, { signal }) => {
       expect(signal.aborted).toBe(false);
       return { operationId: "document-op", markdown: "Extracted" };
@@ -349,7 +347,6 @@ describe("ChatMessageAttachmentCollection", () => {
   it("keeps a conversion that finishes after Stop instead of discarding it", async () => {
     let finish!: () => void;
     const processor: ChatDocumentAttachmentProcessor = {
-      // A download that ignores cancellation and still delivers.
       prepare: jest.fn(() => new Promise((resolve) => {
         finish = () => resolve({ operationId: "finished-op", markdown: "Converted" });
       })),
@@ -448,7 +445,6 @@ describe("ChatMessageAttachmentCollection", () => {
     expect(result).toEqual({ accepted: [], issues: [] });
     expect(collection.displaySnapshot()).toEqual([]);
     expect(processor.complete).not.toHaveBeenCalled();
-    // Remove itself discards the retained conversion; the late outcome does not.
     expect(processor.discard).toHaveBeenCalledTimes(1);
     expect(processor.discard).toHaveBeenCalledWith((processor.prepare as jest.Mock).mock.calls[0][0].fingerprint);
   });

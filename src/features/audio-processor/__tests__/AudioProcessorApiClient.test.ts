@@ -284,7 +284,6 @@ describe("AudioProcessorApiClient", () => {
       method: "GET",
       bodyEncoding: "raw",
       transport: "requestUrl",
-      // A note may approach its 32 MiB cap; the JSON default would cut it off.
       timeoutMs: platformTransferTimeoutMs(32 * 1024 * 1024),
     }));
     expect(requestClient.inputs[0]).not.toHaveProperty("timeoutMs");

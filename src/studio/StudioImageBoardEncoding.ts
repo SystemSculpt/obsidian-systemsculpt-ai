@@ -6,7 +6,6 @@ export type StudioEncodedImageBoard = {
 const PNG = "image/png";
 const WEBP = "image/webp";
 
-/** Check the container, not a codec name that could occur inside metadata. */
 function isLosslessWebp(bytes: ArrayBuffer, width: number, height: number): boolean {
   const data = new DataView(bytes);
   const tag = (at: number): string => String.fromCharCode(
@@ -27,7 +26,6 @@ function isLosslessWebp(bytes: ArrayBuffer, width: number, height: number): bool
     if (next > data.byteLength || ((size & 1) && data.getUint8(end) !== 0)) return false;
     if (kind === "VP8X") {
       if (offset !== 12 || size !== 10) return false;
-      // Reserved bits/bytes and the animation flag must be unset.
       if ((data.getUint8(start) & 0xc3) !== 0 || data.getUint8(start + 1)
         || data.getUint8(start + 2) || data.getUint8(start + 3)) return false;
       const read24 = (at: number): number => data.getUint8(at)
@@ -50,7 +48,6 @@ function isLosslessWebp(bytes: ArrayBuffer, width: number, height: number): bool
 
 function isOpaque(context: CanvasRenderingContext2D): boolean {
   const { width, height } = context.canvas;
-  // Read in bands rather than duplicating a full-resolution RGBA image.
   for (let y = 0; y < height; y += 64) {
     const { data } = context.getImageData(0, y, width, Math.min(64, height - y));
     for (let alpha = 3; alpha < data.length; alpha += 4) {
@@ -83,12 +80,6 @@ async function encodeCanvas(
   return { bytes: bytes.buffer, mimeType: match[1] };
 }
 
-/**
- * New opaque JPEG/WebP edits may use lossless WebP. Quality 1 requests it in
- * Chromium, but other encoders need not honor that: accept only static VP8L.
- * This preserves the painted raster, not original file metadata or JPEG bytes.
- * PNG sources, transparency, clipboard renders and unsupported encoders keep PNG.
- */
 export async function encodeStudioImageBoard(
   context: CanvasRenderingContext2D,
   sourceMimeType: string = PNG
@@ -102,11 +93,9 @@ export async function encodeStudioImageBoard(
           && isLosslessWebp(candidate.bytes, context.canvas.width, context.canvas.height)) {
           return { bytes: candidate.bytes, mimeType: WEBP };
         }
-        // Browsers without a WebP encoder normally return PNG themselves.
         if (candidate.mimeType === PNG) return { bytes: candidate.bytes, mimeType: PNG };
       }
     } catch {
-      // A missing encoder/readback must not sacrifice pixels or the user's edits.
     }
   }
   const png = await encodeCanvas(context.canvas, PNG);

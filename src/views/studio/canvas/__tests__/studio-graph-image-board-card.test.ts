@@ -145,7 +145,6 @@ describe("image node edited on the canvas", () => {
     expect(card().classList.contains("is-image-editing")).toBe(true);
     expect(card().querySelector(".ss-studio-image-board canvas")).not.toBeNull();
     expect(card().querySelector("img")).toBeNull();
-    // The editor's own bar replaces the card actions; it floats over the workspace, not inside the zoomed card.
     expect(card().querySelector(".ss-studio-media-action-bar")).toBeNull();
     expect(root.querySelector(".ss-studio-graph-workspace > .ss-studio-image-board-toolbar.is-docked")).not.toBeNull();
     expect(card().dataset.chromeLayout).toBe("media");
@@ -215,7 +214,6 @@ describe("image node edited on the canvas", () => {
     expect(baked.card().querySelector("canvas")).toBeNull();
     document.body.empty();
 
-    // With no flattened image the card must not fall back to the unedited source.
     const unbaked = harness(mediaNode({ [STUDIO_IMAGE_BOARD_CONFIG_KEY]: serializeStudioImageBoard(edited) }));
     await flushImageBoard();
 
@@ -223,8 +221,6 @@ describe("image node edited on the canvas", () => {
     expect(unbaked.card().querySelector("canvas.ss-studio-image-board__canvas.is-preview")).not.toBeNull();
     document.body.empty();
 
-    // Nor to a flattened image of other layers, which is what an undo leaves
-    // behind: here a picture made before the blur was there.
     const before = createEmptyStudioImageBoard();
     const stale = harness(
       mediaNode({
@@ -240,7 +236,6 @@ describe("image node edited on the canvas", () => {
   });
 
   it("turns into the image card when its preview resolves after the first paint", () => {
-    // The asset's bytes are confirmed asynchronously, so the first paint can only be a form.
     const { state, card, refresh } = harness(mediaNode(), { previewReady: false });
     expect(card().dataset.surface).toBe("form");
 

@@ -23,13 +23,9 @@ type AudioLocation = "vault" | "device";
 
 export interface AudioSourcePickerOptions {
   app: App;
-  /** Every vault file; the picker keeps the audio that `acceptsVaultFile` allows. */
   listFiles: () => readonly TFile[];
-  /** False when this host cannot use vault audio: only the device dropzone is shown. */
   vaultAvailable?: boolean;
-  /** Extra limits for vault audio, such as a maximum size. */
   acceptsVaultFile?: (file: TFile) => boolean;
-  /** Validates a device file before it is selected, showing its own message when it declines. */
   acceptDeviceFile: (file: File) => boolean | Promise<boolean>;
   deviceHint: string;
   sizeLimitLabel?: string;
@@ -66,11 +62,6 @@ function isDeviceAudioFile(value: unknown): value is File {
     && Number.isFinite(file.size);
 }
 
-/**
- * The audio source half of the Transcribe and Audio Processor modals: a
- * searchable vault list, a device dropzone, the selected-audio preview and
- * its object-URL lifecycle. Each modal keeps only its output options and submit.
- */
 export class AudioSourcePicker {
   private readonly id = ++nextPickerId;
   private readonly options: AudioSourcePickerOptions;
@@ -108,12 +99,10 @@ export class AudioSourcePicker {
     return this.current;
   }
 
-  /** Puts focus in the vault search when the vault list is showing. */
   focus(): void {
     if (this.tabs?.activeId === "vault") this.search?.input.focus();
   }
 
-  /** Rereads the vault's audio files. */
   refresh(): void {
     if (!this.listEl) return;
     this.audioFiles = this.options.listFiles()
@@ -123,7 +112,6 @@ export class AudioSourcePicker {
     this.applyFilter();
   }
 
-  /** Selects a file from this device once it passes the modal's checks. */
   async selectDeviceFile(file: File): Promise<boolean> {
     if (!isDeviceAudioFile(file)) {
       new Notice(UNSUPPORTED_AUDIO_MESSAGE, 5000);
@@ -131,9 +119,7 @@ export class AudioSourcePicker {
     }
     const generation = ++this.deviceGeneration;
     const accepted = this.options.acceptDeviceFile(file);
-    // A synchronous check selects at once, before the first await.
     if (!(typeof accepted === "boolean" ? accepted : await accepted)) return false;
-    // A newer choice, or closing the modal, wins over a slow check.
     if (this.destroyed || generation !== this.deviceGeneration) return false;
     this.select({ kind: "device", file });
     return true;
@@ -192,7 +178,6 @@ export class AudioSourcePicker {
       cls: "ss-audio-source__list",
       attr: { role: "listbox", "aria-label": "Vault audio files" },
     });
-    // One delegated listener serves every row's click and arrow keys.
     this.listen(this.listEl, "click", this.handleListEvent);
     this.listen(this.listEl, "keydown", this.handleListEvent);
   }
@@ -324,7 +309,6 @@ export class AudioSourcePicker {
     this.listEl.scrollTop = previousScroll;
   }
 
-  /** Selection follows focus; the focused row is the list's only tab stop. */
   private readonly handleListEvent = (event: Event): void => {
     const row = (event.target as HTMLElement | null)
       ?.closest<HTMLButtonElement>(".ss-audio-source__file");
@@ -353,7 +337,6 @@ export class AudioSourcePicker {
 
   private selectVaultFile(file: TFile): void {
     this.focusedPath = file.path;
-    // A vault choice supersedes a device file still being checked.
     this.deviceGeneration += 1;
     this.select({ kind: "vault", file });
   }

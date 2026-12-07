@@ -65,10 +65,6 @@ export type AgentLifecycleRecord = AgentLifecycleInput & Readonly<{
   creditsRefreshServerTimingClockDomain?: "server_response_headers_monotonic_duration";
 }>;
 
-/**
- * Strict, content-free client lifecycle recorder. The shared scalar inventory
- * snapshots and validates once; downstream consumers reuse that frozen record.
- */
 export class AgentLifecycle {
   private sequence = 0;
 
@@ -88,7 +84,6 @@ export class AgentLifecycle {
     try {
       this.persist(record);
     } catch {
-      // Lifecycle diagnostics must never alter the product flow.
     }
     return record;
   }

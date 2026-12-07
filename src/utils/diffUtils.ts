@@ -1,6 +1,3 @@
-/**
- * Diff utilities for generating git-like diffs
- */
 
 export interface DiffLine {
   type: 'added' | 'removed' | 'unchanged';
@@ -12,7 +9,6 @@ export interface DiffLine {
 
 export interface DiffResult {
   lines: DiffLine[];
-  /** Explicit sections in a supplied patch; never join across omitted lines. */
   hunks?: DiffLine[][];
   stats: {
     additions: number;
@@ -21,7 +17,6 @@ export interface DiffResult {
   isTruncated: boolean;
 }
 
-/** Read one file's unified patch without reading or applying the target file. */
 export function parseUnifiedDiff(patch: string): DiffResult | null {
   const hunks: DiffLine[][] = [];
   const stats = { additions: 0, deletions: 0 };
@@ -44,7 +39,6 @@ export function parseUnifiedDiff(patch: string): DiffResult | null {
     }
     if (line === "\\ No newline at end of file") continue;
     if (!hunk || (!oldRemaining && !newRemaining)) {
-      // File headers and patch metadata are not changed content.
       if (/^(?:diff |index |--- |\+\+\+ |(?:new|deleted) file mode |(?:old|new) mode |(?:rename|copy) (?:from|to) |similarity index |$)/u.test(line)) continue;
       return null;
     }
@@ -78,19 +72,10 @@ function splitLines(content: string): string[] {
 
 type DiffOperation = { type: 'added' | 'removed' | 'unchanged'; line: string };
 
-/**
- * Largest LCS table, in cells, for the exact diff of the changed middle.
- * One million Uint32 cells is 4 MB; a typical agent edit uses a few hundred.
- */
 const MAX_LCS_CELLS = 1_000_000;
-/** Myers stops after this many line edits... */
 const MAX_EDIT_DISTANCE = 1_000;
-/** ...or once edits times compared lines would exceed this much work. */
 const MAX_MYERS_WORK = 20_000_000;
 
-/**
- * Generate a simple line-by-line diff between two strings with limited context
- */
 export function generateDiff(oldContent: string, newContent: string, contextLines: number = 10): DiffResult {
   const oldLines = splitLines(oldContent);
   const newLines = splitLines(newContent);
@@ -102,7 +87,6 @@ export function generateDiff(oldContent: string, newContent: string, contextLine
   let oldLineNum = 1;
   let newLineNum = 1;
   
-  // First pass: generate full diff
   const fullDiff: DiffLine[] = [];
   for (const operation of diffSequence) {
     if (operation.type === 'unchanged') {
@@ -133,19 +117,14 @@ export function generateDiff(oldContent: string, newContent: string, contextLine
     }
   }
   
-  // Second pass: trim to contextLines around changes
   const { trimmedLines, wasTruncated } = trimDiffToContext(fullDiff, contextLines);
   
   return { lines: trimmedLines, stats, isTruncated: wasTruncated };
 }
 
-/**
- * Trim diff to show only contextLines before the first change and after the last change
- */
 function trimDiffToContext(diffLines: DiffLine[], contextLines: number): { trimmedLines: DiffLine[], wasTruncated: boolean } {
   if (diffLines.length === 0) return { trimmedLines: diffLines, wasTruncated: false };
   
-  // Find first and last change indices
   let firstChangeIndex = -1;
   let lastChangeIndex = -1;
   
@@ -158,16 +137,13 @@ function trimDiffToContext(diffLines: DiffLine[], contextLines: number): { trimm
     }
   }
   
-  // If no changes found, return original
   if (firstChangeIndex === -1) {
     return { trimmedLines: diffLines, wasTruncated: false };
   }
   
-  // Calculate start and end indices with context
   const startIndex = Math.max(0, firstChangeIndex - contextLines);
   const endIndex = Math.min(diffLines.length - 1, lastChangeIndex + contextLines);
   
-  // Check if content was truncated at the end
   const wasTruncated = endIndex < diffLines.length - 1;
   
   return { 
@@ -176,16 +152,6 @@ function trimDiffToContext(diffLines: DiffLine[], contextLines: number): { trimm
   };
 }
 
-/**
- * Line operations turning `oldLines` into `newLines`.
- *
- * Trims the common suffix and prefix first, so a typical edit costs O(n).
- * The changed middle then gets an exact LCS table when it fits the cell
- * budget. That walk reproduces the full-matrix LCS diff line for line: the
- * table value for any cell that reaches into the common prefix is simply
- * min(i, j). A larger middle uses Myers' O(ND) diff, and a middle that is
- * too different even for that is shown as one replaced block.
- */
 function diffLineOperations(oldLines: string[], newLines: string[]): DiffOperation[] {
   let suffix = 0;
   while (
@@ -212,11 +178,6 @@ function diffLineOperations(oldLines: string[], newLines: string[]): DiffOperati
   return operations;
 }
 
-/**
- * Backtracks the LCS of oldLines[0, oldEnd) and newLines[0, newEnd), which
- * share their first `prefix` lines, from the end. Only the middle needs a
- * table: when i or j is at most `prefix` the LCS length is min(i, j).
- */
 function lcsOperations(
   oldLines: string[],
   newLines: string[],
@@ -260,10 +221,6 @@ function lcsOperations(
   return result.reverse();
 }
 
-/**
- * Myers' greedy shortest edit script for oldLines[start, oldEnd) against
- * newLines[start, newEnd). Returns null past the edit budget.
- */
 function myersOperations(
   oldLines: string[],
   newLines: string[],
@@ -279,11 +236,8 @@ function myersOperations(
     Math.max(1, Math.floor(MAX_MYERS_WORK / (n + m))),
   );
   const offset = maxEdits + 1;
-  // Furthest x reached on each diagonal k = x - y, or -1 when unreached.
-  // Diagonal 1 starts at the virtual point (0, -1) so round 0 begins at (0, 0).
   const furthest = new Int32Array(2 * maxEdits + 3).fill(-1);
   furthest[offset + 1] = 0;
-  // trace[d] holds diagonals -d-1..d+1 as they were before round d.
   const trace: Int32Array[] = [];
   for (let d = 0; d <= maxEdits; d++) {
     trace.push(furthest.slice(offset - d - 1, offset + d + 2));
@@ -308,10 +262,6 @@ function myersOperations(
   return null;
 }
 
-/**
- * The diagonal a path on diagonal k extends: k + 1 by an insertion or
- * k - 1 by a deletion, whichever reached further and stays inside the grid.
- */
 function myersPredecessor(
   furthestX: (diagonal: number) => number,
   k: number,
@@ -357,7 +307,6 @@ function myersBacktrack(
     x = previousX;
     y = previousY;
   }
-  // Round 0 is the snake from (0, 0).
   while (x > 0 && y > 0) {
     reversed.push({ type: 'unchanged', line: oldLines[start + x - 1] });
     x--;
@@ -366,7 +315,6 @@ function myersBacktrack(
   return removalsFirst(reversed.reverse());
 }
 
-/** Within each changed run, list removals before additions, as the LCS walk does. */
 function removalsFirst(operations: DiffOperation[]): DiffOperation[] {
   const result: DiffOperation[] = [];
   let added: DiffOperation[] = [];

@@ -4,9 +4,6 @@ import { SystemSculptStudioView } from "../SystemSculptStudioView";
 import type { StudioCanvasTool } from "../StudioCanvasTool";
 import { isStudioGraphEditableTarget } from "../StudioGraphDomTargeting";
 
-/**
- * Canvas tool shortcuts must work across the canvas and leave typing alone.
- */
 type KeydownContext = {
   ownsKeyboardTarget: jest.Mock<boolean, [EventTarget | null]>;
   isEditableKeyboardTarget: jest.Mock<boolean, [EventTarget | null]>;

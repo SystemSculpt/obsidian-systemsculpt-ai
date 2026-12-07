@@ -21,7 +21,6 @@ import type { ManagedImageCreateBody, ManagedMediaJobError } from "../managed/Ma
 import { sha256HexFromBytesPortable } from "../../utils/sha256";
 
 const CAPABILITY = "image_generation" as const;
-/** managed-job-protocol-v2 caps image jobs at four references and four outputs. */
 export const MANAGED_IMAGE_INPUT_MAX_COUNT = 4;
 export const MANAGED_IMAGE_OUTPUT_MAX_COUNT = 4;
 const MODEL_PATTERN = /^(?!.*:\/\/)[A-Za-z0-9][A-Za-z0-9./_:-]{0,159}$/;
@@ -36,7 +35,6 @@ type ManagedImageGenerationInput = Readonly<{
 }>;
 
 type ManagedImageGenerationPayload = Readonly<{
-  /** Server catalog model ID; omitted means the server's default image model. */
   model?: string;
   prompt: string;
   inputImages?: readonly ManagedImageGenerationInput[];
@@ -59,7 +57,6 @@ export type ManagedImageGenerationOperation = Readonly<{
 export type ManagedImageGenerationResult = Readonly<{
   operationId: string;
   jobId: string;
-  /** Model the server actually ran. */
   model: string;
   usage: ManagedMediaUsage;
   outputs: readonly ManagedDeliveredImageOutputBytes[];
@@ -108,7 +105,6 @@ type ImageRecovery = Pick<
 >;
 
 export type ManagedImageGenerationDependencies = Readonly<{
-  /** admission-v1 license validation. */
   admission: (signal?: AbortSignal) => Promise<{ outcome: string }>;
   jobs: ImageJobs;
   prepareInputs: InputPrepare;
@@ -187,11 +183,6 @@ function terminalStatusFromError(error: unknown): "failed" | "expired" | null {
   return null;
 }
 
-/**
- * Hosted image generation over managed-job-protocol-v2: optional reference
- * upload, one idempotent create, poll, verified download, then a delivery
- * receipt after the vault write. The provider key never leaves the server.
- */
 export class ManagedImageGenerationAdapter {
   private readonly dispatch: ManagedJobDispatch;
   private readonly nowMs: () => number;
@@ -274,7 +265,6 @@ export class ManagedImageGenerationAdapter {
     await this.dependencies.recovery.markLocalCommitPending(CAPABILITY, operationId, record.revision);
   }
 
-  /** The runtime commits once the run's artifacts are persisted: displayed, written, then acknowledged. */
   async completeLocalCommit(operationId: string, signal?: AbortSignal): Promise<void> {
     const deliverySignal = signal ?? new AbortController().signal;
     throwIfAborted(deliverySignal);
@@ -329,13 +319,9 @@ export class ManagedImageGenerationAdapter {
         read: () => this.dependencies.jobs.status(jobId, signal),
         signal,
         pollAfterMs: value => {
-          // Read once for the ETA, then space observations across the remaining
-          // estimate. Short/missing hints must not keep a long image job at 2 s.
           const startedAt = value.job.processing_started_at ?? value.job.created_at;
           const observedAt = this.elapsedNow();
           if (startedAt !== lastStartedAt) {
-            // Server-relative initial age, then monotonic local elapsed time.
-            // Missing HTTP Date starts the estimate here, not on a skewed clock.
             const serverStartedAt = Date.parse(startedAt ?? "");
             initialAgeMs = value.serverTimeMs !== undefined && Number.isFinite(serverStartedAt)
               ? Math.max(0, value.serverTimeMs - serverStartedAt) : 0;
@@ -358,7 +344,7 @@ export class ManagedImageGenerationAdapter {
             status: status.job.status,
             ...(status.typical_duration_ms === undefined ? {} : { typicalDurationMs: status.typical_duration_ms }),
           });
-        } catch { /* progress display must never break the job */ }
+        } catch {}
         if (status.job.status === "queued" || status.job.status === "processing") continue;
         if (status.job.status !== "succeeded" || status.outputs.length < 1) {
           throw new Error("Managed image generation completed without verified outputs.");
@@ -369,7 +355,6 @@ export class ManagedImageGenerationAdapter {
         const outputs: ManagedDeliveredImageOutputBytes[] = [];
         for (const metadata of status.outputs) {
           throwIfAborted(signal);
-          // A failed transfer repeats retrieval only; the finished job is never commissioned again.
           for await (const output of observeManagedJob<ManagedDeliveredImageOutputBytes>({
             read: () => this.dependencies.jobs.downloadOutput(jobId, metadata.index, metadata, signal),
             signal,

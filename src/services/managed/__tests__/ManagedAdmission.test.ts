@@ -133,7 +133,6 @@ describe("ManagedAdmission", () => {
   });
 
   it("rejects with the caller's abort instead of a lease when cancelled mid-request", async () => {
-    // Like the platform request client: never settles until its signal aborts.
     const abortable = (signal?: AbortSignal) => new Promise<never>((_resolve, reject) => {
       signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
     });
@@ -301,9 +300,7 @@ describe("ManagedAdmission", () => {
 
     await admission.checkLicense();
     expect(getAdmission).toHaveBeenCalledTimes(2);
-    // The read after the rejection cannot join the stale in-flight one.
     expect(getAdmission).toHaveBeenLastCalledWith(undefined, { epoch: 1 });
-    // A read started after the rejection is trusted again.
     await admission.checkLicense();
     expect(getAdmission).toHaveBeenCalledTimes(2);
   });

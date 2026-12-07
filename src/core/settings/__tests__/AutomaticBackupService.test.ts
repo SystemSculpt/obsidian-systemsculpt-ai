@@ -1,7 +1,6 @@
 import { Notice } from "obsidian";
 import { AutomaticBackupService } from "../AutomaticBackupService";
 
-// Mock Notice
 jest.mock("obsidian", () => {
   const actual = jest.requireActual("obsidian");
   return {
@@ -44,7 +43,7 @@ const createMockPlugin = () => {
     getSettingsManager: () => ({
       getSettings: () => ({
         automaticBackupsEnabled: true,
-        automaticBackupInterval: 24, // 24 hours
+        automaticBackupInterval: 24,
         automaticBackupRetentionDays: 30,
       }),
       updateSettings,
@@ -93,7 +92,6 @@ describe("AutomaticBackupService", () => {
     it("sets interval to check every hour", () => {
       service.start();
 
-      // CHECK_INTERVAL_MS is 60 * 60 * 1000 (1 hour)
       expect(setIntervalSpy).toHaveBeenCalledWith(
         expect.any(Function),
         60 * 60 * 1000
@@ -537,13 +535,12 @@ describe("AutomaticBackupService", () => {
 
       await service.createAutomaticBackup();
 
-      // Should attempt to clean up old backups
       expect(mockPlugin.app.vault.adapter.list).toHaveBeenCalled();
     });
 
     it("removes backups older than retention period", async () => {
       const now = Date.now();
-      const oldDate = new Date(now - 60 * 24 * 60 * 60 * 1000); // 60 days ago
+      const oldDate = new Date(now - 60 * 24 * 60 * 60 * 1000);
       const oldBackupFile = `.systemsculpt/settings-backups/settings-backup-${oldDate.toISOString().split("T")[0]}.json`;
 
       mockPlugin.app.vault.adapter.list.mockResolvedValue({

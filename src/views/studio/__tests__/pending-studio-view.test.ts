@@ -15,7 +15,6 @@ class FakeStudioView extends ItemView {
   async setState(state: unknown): Promise<void> { this.events.push("state"); this.states.push(state); }
 }
 
-/** Obsidian's leaf.open: close the shown view, then open the next one. The mock leaf starts with no view. */
 class FakeLeaf extends WorkspaceLeaf {
   async open(view: View): Promise<View> {
     const previous = this.view;

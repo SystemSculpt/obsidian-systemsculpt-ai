@@ -40,14 +40,11 @@ it("measures only output cards, reflows growing rows, waits for the end of a dra
     resized(); jest.advanceTimersByTime(40);
     expect(project.graph.nodes[4].position.y).toBe(268);
     expect(jest.getTimerCount()).toBe(0);
-    // The view schedules again when the drag ends.
     dragging = false; controller.schedule(); jest.advanceTimersByTime(40);
     expect(project.graph.nodes[4].position.y).toBe(568);
     expect(source.position).toEqual({ x: 10, y: 20 });
-    // The last card grows in place: nothing moves, but its container frame must follow.
     const before = positionsChanged.mock.calls.length;
     Object.defineProperty(elements.get("n4"), "offsetHeight", { value: 640 });
-    // Arranged in the observer callback itself, before paint, not a timer later.
     resized();
     expect(project.graph.nodes[4].position.y).toBe(568);
     expect(positionsChanged).toHaveBeenCalledTimes(before + 1);
@@ -87,7 +84,6 @@ it("watches an output card that an in-place refresh adds after mounting", () => 
     expect(observed.map(el => (el as HTMLElement).dataset.nodeId).sort()).toEqual(["n1", "source"]);
     jest.advanceTimersByTime(40);
     expect(positionsChanged).toHaveBeenCalledTimes(1);
-    // A refresh replaces the card: the detached one stops being watched.
     const replaced = elements.get("n1");
     card("n1");
     expect(controller.sync()).toBe(true);

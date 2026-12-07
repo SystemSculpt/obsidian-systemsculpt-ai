@@ -5,9 +5,7 @@ export type SemanticWorkReason = "create" | "modify" | "rename" | "retry" | "rec
 
 export interface SemanticWorkItem {
   path: string;
-  /** Monotonic queue identity. A worker may only settle the revision it claimed. */
   revision: number;
-  /** Source mtime observed when this revision was queued. */
   sourceMtime: number | null;
   reason: SemanticWorkReason;
   requestedAt: number;
@@ -41,7 +39,6 @@ function retryAt(now: number, attempts: number, hint?: number): number {
   return Math.min(Number.MAX_SAFE_INTEGER, now + delay);
 }
 
-/** Reprobe legacy failures once; the current adapter records the server's retryability. */
 function isLegacyTransientFailure(failure: FailedProcessingDetail): boolean {
   return failure.retryable === undefined
     && ((failure.code === "rate_limited" && failure.status === 429)
@@ -50,7 +47,6 @@ function isLegacyTransientFailure(failure: FailedProcessingDetail): boolean {
           || (typeof failure.status === "number" && failure.status >= 500))));
 }
 
-/** Durable, path-keyed work. Repeated file events collapse into one quiet-period item. */
 export class SemanticWorkQueue {
   private readonly items = new Map<string, SemanticWorkItem>();
   private persistChain: Promise<void> = Promise.resolve();
@@ -115,11 +111,6 @@ export class SemanticWorkQueue {
     return this.enqueue(path, reason, sourceMtime, now - this.quietPeriodMs);
   }
 
-  /**
-   * Queue many paths as immediately due work with one durable write. Every
-   * claim is persisted before this resolves, exactly as with enqueueImmediate,
-   * so work captured before a crash is restored on the next launch.
-   */
   async enqueueManyImmediate(
     entries: Iterable<Readonly<{ path: string; sourceMtime: number | null }>>,
     reason: SemanticWorkReason,
@@ -211,10 +202,6 @@ export class SemanticWorkQueue {
     return true;
   }
 
-  /**
-   * Record many failures with one durable write. Returns the paths whose
-   * claimed revision was still current; stale claims are ignored as in fail.
-   */
   async failMany(
     failures: Iterable<Readonly<{ claim: SemanticWorkItem; failure: FailedProcessingDetail }>>,
     now = Date.now(),

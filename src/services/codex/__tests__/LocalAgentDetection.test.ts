@@ -47,7 +47,6 @@ function machine(options: MachineOptions = {}) {
       return [...directories.get(path)!].map(([name, type]) => ({ name, isFile: () => type === 'file', isDirectory: () => type === 'directory' }));
     }),
     readFile: jest.fn(async (path: string) => {
-      // This is the only file content the plugin is allowed to read.
       const agent = /^\/home\/test\/\.config\/systemsculpt\/(claude|codex)\.json$/.exec(path)?.[1] as Agent | undefined;
       if (!agent) throw new Error(`Unexpected content read: ${path}`);
       if (!options.configs?.[agent]) throw missing;
@@ -160,7 +159,7 @@ it('gives an explicit machine-local Codex home precedence over CODEX_HOME', asyn
 it('resolves relative Claude binaries and status in the task directory without reusing another vault cache', async () => {
   const host = machine({ configs: { claude: { binary: './tools/claude' } }, signedIn: ['claude'] });
   host.file('/vault-a/tools/claude');
-  host.file('/bin/tools/claude'); // PATH must not satisfy an explicitly relative path.
+  host.file('/bin/tools/claude');
   const first = detectLocalAgents({ workingDirectory: '/vault-a' });
   expect(detectLocalAgents({ workingDirectory: '/vault-a' })).toBe(first);
   expect((await first).preferred).toBe('claude');
@@ -178,7 +177,6 @@ it('resolves a relative Codex binary from transport home rather than the vault',
 
 it('visits dated Codex directories newest-first and stops before listing older history', async () => {
   const host = machine();
-  // Deliberately create directories out of chronological order.
   host.file('/home/test/.codex/sessions/2020/01/01/oldest.jsonl', now - 100 * day);
   host.file('/home/test/.codex/sessions/2026/08/01/old.jsonl', now - 80 * day);
   host.file('/home/test/.codex/sessions/2026/09/01/older.jsonl', now - 50 * day);
@@ -226,7 +224,6 @@ it.each(['claude', 'codex'] as const)('keeps hung %s status unknown without hidi
   await jest.advanceTimersByTimeAsync(3000);
   expect((await result).preferred).toBe(agent === 'claude' ? 'codex' : 'claude');
   expect((await result).agents[agent]).toMatchObject({ installed: true, signedIn: null });
-  // The initial result remains available while only the unknown agent is retried.
   expect(detectLocalAgents()).toBe(result);
   expect(host.execFile).toHaveBeenCalledTimes(3);
   await jest.advanceTimersByTimeAsync(3000);
@@ -333,7 +330,6 @@ it('does not let an invalidated background retry overwrite Detect again', async 
   expect(jest.getTimerCount()).toBe(0);
 });
 
-/** Narrows migrated persisted settings to the backend fields production validates before use. */
 function migratedBackendSettings(raw: Record<string, unknown>): Parameters<typeof resolveDefaultChatBackend>[0] {
   const { textExecutionBackend, textExecutionBackendExplicit, licenseKey } = raw;
   if (!(isLocalAgentId(textExecutionBackend) || textExecutionBackend === 'systemsculpt')
@@ -460,7 +456,6 @@ it('does not spawn a late Windows status process after shim I/O exceeds the exis
   const result = detectLocalAgents({ workingDirectory: windows.cwd });
   await jest.advanceTimersByTimeAsync(3000);
   expect((await result).preferred).toBe('systemsculpt');
-  // Both attempts retain the original deadline, including shim resolution.
   await jest.advanceTimersByTimeAsync(3000);
   release();
   await jest.advanceTimersByTimeAsync(0);

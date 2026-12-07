@@ -37,7 +37,6 @@ it.each([false, true])("puts one clickable waiting Notice in the chat's owner do
   const noticeContainer = document.body.createDiv({ cls: "notice" });
   const hide = jest.fn(() => noticeContainer.remove());
   (Notice as unknown as jest.Mock).mockImplementationOnce((message: string) => {
-    // Obsidian rejects a DocumentFragment from another window's realm.
     expect(typeof message).toBe("string");
     noticeContainer.textContent = message;
     otherWindowNotices.appendChild(noticeContainer);
@@ -87,12 +86,10 @@ it("preserves a revealed approval's focus when Obsidian emits delayed leaf activ
   handlers.get("active-leaf-change")!(leaf);
   expect(focus).not.toHaveBeenCalled();
   expect(owner.activeElement).toBe(card);
-  // Showing the chat again retires the "waiting for your approval" notice.
   expect(dismissApprovalNoticeIfShown).toHaveBeenCalledTimes(1);
   card.blur();
   handlers.get("active-leaf-change")!({});
   expect(focus).not.toHaveBeenCalled();
-  // Another leaf can open a note the empty chat's starters name.
   expect(syncChrome).toHaveBeenCalledTimes(1);
   handlers.get("active-leaf-change")!(leaf);
   expect(focus).toHaveBeenCalledTimes(1);

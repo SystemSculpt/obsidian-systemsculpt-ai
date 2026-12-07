@@ -8,13 +8,11 @@ export function getStudioCodexRun(key: string): { threadId: string; agent: Local
 }
 export function stopStudioCodexRun(key: string): void { active.get(key)?.controller.abort(); }
 
-/** Tracks mounted execution transports, never schedules or continues an agent. */
 export class StudioCodexRuns {
   private readonly owned = new Set<string>();
   run(key: string, input: CodexRequest, signal: AbortSignal, callbacks: CodexCallbacks): Promise<CodexResult> {
     return this.track(key, 'codex', signal, (runSignal, thread) => runLocalCodex(input, runSignal, { ...callbacks, thread: id => { thread(id); return callbacks.thread(id); } }));
   }
-  /** Runs one on-machine agent turn for a card, stoppable from the card while it runs. */
   async track<T>(key: string, agent: LocalAgentId, signal: AbortSignal, start: (signal: AbortSignal, thread: (id: string) => void) => Promise<T>): Promise<T> {
     if (active.has(key)) throw new Error(`This ${LOCAL_AGENTS[agent]} card is already running.`);
     const controller = new AbortController(), state = { controller, threadId: '', agent };

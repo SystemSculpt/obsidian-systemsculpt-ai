@@ -42,7 +42,6 @@ type RenderStudioNodeInlineEditorOptions = {
     node: StudioNodeInstance
   ) => Promise<StudioNodeConfigSelectOption[]>;
   openMediaModelPicker?: StudioMediaModelPickerOpener;
-  /** Per-model input plan for media nodes; hides fields the selected model cannot honour. */
   mediaInputPlan?: StudioMediaNodeInputPlan | null;
   nodeDetailMode?: StudioNodeDetailMode;
   showTextEditor?: boolean;
@@ -94,7 +93,6 @@ function renderDatasetOutputPreview(options: {
     : "Run this dataset node to preview the latest dataset result.";
 }
 
-// Only form surfaces reach this renderer; CODE and panel surfaces own their editors.
 const FORM_PRESENTATION: Record<string, { fields: string[]; className?: string }> = {
   "studio.image_generation": { fields: ["prompt", "model", "quality", "aspectRatio", "background", "count"], className: "image-generation" },
   "studio.video_generation": { fields: ["prompt", "model", "durationSeconds", "resolution", "aspectRatio", "generateAudio"], className: "video-generation" },

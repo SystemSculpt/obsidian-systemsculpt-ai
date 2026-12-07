@@ -146,8 +146,6 @@ describe("incremental SHA-256", () => {
     let allocatedBytes = 0;
     let streamedDigest: string;
     let wholeDigest: string;
-    // Count owned typed-array storage, not borrowed input views. The budget is
-    // constant across hundreds of updates and a single megabyte-sized update.
     globalThis.Uint8Array = new Proxy(originalUint8Array, {
       construct(target, args) {
         const array = Reflect.construct(target, args) as Uint8Array;

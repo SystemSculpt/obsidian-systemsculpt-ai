@@ -35,16 +35,7 @@ export type StudioCompiledRun = StudioCompiledGraph & {
 };
 
 export type StudioGraphCompileOptions = {
-  /**
-   * "run" (default) enforces run readiness: node configs must satisfy their
-   * schemas and required input ports must be connected.
-   * "document" checks only structural integrity (IDs, kinds, edges, ports,
-   * cycles). It must accept every state Studio itself can persist — nodes
-   * with unfinished configs and unwired required inputs are normal canvas
-   * states, so persistence and agent-edit gates use this mode.
-   */
   validation?: "run" | "document";
-  /** Recorded-output boundaries participate in structure but will not execute. */
   providedNodeIds?: ReadonlySet<string>;
 };
 
@@ -77,7 +68,6 @@ export class StudioGraphCompiler {
         for (const port of node.definition.inputPorts) {
           if (port.required && !valuesByPort.has(port.id)) throw new Error(`Required input "${port.id}" has no output for node "${node.node.title || nodeId}".`);
         }
-        // Array-valued outputs remain one producer's value, never a mutable accumulator.
         return Object.fromEntries([...valuesByPort].map(([port, values]) => [port, values.length === 1 ? values[0] : values]));
       },
     };
@@ -197,7 +187,6 @@ export class StudioGraphCompiler {
       const nodeId = ready.shift()!;
       order.push(nodeId);
       const node = nodesById.get(nodeId)!;
-      // In-degree counts predecessor nodes, not individual port connections.
       for (const dependentId of node.dependentNodeIds) {
         const nextDegree = (inDegree.get(dependentId) || 0) - 1;
         inDegree.set(dependentId, nextDegree);

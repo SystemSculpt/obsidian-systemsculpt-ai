@@ -1,10 +1,3 @@
-/**
- * Helpers for sharing deeply frozen JSON-like graphs instead of cloning them.
- *
- * A graph whose every reachable object is frozen can never change, so owners
- * may hand it out by reference, compare it by identity, and memoize values
- * derived from it per object.
- */
 
 const deeplyFrozen = new WeakSet<object>();
 
@@ -12,7 +5,6 @@ function isObject(value: unknown): value is object {
   return value !== null && typeof value === "object";
 }
 
-/** True when every object reachable from `value` is frozen. Memoized per object. */
 export function isDeeplyFrozen(value: unknown): boolean {
   if (!isObject(value)) return true;
   if (deeplyFrozen.has(value)) return true;
@@ -31,10 +23,6 @@ export function isDeeplyFrozen(value: unknown): boolean {
   return true;
 }
 
-/**
- * Freezes every object reachable from `value` in place and returns it. Only
- * use this on graphs the caller owns; already frozen subtrees are skipped.
- */
 export function deepFreeze<T>(value: T): T {
   if (!isObject(value) || deeplyFrozen.has(value)) return value;
   const visited = new Set<object>();
@@ -52,11 +40,6 @@ export function deepFreeze<T>(value: T): T {
   return value;
 }
 
-/**
- * Structural equality for JSON-like values. Shared references short-circuit,
- * key order is ignored and keys whose value is `undefined` count as absent,
- * which matches comparing the two values' JSON serializations.
- */
 export function sameJsonValue(left: unknown, right: unknown): boolean {
   if (left === right) return true;
   if (!isObject(left) || !isObject(right)) {
@@ -91,16 +74,11 @@ export function sameJsonValue(left: unknown, right: unknown): boolean {
   return leftCount === rightCount;
 }
 
-/**
- * A comparison key per value: a deeply frozen value stands for itself, and
- * anything a caller could still mutate is captured as its JSON text now.
- */
 export function contentKeys(values: readonly unknown[]): readonly unknown[] {
   return Object.freeze(values.map((value) =>
     isDeeplyFrozen(value) ? value : JSON.stringify(value) ?? "undefined"));
 }
 
-/** True when two `contentKeys` results describe equal content. */
 export function sameContentKeys(
   left: readonly unknown[],
   right: readonly unknown[],

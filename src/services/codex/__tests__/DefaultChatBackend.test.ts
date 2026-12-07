@@ -8,7 +8,6 @@ import { isLocalAgentId } from '../LocalAgents';
 jest.mock('../LocalAgentDetection', () => ({ detectLocalAgents: jest.fn() }));
 jest.mock('../../../platform/hostCapabilities', () => ({ hasHostCapability: jest.fn(() => true) }));
 const settings = { ...DEFAULT_SETTINGS };
-/** Narrows migrated persisted settings to the backend fields production validates before use. */
 function migratedBackendSettings(raw: Record<string, unknown>): Parameters<typeof resolveDefaultChatBackend>[0] {
   const { textExecutionBackend, textExecutionBackendExplicit, licenseKey } = raw;
   if (!(isLocalAgentId(textExecutionBackend) || textExecutionBackend === 'systemsculpt')

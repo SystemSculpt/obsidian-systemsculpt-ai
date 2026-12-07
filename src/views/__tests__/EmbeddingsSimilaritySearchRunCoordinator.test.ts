@@ -1,5 +1,4 @@
 /** @jest-environment jsdom */
-// Embeddings lifecycle coverage is routed through the embeddings test lane.
 
 import {
   SimilaritySearchRunCoordinator,

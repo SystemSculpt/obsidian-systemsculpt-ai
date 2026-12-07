@@ -1,7 +1,3 @@
-/**
- * Grouping and compact times for the in-view chat history: Favorites, Today,
- * Yesterday, Previous 7 days, Previous 30 days, then one group per month.
- */
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -32,7 +28,6 @@ export function chatHistoryGroup(
   return date.toLocaleDateString(locale, sameYear ? { month: "long" } : { month: "long", year: "numeric" });
 }
 
-/** "now", "2m" and "1h" today; "9:14" yesterday; "Mon" this week; then "Oct 12". */
 export function chatHistoryTime(timestampMs: number, nowMs: number, locale?: string): string {
   if (!Number.isFinite(timestampMs) || timestampMs <= 0) return "";
   const date = new Date(timestampMs);
@@ -52,7 +47,6 @@ export function chatHistoryTime(timestampMs: number, nowMs: number, locale?: str
   );
 }
 
-/** The full date and time, for a row's tooltip. */
 export function chatHistoryFullTime(timestampMs: number, locale?: string): string {
   if (!Number.isFinite(timestampMs) || timestampMs <= 0) return "";
   return new Date(timestampMs).toLocaleString(locale, {

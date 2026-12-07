@@ -14,64 +14,28 @@ import {
   type StudioImageBoardSize,
 } from "./StudioImageBoardGeometry";
 
-/**
- * Secure redaction.
- *
- * A blur or mosaic computed from the hidden pixels can be reversed: averaged
- * text still carries its ink pattern, and published attacks recover it. This
- * fill never reads the hidden pixels at all. It builds a decoy for the hidden
- * region out of what surrounds it — the pixels just OUTSIDE, reflected
- * inwards across each edge — and then genuinely blurs (or pixelates) that
- * decoy together with the real surroundings. The blur is real; the content
- * under it is not. The result looks like the picture seen through frosted
- * glass while containing zero information about what it covers, so there is
- * nothing to recover by sharpening it.
- *
- * Two rules keep that true when a picture carries several redactions:
- *
- * - Whatever any redaction still to be painted will hide is already gone
- *   when an earlier one samples its surroundings, so one box can never fold
- *   its neighbour's secret into its own fill.
- * - Boxes of one style that touch or overlap are one hidden region with one
- *   fill, so they read as a single pane instead of a stack of them.
- *
- * `patch` is an RGBA grid of (columns + 2·bandColumns) × (rows + 2·bandRows)
- * cells: the hidden region's bounding box in the middle and a band of
- * surroundings on every side, a little over half the box deep so a
- * reflection reaches the centre. Hidden cells are never read, whatever they
- * hold. The renderer additionally erases the hidden region before sampling,
- * so the surroundings cannot carry bleed from resampling either.
- */
 
 export type StudioRedactionStyle = Exclude<StudioImageBoardRedactStyle, "solid">;
 
 export type StudioRedactionGrid = {
   columns: number;
   rows: number;
-  /** Cells of surroundings sampled beyond the left and right edges. */
   bandColumns: number;
-  /** Cells of surroundings sampled beyond the top and bottom edges. */
   bandRows: number;
-  /** Blur spread in cells along each axis; 0 for the mosaic. */
   sigmaColumns: number;
   sigmaRows: number;
 };
 
 export type StudioRedactionPlan = {
-  /** Redactions painted as one region, keyed by the id of the lowest in the stack. */
   groups: ReadonlyMap<string, readonly StudioImageBoardRedactLayer[]>;
-  /** Members painted with that lowest layer instead of at their own place in the stack. */
   absorbed: ReadonlySet<string>;
 };
 
 type Tuning = {
-  /** Cells across the thinnest box of a region. */
   shortSideCells: number;
   maxSideCells: number;
   maxCells: number;
-  /** Gaussian sigma as a share of the thickest box's short side; 0 leaves cells crisp. */
   blurShare: number;
-  /** Per-cell brightness variation, so flat surroundings still show blocks. */
   jitter: number;
 };
 
@@ -82,21 +46,12 @@ const TUNING: Record<StudioRedactionStyle, Tuning> = {
 
 const MIN_VALID_ALPHA = 24;
 const NEUTRAL = 128;
-/** Surroundings sampled past each edge, as a share of the region along that axis. */
 const BAND_SHARE = 0.6;
-/** Pull of the surroundings' average colour where no reflection reaches. */
 const AVERAGE_WEIGHT = 0.02;
-/** Frost: how far the fill's brightness is drawn toward the middle so it reads as a pane. */
 const FROST = 0.07;
 const BLUR_PASSES = 3;
-/** How far a layer may paint past its own box, as a share of its short side: shadows, outlines. */
 const PAINT_OVERHANG = 0.5;
 
-/**
- * The cell grid for a hidden region `width` × `height` across (any unit).
- * `thinnest` and `thickest` are the short sides of the slimmest and the
- * stoutest box in it; for a single box both are its own short side.
- */
 export function resolveStudioRedactionGrid(
   region: { width: number; height: number; thinnest?: number; thickest?: number },
   style: StudioRedactionStyle
@@ -107,7 +62,6 @@ export function resolveStudioRedactionGrid(
   const short = Math.min(width, height);
   const thinnest = Math.max(1e-6, Math.min(short, region.thinnest ?? short));
   const thickest = Math.max(thinnest, Math.min(short, region.thickest ?? short));
-  // Roughly square cells sized for the thinnest box, then held to a budget.
   const cell = thinnest / tuning.shortSideCells;
   let columns = Math.min(tuning.maxSideCells, Math.max(1, Math.round(width / cell)));
   let rows = Math.min(tuning.maxSideCells, Math.max(1, Math.round(height / cell)));
@@ -127,12 +81,10 @@ export function resolveStudioRedactionGrid(
   };
 }
 
-/** Everything a layer may paint, generously: its bounds plus room for shadows and outlines. */
 export function studioImageBoardPaintReach(
   layer: StudioImageBoardLayer,
   base: StudioImageBoardSize
 ): StudioImageBoardFrame {
-  // A lens also paints its area's outline and the beam between the two.
   const bounds = layer.kind === "magnify"
     ? unionFrames([boxBounds(layer, base), layer.source])
     : boxBounds(layer, base);
@@ -143,15 +95,6 @@ export function studioImageBoardPaintReach(
   return { x: bounds.x - padX, y: bounds.y - padY, width: bounds.width + padX * 2, height: bounds.height + padY * 2 };
 }
 
-/**
- * Decides which redactions are painted together. `layers` are the layers
- * about to be painted, bottom first.
- *
- * Blurs (or mosaics) that touch or overlap become one region, painted where
- * the lowest of them sits in the stack. A box joins only if nothing painted
- * between the two reaches into it: lifting it past a caption it was meant to
- * cover would leave that caption showing.
- */
 export function planStudioImageBoardRedactions(
   layers: readonly StudioImageBoardLayer[],
   base: StudioImageBoardSize
@@ -179,7 +122,6 @@ export function planStudioImageBoardRedactions(
         candidates.push(layer);
       }
     }
-    // Everything connected to the seed, directly or through another member.
     const members = [seed];
     for (let cursor = 0; cursor < members.length; cursor += 1) {
       for (const candidate of candidates) {
@@ -199,11 +141,6 @@ export function planStudioImageBoardRedactions(
   return { groups, absorbed };
 }
 
-/**
- * Flags the cells of a `columns` × `rows` grid whose centre lies inside any
- * of the boxes. Each box is its half size and the transform from grid cells
- * (origin at the grid's top-left corner) into that box's own centred frame.
- */
 export function rasterizeStudioRedactionMask(
   columns: number,
   rows: number,
@@ -234,7 +171,6 @@ function seedFromString(value: string): number {
   return seed >>> 0;
 }
 
-/** mulberry32: small, fast, and identical on every platform. */
 export function createStudioRedactionGenerator(seed: string): () => number {
   let state = seedFromString(seed);
   return () => {
@@ -245,10 +181,6 @@ export function createStudioRedactionGenerator(seed: string): () => number {
   };
 }
 
-/**
- * One box-blur pass along rows or columns using a sliding window, so its cost
- * does not grow with the radius. Cells past the patch contribute nothing.
- */
 function boxBlur(
   source: Float32Array,
   target: Float32Array,
@@ -277,7 +209,6 @@ function boxBlur(
   }
 }
 
-/** Three box passes are indistinguishable from a Gaussian of the same spread. */
 function gaussianBlur(
   plane: Float32Array,
   scratch: Float32Array,
@@ -295,10 +226,6 @@ function gaussianBlur(
   }
 }
 
-/**
- * For every hidden cell, where its unbroken run of hidden cells starts and
- * ends along one axis. `lines` × `length` cells, `stride`/`step` walk the mask.
- */
 function hiddenRuns(
   hidden: ArrayLike<number> | null,
   lines: number,
@@ -337,9 +264,7 @@ export function synthesizeStudioRedactionFill(options: {
   bandRows: number;
   style: StudioRedactionStyle;
   seed: string;
-  /** `columns` × `rows` flags for the cells that are hidden. Omitted: all of them. */
   hidden?: ArrayLike<number>;
-  /** Blur spread in cells; defaults to the style's share of the short side. */
   sigmaColumns?: number;
   sigmaRows?: number;
 }): Uint8ClampedArray {
@@ -361,8 +286,6 @@ export function synthesizeStudioRedactionFill(options: {
   const isHidden = (column: number, row: number): boolean =>
     column >= 0 && column < columns && row >= 0 && row < rows && (!hidden || Boolean(hidden[row * columns + column]));
 
-  // Colour planes are weighted by how much of each cell is real, visible
-  // picture, so cells the image never reached drop out of every average.
   const cells = patchColumns * patchRows;
   const red = new Float32Array(cells);
   const green = new Float32Array(cells);
@@ -373,7 +296,6 @@ export function synthesizeStudioRedactionFill(options: {
   for (let row = 0; row < patchRows; row += 1) {
     for (let column = 0; column < patchColumns; column += 1) {
       if (isHidden(column - bandColumns, row - bandRows)) {
-        // Hidden: never read.
         continue;
       }
       const offset = (row * patchColumns + column) * 4;
@@ -395,10 +317,6 @@ export function synthesizeStudioRedactionFill(options: {
   }
   const average = total > 0 ? [sum[0] / total, sum[1] / total, sum[2] / total] : [NEUTRAL, NEUTRAL, NEUTRAL];
 
-  // 1. Decoy: every hidden cell becomes a blend of the surroundings reflected
-  //    across each end of its hidden run, the nearest end counting most.
-  //    Depth is measured against the run's own half length, so along a line
-  //    of text the words either side of the box fold in to meet at its centre.
   const acrossRows = hiddenRuns(hidden, rows, columns, columns, 1);
   const acrossColumns = hiddenRuns(hidden, columns, rows, 1, columns);
   const reflect = (accumulator: number[], column: number, row: number, steps: number, halfRun: number): void => {
@@ -461,8 +379,6 @@ export function synthesizeStudioRedactionFill(options: {
     }
   }
 
-  // 2. A real blur over the decoy and the real surroundings together, so the
-  //    picture melts into the region at its edges the way a blur does.
   if (tuning.blurShare > 0) {
     const fallback = Math.min(columns, rows) * tuning.blurShare;
     const scratch = new Float32Array(cells);
@@ -471,7 +387,6 @@ export function synthesizeStudioRedactionFill(options: {
     }
   }
 
-  // 3. Frost, then per-cell variation for the mosaic.
   const random = createStudioRedactionGenerator(`${options.style}:${options.seed}`);
   const fill = new Uint8ClampedArray(columns * rows * 4);
   for (let row = 0; row < rows; row += 1) {
@@ -483,7 +398,6 @@ export function synthesizeStudioRedactionFill(options: {
         : average;
       const jitter = tuning.jitter > 0 ? (random() * 2 - 1) * tuning.jitter : 0;
       const offset = (row * columns + column) * 4;
-      // The same lift on every channel: brightness moves, colour does not grey.
       const luminance = color[0] * 0.2126 + color[1] * 0.7152 + color[2] * 0.0722;
       const lift = (NEUTRAL - luminance) * FROST + jitter;
       for (let channel = 0; channel < 3; channel += 1) {

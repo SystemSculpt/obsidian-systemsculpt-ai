@@ -23,13 +23,11 @@ export type PreservedDetailsState = readonly Readonly<{
   open: boolean;
 }>[];
 
-/** Read from the initiating document, including Obsidian pop-out windows. */
 export function focusedElementWithin(root: HTMLElement): HTMLElement | null {
   const active = root.ownerDocument.activeElement;
   return active?.nodeType === 1 && root.contains(active) ? active as HTMLElement : null;
 }
 
-/** Match data, not a CSS selector: focus keys need no escaping or interpolation. */
 export function findFocusKey(root: HTMLElement, key: string): HTMLElement | null {
   if (root.dataset.focusKey === key) return root;
   return Array.from(root.querySelectorAll<HTMLElement>("[data-focus-key]"))
@@ -48,7 +46,6 @@ export function captureDomSelection(root: HTMLElement): PreservedDomSelection | 
   };
 }
 
-/** Restore exact retained nodes; callers remap replaced Markdown points first. */
 export function restoreDomSelection(selection: PreservedDomSelection | null): void {
   if (!selection || !selection.anchorNode.isConnected || !selection.focusNode.isConnected) return;
   const document = selection.anchorNode.ownerDocument;

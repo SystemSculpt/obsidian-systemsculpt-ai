@@ -2,7 +2,6 @@
 import { StudioPortInteraction } from "../StudioPortInteraction";
 import { StudioLinkStore } from "../StudioLinkStore";
 
-// jsdom has no PointerEvent; provide the minimal shim Plan 001's harness uses.
 class FakePointerEvent extends MouseEvent {
   pointerId: number;
   constructor(type: string, init: MouseEventInit & { pointerId?: number }) {
@@ -47,7 +46,6 @@ function makeHost() {
     describeConnectionAutoCreate: () => null,
   };
 }
-// Armed moves are drawn on the next animation frame; tests run the frames themselves.
 let frames = new Map<number, FrameRequestCallback>();
 let nextFrame = 1;
 beforeEach(() => {
@@ -138,7 +136,6 @@ describe("StudioPortInteraction armed (click-to-connect)", () => {
 
     runFrames();
 
-    // One measurement and one store update, at the last point: over the input port's center.
     expect(measure).toHaveBeenCalledTimes(1);
     expect(emitted).toHaveBeenCalledTimes(1);
     expect(store.getDragState()?.snapTarget).toEqual({ nodeId: "dst", portId: "in" });
@@ -189,7 +186,6 @@ describe("StudioPortInteraction armed (click-to-connect)", () => {
   function expectDisarmed(store: StudioLinkStore, interaction: StudioPortInteraction, inPin: HTMLElement) {
     expect(interaction.getPendingConnectionSourceKey()).toBeNull();
     expect(store.getDragState()).toBeNull();
-    // No compatible input keeps its halo running.
     expect(inPin.classList.contains("is-drop-target")).toBe(false);
   }
 
@@ -271,12 +267,10 @@ describe("StudioPortInteraction armed (click-to-connect)", () => {
       pointerId: 1,
     });
     interaction.startDrag("src", "out", down as unknown as PointerEvent, outPin);
-    // Release at the same point: never crosses the activation threshold.
     window.dispatchEvent(
       new FakePointerEvent("pointerup", { clientX: 6, clientY: 56, pointerId: 1 })
     );
 
-    // Not suppressed -> the trailing click reaches beginConnection -> arm.
     expect(interaction.consumeSuppressedOutputClick("src", "out")).toBe(false);
   });
 
@@ -298,7 +292,6 @@ describe("StudioPortInteraction armed (click-to-connect)", () => {
       new FakePointerEvent("pointerup", { clientX: 206, clientY: 206, pointerId: 1 })
     );
 
-    // Suppressed once -> prevents a phantom re-arm right after the drag.
     expect(interaction.consumeSuppressedOutputClick("src", "out")).toBe(true);
   });
 });

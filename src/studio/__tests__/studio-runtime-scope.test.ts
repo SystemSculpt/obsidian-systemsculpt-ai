@@ -1,7 +1,6 @@
 import type { StudioNodeCachePolicy, StudioProjectV1 } from "../types";
 import { planStudioRun } from "../StudioRunScope";
 
-/** The entry nodes plus every upstream ancestor, all executable. */
 const scopeProjectForRun = (project: Parameters<typeof planStudioRun>[0], entryNodeIds?: string[]) =>
   planStudioRun(project, entryNodeIds, () => "by_inputs").project;
 
@@ -233,7 +232,6 @@ describe("planStudioRun", () => {
 
   it("stops at a never-cached upstream node and provides its recorded output instead", () => {
     const project = projectWithBranchMerge();
-    // d ← c ← {a, b}; c never caches (a generation-style node).
     const plan = planStudioRun(project, ["d"], policyOf(["c"]));
     expect(plan.executeNodeIds).toEqual(["d"]);
     expect(plan.providedNodeIds).toEqual(["c"]);

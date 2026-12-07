@@ -22,11 +22,9 @@ import {
 
 export interface HostedTransportOptions { baseUrl: string; pluginVersion: string; licenseKey: () => string; requestClient?: PlatformRequestClient; }
 
-/** One license admission read: the admission-v1 outcome, plus what license validation needs. */
 export type HostedLicenseAdmission = Readonly<{
   outcome: ManagedServerOutcome;
   reason?: ManagedLicenseRejectReason;
-  /** Only from pre-admission-v1 servers; never makes the outcome `allowed`. */
   legacyProfile?: LegacyLicenseProfile;
   diagnostics: ManagedTransportResult["diagnostics"];
 }>;
@@ -45,15 +43,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 export class HostedTransportAdapter {
   private readonly client: PlatformRequestClient;
-  /** Identical concurrent discovery and admission reads share one request (#386). */
   private readonly reads = new SharedFlight();
   private readonly authorizationRejectedListeners = new Set<() => void>();
   constructor(private readonly options: HostedTransportOptions) { this.client = options.requestClient ?? new PlatformRequestClient(); }
 
-  /**
-   * Hears every 401 or 403 from a managed endpoint other than admission
-   * itself: the cached license admission is then stale.
-   */
   onAuthorizationRejected(listener: () => void): () => void {
     this.authorizationRejectedListeners.add(listener);
     return () => {
@@ -66,7 +59,6 @@ export class HostedTransportAdapter {
   private url(path: string): string { return `${this.options.baseUrl.replace(/\/$/, "")}${path}`; }
   private key(): string | undefined { const key = this.options.licenseKey().trim(); return key || undefined; }
 
-  /** The managed-capabilities-v2 catalog negotiated from /config. */
   getCatalog(signal?: AbortSignal) {
     return this.reads.run(`config:${MANAGED_CAPABILITY_CONTRACT}:${this.key() ?? ""}`, async (shared) => {
       const result = await this.send({ path: CONFIG_PATH, method: "GET", signal: shared }, { "x-systemsculpt-contract": MANAGED_CAPABILITY_CONTRACT });
@@ -75,10 +67,6 @@ export class HostedTransportAdapter {
     }, signal);
   }
 
-  /**
-   * The additive capability flags of the plugin-config-v1 document, the
-   * other negotiation of /config. Advisory: any failure is null.
-   */
   getPluginConfigCapabilities(signal?: AbortSignal): Promise<Record<string, unknown> | null> {
     const licenseKey = this.key();
     if (!licenseKey) return Promise.resolve(null);
@@ -108,17 +96,11 @@ export class HostedTransportAdapter {
     }, signal);
   }
 
-  /**
-   * One admission-v1 license read; concurrent callers of the same epoch share
-   * it. A caller that invalidated its admission passes a new epoch so it
-   * never joins a read that started before the invalidation.
-   */
   getAdmission(signal?: AbortSignal, options: Readonly<{ epoch?: number }> = {}): Promise<HostedLicenseAdmission> {
     return this.reads.run(`admission:${this.key() ?? ""}:${options.epoch ?? 0}`, async (shared) => {
       const result = await this.send({ path: ADMISSION_PATH, method: "GET", signal: shared }, { "x-systemsculpt-admission-contract": MANAGED_ADMISSION_CONTRACT });
       let body: unknown;
       try { body = await result.response.clone().json(); } catch {
-        // Admission decoding handles an absent response body.
       }
       const decoded = decodeManagedAdmissionResponse(result.response.status, body);
       const legacyProfile = decoded.outcome === "allowed" ? null : decodeLegacyLicenseProfile(result.response.status, body);
@@ -151,8 +133,6 @@ export class HostedTransportAdapter {
     });
   }
 
-  // managed-job-protocol-v2 downloads pin first-party media identity and
-  // enforce the capability-specific byte cap before reading the body.
   managedMediaOutput(path: string, headers: Record<string, string>, signal?: AbortSignal): Promise<ManagedTransportResult> {
     const identity = /^\/api\/plugin\/(images|videos)\/generations\/jobs\/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/outputs\/[0-3]$/.exec(path);
     if (!identity) return Promise.reject(new Error("Invalid managed media output path."));
@@ -278,7 +258,7 @@ export class HostedTransportAdapter {
   private notifyAuthorizationRejected(status: number, licenseKey: string | undefined): void {
     if ((status !== 401 && status !== 403) || licenseKey !== this.key()) return;
     for (const listener of [...this.authorizationRejectedListeners]) {
-      try { listener(); } catch { /* A listener must not change the response. */ }
+      try { listener(); } catch {}
     }
   }
 

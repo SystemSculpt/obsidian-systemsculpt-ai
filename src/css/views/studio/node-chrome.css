@@ -1,9 +1,5 @@
-/* ------------------------------------------------------------------ *
- * Node cards
- * ------------------------------------------------------------------ */
 .ss-studio-node-card {
   position: absolute;
-  /* keep in sync with STUDIO_GRAPH_DEFAULT_NODE_WIDTH (src/studio/StudioNodeGeometry.ts) */
   width: 280px;
   background-color: var(--ss-surface-0);
   border: 1px solid var(--ss-line);
@@ -12,7 +8,6 @@
   touch-action: none;
   user-select: none;
   pointer-events: auto;
-  /* No paint containment: port pins straddle the card border. */
   contain: layout style;
   transition: border-color var(--ss-dur-fast) var(--ss-ease), box-shadow var(--ss-dur-fast) var(--ss-ease);
 }
@@ -28,22 +23,10 @@
   cursor: grabbing;
 }
 
-/* A running card disables its fields, and Obsidian fades disabled fields and
- * buttons (0.5 and 0.7 opacity): a prompt or text body dropped to about 3:1
- * on the light theme. Fields and the dropdowns that show a chosen value stay
- * at full contrast, as does the selected Raw/Rendered mode; action buttons
- * still fade, which with the not-allowed cursor and the card's run activity
- * shows the lock. */
 .ss-studio-node-card :is(textarea, select, input:not([type="checkbox"], [type="radio"], [type="range"]), button.ss-studio-searchable-select-trigger, button.ss-studio-node-text-display-mode-button.is-selected):disabled {
   opacity: 1;
 }
 
-/* Canvas button reset — Obsidian's native `button` styling (padding,
- * min-height, background, shadow) must never leak into node-card
- * controls: it turns 8px port pins into ovals and swallows icon
- * buttons in padding. `:where()` keeps specificity at one class, so
- * every component rule below and in the later Studio editor modules
- * still wins. */
 .ss-studio-node-card :where(button) {
   appearance: none;
   margin: 0;
@@ -73,7 +56,6 @@
   border-color: var(--ss-studio-info-bright);
 }
 
-/* Perf gating while interacting / scrolling / zooming */
 .ss-studio-graph-viewport.is-interacting .ss-studio-node-card,
 .ss-studio-graph-viewport.is-scrolling .ss-studio-node-card {
   transition: none;
@@ -93,8 +75,6 @@
   contain-intrinsic-size: 280px 200px;
 }
 
-/* :is() takes its argument's ID specificity, so this beats every class-based
- * child display rule without an important flag. No element carries the ID. */
 .ss-studio-graph-viewport.is-zoomed-micro
   :is(.ss-studio-node-card, #ss-specificity-boost)
   > * {
@@ -107,13 +87,11 @@
   display: none;
 }
 
-/* Header */
 .ss-studio-node-header {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto auto auto;
   align-items: center;
   gap: var(--ss-space-1);
-  /* Side inset matches the card body so header, ports and fields share one edge. */
   padding: var(--ss-space-2) var(--ss-space-3) var(--ss-space-1);
 }
 
@@ -139,8 +117,6 @@
   outline: none;
 }
 
-/* Header action buttons are always visible; they size to their label
- * ("Run", "Copy", "Lock", "×") instead of clipping in a fixed square. */
 .ss-studio-node-remove,
 .ss-studio-node-run,
 .ss-studio-node-copy-prompt,

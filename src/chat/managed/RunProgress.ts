@@ -18,13 +18,6 @@ function partProgressToken(part: WirePart): readonly unknown[] {
   ];
 }
 
-/**
- * Content-free "did the server produce anything new" fingerprint.
- *
- * Run cursors need not advance for accepted assistant replacements. Track the
- * latest assistant's semantic part state as well, so text/reasoning growth and
- * tool approval/result transitions cancel a stalled recovery immediately.
- */
 export function runProgressKey(
   snapshot: AgentSessionSnapshot<WireMessage>,
 ): string {

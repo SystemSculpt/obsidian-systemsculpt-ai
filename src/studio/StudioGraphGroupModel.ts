@@ -18,7 +18,6 @@ function readShapeIds(group: StudioNodeGroup): string[] {
   return normalizeNodeIds(group.shapeIds || []);
 }
 
-/** A group is worth keeping while it still frames anything on either layer. */
 function withMembers(group: StudioNodeGroup): StudioNodeGroup {
   const shapeIds = readShapeIds(group);
   const next = { ...group, nodeIds: normalizeNodeIds(group.nodeIds || []) };
@@ -121,11 +120,6 @@ export function nextDefaultGroupName(project: StudioProjectV1): string {
   return `${DEFAULT_GROUP_BASENAME} ${index}`;
 }
 
-/**
- * Groups whatever the canvas selection holds. Two members is the bar, and a
- * node and a shape count the same — grouping is a selection action, not a
- * graph one.
- */
 export function createGroupFromSelection(
   project: StudioProjectV1,
   selectedNodeIds: string[],
@@ -276,7 +270,6 @@ export function removeNodesFromGroups(project: StudioProjectV1, nodeIds: string[
   return removeMembersFromGroups(project, { nodeIds });
 }
 
-/** Deleting a shape drops it from its group, exactly like deleting a node. */
 export function removeShapesFromGroups(project: StudioProjectV1, shapeIds: string[]): boolean {
   return removeMembersFromGroups(project, { shapeIds });
 }

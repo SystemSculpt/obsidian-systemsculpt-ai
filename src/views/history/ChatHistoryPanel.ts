@@ -12,9 +12,7 @@ import { isLocalAgentId, type TextExecutionBackend } from "../../services/codex/
 import { chatHistoryFullTime, chatHistoryGroup, chatHistoryTime } from "./chatHistoryGroups";
 import type { ChatHistoryRow } from "./chatHistoryRows";
 
-/** Rows rendered at once; "Show more" adds another page. */
 const ROW_PAGE = 50;
-/** Full-text search starts at this query length, after typing pauses. */
 const CONTENT_SEARCH_MIN_CHARACTERS = 2;
 const CONTENT_SEARCH_DEBOUNCE_MS = 250;
 const CONTENT_SEARCH_CONCURRENCY = 4;
@@ -36,7 +34,6 @@ export type ChatHistoryPanelOptions = Readonly<{
   onClose: () => void;
   onToggleFavorite: (row: ChatHistoryRow) => Promise<void>;
   onRename: (row: ChatHistoryRow, title: string) => Promise<void>;
-  /** Confirms with the person; resolves true when the chat was moved to the trash. */
   onDelete: (row: ChatHistoryRow) => Promise<boolean>;
   now?: () => number;
   announce?: (message: string) => void;
@@ -54,13 +51,6 @@ function normalizeQuery(query: string): string {
   return query.trim().toLowerCase();
 }
 
-/**
- * Chat history inside the chat view: it replaces the conversation and
- * composer while open, and closing it returns to the chat with its draft.
- * Titles filter as you type; message text is searched once typing pauses.
- * Focus stays in the search field and the arrow keys move through the rows,
- * so typing always refines the search.
- */
 export class ChatHistoryPanel extends Component {
   public readonly element: HTMLElement;
   private readonly search: UiSearchHandle;
@@ -115,7 +105,6 @@ export class ChatHistoryPanel extends Component {
     });
     this.search.root.addClass("systemsculpt-history-panel-search");
     const input = this.search.input;
-    // Registered before the combobox so its own keys see these first.
     this.registerDomEvent(input, "keydown", (event) => this.handleSearchKeydown(event));
     this.listEl = this.element.createDiv({
       cls: "systemsculpt-history-panel-list",
@@ -143,7 +132,6 @@ export class ChatHistoryPanel extends Component {
       listboxLabel: "Chats",
       initiallyOpen: true,
       bindInputEvents: false,
-      // Only the open chat starts active; otherwise nothing is preselected.
       activeMode: "none",
       navigation: "clamp",
       selectionFollowsActive: true,
@@ -162,7 +150,6 @@ export class ChatHistoryPanel extends Component {
       event.preventDefault();
       this.showRowMenu(row, { x: event.clientX, y: event.clientY });
     });
-    // Typing anywhere in the panel goes to the search field.
     this.registerDomEvent(this.element, "keydown", (event) => {
       if (
         event.defaultPrevented
@@ -188,9 +175,7 @@ export class ChatHistoryPanel extends Component {
     this.query = "";
     this.contentSearch = null;
     this.pendingContentQuery = null;
-    // Each opening starts from the full list, not the last search.
     this.combobox.setQuery("", { writeInput: false });
-    // Escape closes the combobox along with the panel; reopen it with the panel.
     this.combobox.setOpen(true);
     this.search.input.focus();
     void this.reload();
@@ -214,7 +199,6 @@ export class ChatHistoryPanel extends Component {
     this.combobox.destroy();
   }
 
-  /** Re-reads the rows, keeping the query and the active row. */
   public async reload(): Promise<void> {
     const generation = ++this.loadGeneration;
     this.loadFailed = false;
@@ -256,7 +240,6 @@ export class ChatHistoryPanel extends Component {
     this.activateTopMatch();
   }
 
-  /** While searching, Enter opens the best match, as a command palette does. */
   private activateTopMatch(): void {
     if (this.query && this.combobox.activeIndex < 0 && this.combobox.items.length > 0) {
       this.combobox.setActiveIndex(0, { scroll: false });
@@ -471,7 +454,6 @@ export class ChatHistoryPanel extends Component {
       }
     });
     input.addEventListener("blur", () => finish(true));
-    // Clicks in the field must not open the chat under it.
     for (const type of ["click", "pointerdown", "mousedown"]) {
       input.addEventListener(type, (event) => event.stopPropagation());
     }
@@ -516,7 +498,6 @@ export class ChatHistoryPanel extends Component {
     this.contentSearchTimer = null;
   }
 
-  /** Matches are appended under "Matches in chat text" as they are found. */
   private async searchContent(query: string): Promise<void> {
     const generation = this.loadGeneration;
     const search: ContentSearch = { query, matches: new Set(), complete: false };
@@ -533,7 +514,6 @@ export class ChatHistoryPanel extends Component {
             search.matches.add(row.chatId);
           }
         } catch {
-          // An unreadable chat simply does not match.
         }
       }
     }));

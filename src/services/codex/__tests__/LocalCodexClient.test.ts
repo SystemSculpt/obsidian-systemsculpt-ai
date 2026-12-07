@@ -213,7 +213,7 @@ describe('chat-owned native transport', () => {
       expect((await desktopHost.childProcess()).spawn).toHaveBeenCalledTimes(1);
       expect(messages.filter(message => message.method === 'thread/start')).toHaveLength(1);
       expect(messages.some(message => message.method === 'thread/resume')).toBe(false);
-      expect(second.request).toHaveBeenCalledTimes(1); // Native prompts, not a plugin policy cache, still decide.
+      expect(second.request).toHaveBeenCalledTimes(1);
       expect(messages.filter(message => message.id === 99).map(message => message.result)).toEqual([{ decision: 'acceptForSession' }, { decision: 'decline' }]);
       expect(notice).not.toHaveBeenCalled();
     } finally { await transport.close(); }

@@ -28,12 +28,6 @@ function textFileBytes(part: Extract<LocalAgentMessagePart, { type: "file" }>): 
   }
 }
 
-/**
- * The prompt text for one user message part sent to an on-machine agent.
- * Images ride beside the prompt; attached notes and text files are written
- * into it under their name (a vault path for vault notes), the same framing
- * hosted chat uses.
- */
 export function localAgentPromptText(part: LocalAgentMessagePart, images: string[], agentName: string): string {
   if (part.type === "text") return part.text;
   if (part.mediaType.startsWith("image/")) {

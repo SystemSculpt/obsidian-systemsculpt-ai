@@ -24,7 +24,6 @@ import { buildVectorId } from "../utils/vectorId";
 import { parseManagedNamespace } from "../utils/namespace";
 import { sha256HexFromArrayBuffer } from "../../../utils/sha256";
 
-/** Stable source identity captured before remote inference begins. */
 export interface EmbeddingSourceRevision {
   path: string;
   basename: string;
@@ -34,16 +33,10 @@ export interface EmbeddingSourceRevision {
 export interface EmbeddingsProcessingOptions {
   sourceRevisions?: ReadonlyMap<TFile, EmbeddingSourceRevision>;
   preflight?: () => Promise<void>;
-  /**
-   * Generation whose stored roots may be reused when a note's bytes are
-   * unchanged. Null or absent always asks the server.
-   */
   reuseNamespace?: string | null;
-  /** Notes indexed at once. Bulk runs use a small bound; edits use one. */
   concurrency?: number;
 }
 
-/** Bulk runs overlap a few requests instead of one round trip per note. */
 export const BULK_INDEX_CONCURRENCY = 3;
 const MAX_INDEX_CONCURRENCY = 4;
 
@@ -153,7 +146,6 @@ export class EmbeddingsProcessor {
       if (managed && isFatalManagedEmbeddingsCode(managed.code)) fatalError = managed;
     };
 
-    // One credits check per run, before any note is read or uploaded.
     if (files.length > 0 && options.preflight) {
       try {
         await options.preflight();
@@ -203,10 +195,6 @@ export class EmbeddingsProcessor {
     this.cancel();
   }
 
-  /**
-   * The same bytes under the same generation always produce the same vectors,
-   * so an unchanged note only needs its stored revision stamped current.
-   */
   private async reuseUnchangedSource(
     file: TFile,
     revision: EmbeddingSourceRevision,
@@ -295,18 +283,11 @@ export class EmbeddingsProcessor {
     await this.storage.publishPath(revision.path, generation.indexNamespace, vectors);
   }
 
-  /**
-   * A note can change while its request is in flight without its reported
-   * mtime moving (coarse filesystem clocks, sync tools that preserve mtimes).
-   * Compare the bytes that are current now with the bytes that were sent,
-   * through Obsidian's in-memory cache, before publishing their vectors.
-   */
   private async assertSourceBytesUnchanged(app: App, file: TFile, sentSha256: string): Promise<void> {
     const current = await app.vault.cachedRead(file);
     if (await sha256Hex(current) !== sentSha256) throw new StaleEmbeddingSourceError();
   }
 
-  /** The note's path, name and mtime are still the revision that was read. */
   private assertSourceCurrent(file: TFile, revision: EmbeddingSourceRevision): void {
     if (
       file.path !== revision.path

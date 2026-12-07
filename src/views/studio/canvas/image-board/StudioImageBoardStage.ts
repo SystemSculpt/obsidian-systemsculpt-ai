@@ -59,9 +59,7 @@ import type { StudioImageBoardSession, StudioImageBoardTool } from "./StudioImag
 
 export type StudioImageBoardStageHost = {
   session: StudioImageBoardSession;
-  /** Null until the node image has decoded. */
   scene: () => StudioImageBoardScene | null;
-  /** Shown in place of the image while there is no scene. */
   status: () => string;
   getGraphZoom: () => number;
   onDropFiles: (files: File[], at: StudioImageBoardPoint) => void;
@@ -87,7 +85,6 @@ const MIN_LAYER_PX = 10;
 const DOUBLE_PRESS_MS = 420;
 const SNAP_PX = 6;
 const WORKSPACE_PADDING = 0.14;
-/** A click with a drawing tool drops a box of this size, as a share of the output frame. */
 const CLICK_SIZE: Record<CreateTool, { width: number; height: number }> = {
   text: { width: 0.9, height: 0.15 },
   rect: { width: 0.26, height: 0.2 },
@@ -97,7 +94,6 @@ const CLICK_SIZE: Record<CreateTool, { width: number; height: number }> = {
   redact: { width: 0.32, height: 0.1 },
   magnify: { width: 0.16, height: 0.16 },
 };
-/** Saved without a history step of its own: there is nothing here for an undo to take back. */
 const UNRECORDED: StudioGraphNodeMutationOptions = { mode: "discrete", captureHistory: false };
 
 function layerDescriptionFor(tool: CreateTool): { kind: StudioImageBoardLayerKind } & Record<string, unknown> {
@@ -119,12 +115,6 @@ function layerDescriptionFor(tool: CreateTool): { kind: StudioImageBoardLayerKin
   }
 }
 
-/**
- * The editing surface mounted where the image sits on its node card. One
- * canvas shows the board through the shared painter; a thin DOM overlay adds
- * the selection frame, the crop frame, and the in-place text field. It owns
- * every pointer gesture that starts on it.
- */
 export class StudioImageBoardStage {
   readonly element: HTMLElement;
   private readonly canvas: HTMLCanvasElement;
@@ -166,7 +156,6 @@ export class StudioImageBoardStage {
     this.element.addEventListener("wheel", () => this.refreshResolution(), { passive: true });
     this.element.addEventListener("dragover", (event) => this.handleDragOver(event));
     this.element.addEventListener("drop", (event) => this.handleDrop(event));
-    // Clicks are spent on the stage; they never reach the card or the canvas.
     this.element.addEventListener("click", (event) => event.stopPropagation());
     this.element.addEventListener("dblclick", (event) => event.stopPropagation());
   }
@@ -175,12 +164,10 @@ export class StudioImageBoardStage {
     return this.editingTextId !== null;
   }
 
-  /** The caption being typed into, if there is one. */
   get typingLayerId(): string | null {
     return this.editingTextId;
   }
 
-  /** Normalized region the stage currently shows. */
   get view(): StudioImageBoardFrame {
     const board = this.host.session.board;
     if (this.host.session.tool !== "crop") {
@@ -191,7 +178,6 @@ export class StudioImageBoardStage {
     return this.cropWorkspace;
   }
 
-  /** Brings the overlay in line with the session and repaints on the next frame. */
   render(): void {
     if (this.disposed) {
       return;
@@ -237,15 +223,12 @@ export class StudioImageBoardStage {
     this.textInput = null;
     const layer = findStudioImageBoardLayer(this.host.session.board, id);
     if (layer?.kind === "text" && !layer.text.trim()) {
-      // Nothing was typed: an empty caption is not a layer. Whatever was
-      // typed and then cleared is already a step of its own.
       this.host.session.removeLayer(id, UNRECORDED);
       return;
     }
     this.render();
   }
 
-  /** Moves the selected layer by a share of the visible frame; used by arrow keys. */
   nudgeSelection(dx: number, dy: number): boolean {
     const layer = this.host.session.selectedLayer;
     if (!layer) {
@@ -264,8 +247,6 @@ export class StudioImageBoardStage {
       return;
     }
     this.disposed = true;
-    // Taking the stage down is not the end of an edit: removing a focused
-    // field blurs it, and nothing may be saved from here on.
     this.editingTextId = null;
     this.textInput = null;
     this.cancelGesture?.();
@@ -278,7 +259,6 @@ export class StudioImageBoardStage {
     this.element.remove();
   }
 
-  // ── Geometry ────────────────────────────────────────────────────────────
 
   private get baseSize(): StudioImageBoardSize {
     return this.host.scene()?.baseSize ?? { width: 1, height: 1 };
@@ -305,7 +285,6 @@ export class StudioImageBoardStage {
     return { x: view.x + u * view.width, y: view.y + v * view.height };
   }
 
-  /** Screen pixels per base-image pixel, including the graph zoom. */
   private screenScale(): number {
     const rect = this.canvas.getBoundingClientRect();
     const width = this.view.width * this.baseSize.width;
@@ -328,7 +307,6 @@ export class StudioImageBoardStage {
       if (!hitTestBox(layer, base, point, slop)) {
         continue;
       }
-      // An outline is grabbed by its line, so what it surrounds stays reachable.
       if (
         layer.kind === "shape" &&
         layer.shape !== "arrow" &&
@@ -342,11 +320,6 @@ export class StudioImageBoardStage {
     return null;
   }
 
-  /**
-   * Whether `point` is on the area a lens enlarges rather than on the lens.
-   * The area is grabbed by its outline, so the picture inside it stays
-   * reachable; once its lens is selected, all of it is a handle.
-   */
   private hitLensArea(
     layer: StudioImageBoardMagnifyLayer,
     point: StudioImageBoardPoint,
@@ -388,7 +361,6 @@ export class StudioImageBoardStage {
     );
   }
 
-  // ── Pointer gestures ────────────────────────────────────────────────────
 
   private handlePointerDown(event: PointerEvent): void {
     const target = event.target as HTMLElement | null;
@@ -443,7 +415,6 @@ export class StudioImageBoardStage {
         return;
       }
       if (!hit || hit.kind === "base") {
-        // Double-click on open image: type right there.
         this.createLayer("text", this.clickBox("text", point));
         return;
       }
@@ -453,8 +424,6 @@ export class StudioImageBoardStage {
       return;
     }
     if (hit.kind === "base" && session.selectedId !== hit.id) {
-      // The background takes two clicks: the first only clears the selection,
-      // so reaching past a layer never drags the whole image by accident.
       session.select(session.selectedId ? null : hit.id);
       return;
     }
@@ -471,7 +440,6 @@ export class StudioImageBoardStage {
     event: PointerEvent,
     handlers: {
       onPoint: (point: StudioImageBoardPoint, shiftKey: boolean) => void;
-      /** `completed` is false when the gesture was abandoned rather than released. */
       onEnd?: (completed: boolean) => void;
     }
   ): void {
@@ -515,11 +483,6 @@ export class StudioImageBoardStage {
     });
   }
 
-  /**
-   * Edges a blur box lines up with: the other upright blur boxes, so they
-   * can sit flush and merge into one pane, and the edges of the picture.
-   * Null for anything that is not an upright blur box.
-   */
   private redactSnapLines(
     box: { kind: StudioImageBoardLayerKind; rotation: number; id?: string } | null
   ): StudioImageBoardSnapLines | null {
@@ -539,14 +502,12 @@ export class StudioImageBoardStage {
     return { x, y };
   }
 
-  /** How close, in normalized units, an edge must come to a line to land on it. */
   private snapReach(): StudioImageBoardPoint {
     const base = this.baseSize;
     const reach = SNAP_PX / this.screenScale();
     return { x: reach / base.width, y: reach / base.height };
   }
 
-  /** Shows the lines a box has landed on; null hides that guide. */
   private showGuides(guideX: number | null, guideY: number | null): void {
     const view = this.view;
     this.guideXEl.toggleClass("is-visible", guideX !== null);
@@ -559,7 +520,6 @@ export class StudioImageBoardStage {
     }
   }
 
-  /** Each gesture is one history entry: only its first commit captures. */
   private gestureCommit(): () => StudioGraphNodeMutationOptions {
     let captured = false;
     return () => {
@@ -585,7 +545,6 @@ export class StudioImageBoardStage {
         let dx = point.x - start.x;
         let dy = point.y - start.y;
         if (shiftKey) {
-          // Constrain to the dominant axis.
           if (Math.abs(dx * base.width) >= Math.abs(dy * base.height)) dy = 0;
           else dx = 0;
         }
@@ -594,7 +553,6 @@ export class StudioImageBoardStage {
         let guideX: number | null = null;
         let guideY: number | null = null;
         if (lines) {
-          // A held axis stays where it is; only the free one looks for an edge.
           const snapped = snapFrameMove({ x, y, width: layer.width, height: layer.height }, lines, {
             x: shiftKey && dx === 0 ? -1 : reach.x,
             y: shiftKey && dy === 0 ? -1 : reach.y,
@@ -602,7 +560,6 @@ export class StudioImageBoardStage {
           ({ x, y } = snapped.value);
           ({ guideX, guideY } = snapped);
         }
-        // Centres are magnetic: lining a caption up with the image is the common case.
         const centerX = x + layer.width / 2 - (frame.x + frame.width / 2);
         const centerY = y + layer.height / 2 - (frame.y + frame.height / 2);
         if (guideX === null && Math.abs(centerX * base.width) < snap) x -= centerX;
@@ -621,7 +578,6 @@ export class StudioImageBoardStage {
   ): void {
     const next = this.gestureCommit();
     const initial: StudioImageBoardBox = { ...layer };
-    // Pictures and lenses keep their proportions unless Shift says otherwise; everything else is free.
     const lockedByDefault = layer.kind === "image" || layer.kind === "base" || layer.kind === "magnify";
     const minPx = MIN_LAYER_PX / this.screenScale();
     const lines = this.redactSnapLines(layer);
@@ -646,7 +602,6 @@ export class StudioImageBoardStage {
     });
   }
 
-  /** Drags the area a lens enlarges; the lens stays where it is and shows the new spot. */
   private startLensAreaGesture(
     event: PointerEvent,
     layer: StudioImageBoardMagnifyLayer,
@@ -670,11 +625,6 @@ export class StudioImageBoardStage {
     });
   }
 
-  /**
-   * Adjusts the area a lens enlarges from a corner or an edge of the area.
-   * The lens keeps its zoom, so it grows or shrinks to match, away from the
-   * area, and is kept on the picture if growing would push it off.
-   */
   private startLensAreaResizeGesture(
     event: PointerEvent,
     layer: StudioImageBoardMagnifyLayer,
@@ -730,7 +680,6 @@ export class StudioImageBoardStage {
     start: StudioImageBoardPoint
   ): void {
     let box: StudioImageBoardBox | null = null;
-    // A blur box is drawn from edge to edge: both corners look for a line.
     const lines = this.redactSnapLines({ kind: layerDescriptionFor(tool).kind, rotation: 0 });
     const reach = this.snapReach();
     const origin = lines ? snapPointToLines(start, lines, reach).value : start;
@@ -777,12 +726,10 @@ export class StudioImageBoardStage {
     const height = tool === "arrow"
       ? this.arrowThicknessPx() / this.baseSize.height
       : size.height * frame.height;
-    // A caption spans the image at the clicked height; everything else lands on the click.
     const x = tool === "text" ? frame.x + (frame.width - width) / 2 : point.x - width / 2;
     return { x, y: point.y - height / 2, width, height, rotation: 0 };
   }
 
-  /** The lens for a marked area: the area stays put and its enlarged copy lands beside it. */
   private lensOver(area: StudioImageBoardFrame): StudioImageBoardBox & { source: StudioImageBoardFrame } {
     return {
       ...studioImageBoardLensOver(area, studioImageBoardOutputFrame(this.host.session.board), this.baseSize),
@@ -795,11 +742,8 @@ export class StudioImageBoardStage {
     const layer = this.host.session.addLayer(
       {
         ...layerDescriptionFor(tool),
-        // What is drawn with the magnifier is what to enlarge, not where the lens goes.
         ...(tool === "magnify" ? this.lensOver(box) : box),
       },
-      // A caption counts once something is typed into it: the first keystroke
-      // is the step an undo takes back, and a box left empty leaves none.
       tool === "text" ? UNRECORDED : undefined
     );
     if (layer.kind === "text") {
@@ -835,7 +779,6 @@ export class StudioImageBoardStage {
         session.setCrop(this.snapCrop(frame, Boolean(handle) || !inside), next());
       },
       onEnd: () => {
-        // Keep room around the frame so it can always be dragged further out.
         const crop = studioImageBoardOutputFrame(session.board);
         const workspace = this.cropWorkspace;
         if (
@@ -852,7 +795,6 @@ export class StudioImageBoardStage {
     });
   }
 
-  /** Edges stick to the image's own edges; an exact fit is no crop at all. */
   private snapCrop(frame: StudioImageBoardFrame, snapEdges: boolean): StudioImageBoardFrame | null {
     const base = this.baseSize;
     const snapX = SNAP_PX / this.screenScale() / base.width;
@@ -873,7 +815,6 @@ export class StudioImageBoardStage {
     return { x: left, y: top, width: right - left, height: bottom - top };
   }
 
-  // ── Drag and drop ───────────────────────────────────────────────────────
 
   private handleDragOver(event: DragEvent): void {
     if (!Array.from(event.dataTransfer?.types ?? []).includes("Files")) {
@@ -898,7 +839,6 @@ export class StudioImageBoardStage {
     this.host.onDropFiles(files, this.pointAt(event));
   }
 
-  // ── Overlay ─────────────────────────────────────────────────────────────
 
   private createFrame(cls: string, rotatable: boolean): HTMLElement {
     const frame = this.overlay.createDiv({ cls });
@@ -947,7 +887,6 @@ export class StudioImageBoardStage {
       }
     });
     input.addEventListener("blur", () => {
-      // Deferred: a toolbar press keeps focus here, and removal mid-blur re-enters.
       const id = this.editingTextId;
       getStudioOwnerWindow(this.element).setTimeout(() => {
         if (
@@ -980,7 +919,6 @@ export class StudioImageBoardStage {
     const pixelWidth = Math.max(1, view.width * scene.baseSize.width);
     const pixelHeight = Math.max(1, view.height * scene.baseSize.height);
     this.element.setCssStyles({ aspectRatio: `${pixelWidth} / ${pixelHeight}` });
-    // Handles keep their on-screen size however far the graph is zoomed.
     this.element.setCssProps({
       "--ss-studio-board-ui-scale": String(1 / Math.max(0.05, this.host.getGraphZoom())),
     });
@@ -1006,12 +944,6 @@ export class StudioImageBoardStage {
     this.syncTextInput(scene);
   }
 
-  /**
-   * Keeps the open caption field in step with a board changed elsewhere, such
-   * as in another window on the same project. What is typed here is saved on
-   * every keystroke, so the field and its layer only ever differ when the
-   * layer moved on without it.
-   */
   private adoptTypedCaption(): void {
     const input = this.textInput;
     if (!input) {
@@ -1019,7 +951,6 @@ export class StudioImageBoardStage {
     }
     const layer = findStudioImageBoardLayer(this.host.session.board, this.editingTextId);
     if (layer?.kind !== "text") {
-      // Removed elsewhere: there is nothing left to type into.
       this.editingTextId = null;
       this.textInput = null;
       input.remove();
@@ -1040,7 +971,6 @@ export class StudioImageBoardStage {
       return;
     }
     const size = boxSizePx(layer, scene.baseSize);
-    // CSS pixels per base pixel inside the (possibly zoomed) card.
     const cssScale = this.element.clientWidth > 0
       ? this.element.clientWidth / Math.max(1, this.view.width * scene.baseSize.width)
       : 1;
@@ -1049,7 +979,6 @@ export class StudioImageBoardStage {
     fitStudioFillText(input, layer, size, this.measureText, cssScale);
   }
 
-  // ── Painting ────────────────────────────────────────────────────────────
 
   private schedulePaint(): void {
     if (this.frame !== null || this.disposed) {
@@ -1061,7 +990,6 @@ export class StudioImageBoardStage {
     });
   }
 
-  /** Zooming the graph changes how many screen pixels the stage covers. */
   private refreshResolution(): void {
     const width = this.canvas.getBoundingClientRect().width;
     if (width > 0 && Math.abs(width - this.paintedCssWidth) / Math.max(1, this.paintedCssWidth) > 0.12) {

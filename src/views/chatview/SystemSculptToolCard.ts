@@ -24,16 +24,11 @@ function text(value: unknown): string | undefined {
   return typeof value === "string" && value.trim() ? value.trim() : undefined;
 }
 
-/** A Codex dynamic call stores its whole item; the tool's own arguments sit inside it. */
 export function systemSculptToolArguments(part: AgentToolPart): RecordValue {
   const input = record(part.input);
   return input.type === "dynamicToolCall" ? { ...input, ...record(input.arguments) } : input;
 }
 
-/**
- * What the person reads from a result message: the agent-only guidance after
- * it ("The chat already shows ...") and a link the card shows as its action stay out.
- */
 function personFacingMessage(result: SystemSculptToolResult): string {
   let message = result.message;
   if (result.link) message = message.split(`${result.link.label}:`)[0];
@@ -44,7 +39,6 @@ function workflowName(path: string): string {
   return (path.split("/").pop() ?? path).replace(/\.systemsculpt$/iu, "");
 }
 
-/** The structured result data a SystemSculpt tool returned, when the saved output still has it. */
 function resultData(output: unknown): RecordValue {
   const candidates = [output, ...(Array.isArray(output) ? output : []).map(item => record(item).text)];
   for (const candidate of candidates) {
@@ -55,11 +49,6 @@ function resultData(output: unknown): RecordValue {
   return {};
 }
 
-/**
- * One card for generate_image, generate_video and the Studio tools, whichever
- * agent called them: thumbnails that open the vault file, the prompt or
- * workflow, and one calm line when the call stopped at a gate or failed.
- */
 export function renderSystemSculptToolCard(app: App, host: HTMLElement, part: AgentToolPart): boolean {
   const name = systemSculptToolName(part.name);
   if (!name) return false;
@@ -79,7 +68,6 @@ export function renderSystemSculptToolCard(app: App, host: HTMLElement, part: Ag
   if (workflow && name.startsWith("studio_")) fields.push({ label: "Workflow", value: workflowName(workflow), path: workflow });
   if (name === "studio_create_workflow" && !workflow && text(args.name)) fields.push({ label: "Name", value: text(args.name)! });
   if (name === "studio_edit_workflow" && Array.isArray(args.edits)) {
-    // Each change in words: what happened to which node or connection, and which setting.
     const changes = args.edits.flatMap((edit: unknown) => {
       if (!edit || typeof edit !== "object") return [];
       const { kind, entityId, path, remove, value } = edit as Record<string, unknown>;
@@ -119,7 +107,6 @@ export function renderSystemSculptToolCard(app: App, host: HTMLElement, part: Ag
   } else if (result && (name === "studio_run_workflow" && !result.media?.length
     || name === "studio_list_workflows" && !Array.isArray(data.workflows)
     || name === "studio_list_outputs" && !Array.isArray(data.nodes))) {
-    // Only outcomes the fields above don't already say ("Run completed.", "No Studio workflows yet.").
     const message = personFacingMessage(result);
     if (message) card.createDiv({ cls: "ss-tool-result", text: message });
   }
@@ -127,13 +114,11 @@ export function renderSystemSculptToolCard(app: App, host: HTMLElement, part: Ag
   return true;
 }
 
-/** The requested value of a Studio edit, short enough for one line. */
 function studioValue(value: unknown): string {
   const clip = (line: string) => line.length > 80 ? `${line.slice(0, 79).trimEnd()}…` : line;
   if (typeof value === "string") return value.trim() ? `“${clip(value.trim().replace(/\s+/gu, " "))}”` : "empty";
   if (typeof value === "number" || typeof value === "boolean") return String(value);
   if (!value || typeof value !== "object" || Array.isArray(value)) return "";
-  // A new node or connection: its title and kind say what it is.
   const { title, kind, from, to } = value as Record<string, unknown>;
   if (typeof from === "string" && typeof to === "string") return `${from} to ${to}`;
   const name = typeof title === "string" && title.trim() ? title.trim() : "";

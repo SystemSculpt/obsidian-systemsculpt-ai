@@ -102,13 +102,7 @@ interface CommittedNamespaceState {
 const QUEUED_WORK_MUTEX_BACKOFF_MS = 75;
 const LIFECYCLE_REFRESH_COALESCE_MS = 1_000;
 const SIMILAR_RESULTS_CACHE_SIZE = 32;
-/**
- * A query's vector depends only on its text and the generation, which is
- * checked on every reuse. Similar Notes re-runs chat queries after index
- * runs, so the vector stays cached long enough to make those local scans.
- */
 const QUERY_VECTOR_TTL_MS = 15 * 60_000;
-/** Final Float32 scores at or below this are not similar enough to show. */
 const MIN_SIMILARITY = 0.1;
 const COMMITTED_NAMESPACE_STATE_KEY = "semantic-committed-namespace-v1";
 
@@ -120,11 +114,6 @@ type FileState = {
 };
 
 const FATAL_SUSPENSION_STATE_KEY = "semantic-fatal-suspension-v1";
-/**
- * Stored vectors are validated once per vector format, not at every launch:
- * the managed gateway validates what it writes. A restored portable index is
- * revalidated because its bytes come from outside this store (#343).
- */
 const VECTOR_VALIDATION_STATE_KEY = "semantic-vector-validation";
 const VECTOR_VALIDATION_VERSION = 1;
 type StoredVectorRepair = Awaited<ReturnType<EmbeddingsStorage["purgeCorruptedVectors"]>>;
@@ -159,12 +148,6 @@ function fatalManagedErrorMessage(code: ManagedEmbeddingsErrorCode): string {
   return "Managed embeddings are unavailable. Try again later.";
 }
 
-/**
- * Managed-only embeddings coordinator.
- *
- * Endpoint configuration, retries, cooldowns, and entitlement decisions do not
- * exist here. The plugin composition owner provides the managed index gateway.
- */
 export class EmbeddingsManager {
   private readonly storage: EmbeddingsStorage;
   private readonly gateway: ManagedEmbeddingsIndexAdapter;
@@ -172,9 +155,7 @@ export class EmbeddingsManager {
   private readonly processingMutex = new Mutex();
   private readonly failedFiles = new Map<string, FailedEmbeddingFile>();
   private readonly queryCache = new Map<string, { vector: Float32Array; namespace: string; expiresAt: number }>();
-  /** Managed query requests still running, by query text. */
   private readonly pendingQueries = new Map<string, Promise<Float32Array | null>>();
-  /** Recent Similar Notes answers, least recently used first. */
   private readonly similarCache = new Map<string, SearchResult[]>();
   private readonly lifecycle = new SemanticIndexLifecycle();
   private readonly workQueue: SemanticWorkQueue;
@@ -185,7 +166,6 @@ export class EmbeddingsManager {
   private processingSuspended = false;
   private fatalSuspensionCode: ManagedEmbeddingsErrorCode | null = null;
   private automaticRunQueued = false;
-  /** Namespace that is complete enough to query while another is written. */
   private searchNamespace: string | null = null;
   private fileWatchers: EventRef[] = [];
   private portableIndexFile: EmbeddingsIndexFile | null = null;
@@ -218,9 +198,7 @@ export class EmbeddingsManager {
     if (!this.initializationPromise) {
       this.initializationPromise = this.initializeStorage().catch((error: unknown) => {
         const blocked = error instanceof EmbeddingsStorageBlockedError;
-        // The older connection can still go away (garbage collection); the next caller tries again.
         if (blocked) this.initializationPromise = null;
-        // Otherwise every status surface would say "Starting" until Obsidian restarts.
         this.lifecycle.update({
           phase: "error",
           ready: false,
@@ -237,8 +215,6 @@ export class EmbeddingsManager {
     }
     await this.initializationPromise;
     if (this.plugin.settings.embeddingsEnabled) {
-      // Stored root revisions are the local freshness snapshot. An unchanged
-      // vault needs neither a metadata request nor another indexing pass.
       const storedPaths = new Set(this.storage.getDistinctPaths());
       const needsReconciliation = this.eligibleFiles().some((file) => {
         const queued = this.workQueue.get(file.path);
@@ -249,7 +225,6 @@ export class EmbeddingsManager {
         this.requestAutomaticProcessing();
       } else {
         await this.reconcilePortableIndexFormat();
-        // A persisted file event can be newer even when its mtime is unchanged.
         if (this.workQueue.size > 0) this.scheduleQueuedWork();
       }
     }
@@ -323,8 +298,6 @@ export class EmbeddingsManager {
     if (this.processingSuspended || signal.aborted) {
       return { status: "aborted", processed: 0, message: "Embeddings processing is paused." };
     }
-    // A file mutation can acquire the mutex while metadata is in flight.
-    // Serialize behind it rather than discarding the reconciliation request.
     try {
       return await this.processingMutex.runExclusive(async () => {
       if (this.processingSuspended || signal.aborted) {
@@ -339,9 +312,6 @@ export class EmbeddingsManager {
         currentPath: null,
         lastError: null,
       });
-      // Empty notes have nothing to index. Only a note that still had records
-      // changes the store; notes that are already absent must not count as a
-      // destructive change on every pass.
       const emptyFiles = eligibleFiles.filter((file) => this.isLocallyEmpty(file));
       let emptiedRecords = 0;
       if (emptyFiles.length > 0) {
@@ -397,10 +367,7 @@ export class EmbeddingsManager {
         && failedCount === 0
         && unfinishedCount === 0;
       if (completedCleanly) await this.commitSearchNamespaceIfComplete();
-      // A single failed note must not keep every older generation alive.
       const pruned = await this.pruneSupersededNamespaces();
-      // A failed note left its stored records untouched, so only real removals
-      // are destructive; new vectors ride the coalesced checkpoint.
       if (emptiedRecords > 0 || pruned > 0) {
         this.markPortableIndexDestructive();
       } else if (this.countReembedded(result) > 0) {
@@ -487,28 +454,15 @@ export class EmbeddingsManager {
     return null;
   }
 
-  /**
-   * One managed request per query text, shared by every search waiting for
-   * it. A cancelled search only stops waiting: the transport cannot stop the
-   * request, so it finishes and its vector is kept for the next search. The
-   * server refuses an identical query while the first is still running, which
-   * a pause, a typed space and another pause would otherwise send.
-   */
   private requestQueryVector(prepared: string): Promise<Float32Array | null> {
     const pending = this.pendingQueries.get(prepared);
     if (pending) return pending;
     const request = this.gateway.query(prepared).then((indexedQuery) => {
-      // With no launch-time metadata request for an unchanged vault, managed
-      // use discovers generation changes. Keep serving a compatible committed
-      // index while the new generation is prepared; never mix vector spaces.
       const namespace = this.getSearchNamespace();
       if (this.plugin.settings.embeddingsEnabled && indexedQuery.generation.indexNamespace !== namespace) {
         this.gateway.activeGeneration = indexedQuery.generation;
         this.requestAutomaticProcessing();
       }
-      // A newly-written namespace is not searchable until the full eligible
-      // corpus has committed. An older schema remains queryable only when it
-      // shares the exact generation id and vector dimensions.
       if (!namespace || !this.queryCompatibleWithNamespace(indexedQuery.generation, namespace)) return null;
       this.rememberQuery(`${namespace}:${this.hashQuery(prepared)}`, indexedQuery.vector, namespace);
       this.refreshLifecycle({ generation: this.currentGenerationSnapshot() });
@@ -517,12 +471,10 @@ export class EmbeddingsManager {
       this.pendingQueries.delete(prepared);
     });
     this.pendingQueries.set(prepared, request);
-    // Every search waiting for it may have been cancelled by the time it fails.
     request.catch(() => undefined);
     return request;
   }
 
-  /** Resolves null as soon as `signal` aborts, leaving `work` to finish on its own. */
   private untilAborted<T>(work: Promise<T>, signal?: AbortSignal): Promise<T | null> {
     if (!signal) return work;
     if (signal.aborted) return Promise.resolve(null);
@@ -541,8 +493,6 @@ export class EmbeddingsManager {
     if (!namespace) return [];
     const sourceFile = this.app.vault.getAbstractFileByPath(filePath);
     if (!(sourceFile instanceof TFile) || !this.isFileReadyInNamespace(sourceFile, namespace)) return [];
-    // Same note, same stored revision, same index: same answer. Revisiting a
-    // note, or re-rendering after unrelated events, needs no search.
     const root = this.storage.getVectorSync(buildVectorId(namespace, filePath, 0));
     const cacheKey = [namespace, filePath, root?.metadata.mtime ?? 0, this.getIndexRevision(), limit].join("\u0000");
     const cached = this.similarCache.get(cacheKey);
@@ -578,10 +528,6 @@ export class EmbeddingsManager {
     return results.map((result) => ({ ...result, metadata: { ...result.metadata } }));
   }
 
-  /**
-   * Changes whenever stored vectors change in a way search results can see.
-   * Callers key caches on it (Similar Notes results, the search indicator).
-   */
   public getIndexRevision(): number {
     return this.storage.getRevision();
   }
@@ -676,9 +622,6 @@ export class EmbeddingsManager {
       return { ...base, state: "missing", ready: false, indexedAt: null };
     }
     const state = this.evaluateFileProcessingState(abstract);
-    // A queued file event is newer work even when the filesystem reports the
-    // same coarse mtime as the stored root. Do not surface it as ready until
-    // that exact queue revision settles.
     if (queued) {
       return { ...base, state: "pending", ready: false, indexedAt: state.lastEmbedded ?? null };
     }
@@ -746,11 +689,6 @@ export class EmbeddingsManager {
     return this.processingSuspended;
   }
 
-  /**
-   * Every settings save lands here. Only a change that affects which notes are
-   * indexed (enabling, or the exclusion rules) may start a vault pass; license
-   * checks, backups and unrelated toggles must not rescan the vault.
-   */
   public syncFromSettings(): void {
     const previous = this.config;
     const wasEnabled = this.enabledAtLastSync;
@@ -831,7 +769,7 @@ export class EmbeddingsManager {
     this.clearWorkTimer();
     this.clearLifecycleRefresh();
     for (const ref of this.fileWatchers) {
-      try { this.app.vault.offref(ref); } catch { /* Obsidian may already have detached it. */ }
+      try { this.app.vault.offref(ref); } catch {}
     }
     this.fileWatchers = [];
     window.removeEventListener?.("online", this.onHostOnline);
@@ -839,7 +777,6 @@ export class EmbeddingsManager {
     this.portableCheckpoint?.cancel();
     this.queryCache.clear();
     this.similarCache.clear();
-    // Closing lets the next build an in-app update loads upgrade the database.
     this.storage.close();
     this.lifecycle.clearListeners();
   }
@@ -857,8 +794,6 @@ export class EmbeddingsManager {
       .catch((error) => this.reportLifecycleFailure(error))
       .finally(() => {
         this.automaticRunQueued = false;
-        // Drain file events after the vault pass, not while its metadata
-        // request is in flight and has not acquired the mutex yet.
         this.scheduleQueuedWork();
       });
   }
@@ -912,7 +847,6 @@ export class EmbeddingsManager {
             if (path.startsWith(prefix)) this.failedFiles.delete(path);
           }
         }
-        // Deleting an unindexed file (an image, a canvas) changes nothing.
         if (removed) this.markPortableIndexDestructive();
         this.refreshLifecycle({ phase: "idle", currentPath: null });
       }).catch(() => undefined);
@@ -923,7 +857,6 @@ export class EmbeddingsManager {
     if (!this.plugin.settings.embeddingsEnabled) return;
     void this.workQueue.enqueue(file.path, reason, this.sourceMtime(file))
       .then(() => {
-        // Show the queued edit at once; the full vault recount is coalesced.
         if (this.initialized && this.workQueue.size > this.lifecycle.getSnapshot().pending) {
           this.lifecycle.update({ pending: this.workQueue.size });
         }
@@ -933,10 +866,6 @@ export class EmbeddingsManager {
       .catch(() => undefined);
   }
 
-  /**
-   * File events arrive with every autosave. Recounting the whole vault for
-   * each one is O(notes), so coalesce them into one trailing refresh.
-   */
   private scheduleLifecycleRefresh(): void {
     if (this.lifecycleRefreshTimer !== null) return;
     this.lifecycleRefreshTimer = window.setTimeout(() => {
@@ -950,7 +879,6 @@ export class EmbeddingsManager {
     this.lifecycleRefreshTimer = null;
   }
 
-  /** Paths whose content was re-embedded, as opposed to reused unchanged. */
   private countReembedded(result: ProcessingResult): number {
     return result.completedPaths.length - (result.reusedPaths?.length ?? 0);
   }
@@ -966,8 +894,6 @@ export class EmbeddingsManager {
     const delay = Math.max(
       minimumDelayMs,
       contentionBackoff,
-      // setTimeout accepts at most a signed 32-bit delay; the durable due time
-      // remains authoritative when a server asks us to wait longer.
       Math.max(0, Math.min(2_147_483_647, next.readyAt - now)),
     );
     const dueAt = now + delay;
@@ -1022,9 +948,6 @@ export class EmbeddingsManager {
           this.failedFiles.delete(item.path);
           continue;
         }
-        // Any queued claim can represent new bytes with an unchanged mtime,
-        // including a failed edit restored as "retry". The processor hashes
-        // the source and reuses a matching stored vector without an upload.
         files.push(abstract);
         workClaims.set(item.path, item);
       }
@@ -1104,8 +1027,6 @@ export class EmbeddingsManager {
             : null,
       });
     });
-    // Indexing a queued edit can discover a new server generation too. Rebuild
-    // the remaining corpus only after releasing the queue's processing mutex.
     const namespace = this.gateway.activeGeneration?.indexNamespace;
     if (processed && namespace && namespace !== this.searchNamespace) {
       this.requestAutomaticProcessing();
@@ -1126,7 +1047,6 @@ export class EmbeddingsManager {
     try {
       balance = await this.plugin.aiService.credits.readBalance();
     } catch {
-      // The managed route remains authoritative when balance lookup is unavailable.
       return;
     }
     const available = balance.availableUnreserved ?? balance.totalRemaining;
@@ -1140,11 +1060,6 @@ export class EmbeddingsManager {
     );
   }
 
-  /**
-   * A note edited while its request was in flight is newer work, not a
-   * failure: queue it again (the edit's own event usually already has) and
-   * leave it out of failure accounting. Returns the genuinely failed paths.
-   */
   private async requeueChangedSources(
     result: ProcessingResult,
     workClaims: ReadonlyMap<string, SemanticWorkItem>,
@@ -1243,8 +1158,6 @@ export class EmbeddingsManager {
       }
       unclaimed.push({ path: file.path, sourceMtime });
     }
-    // One durable write for the whole batch: a full reindex used to rewrite
-    // the entire queue once per file.
     const enqueued = await this.workQueue.enqueueManyImmediate(unclaimed, reason);
     for (const [path, claim] of enqueued) claims.set(path, claim);
     return claims;
@@ -1359,8 +1272,6 @@ export class EmbeddingsManager {
     this.searchNamespace = searchNamespace;
     const current = await this.compactStoredGenerations(searchNamespace ?? inferred) ?? inferred;
 
-    // The indexing generation may be partial; it is never queryable until the
-    // durable commit above exists (or full corpus coverage was revalidated).
     const namespace = current && isManagedNamespace(current)
       ? current
       : searchNamespace ?? candidates[0] ?? null;
@@ -1375,13 +1286,6 @@ export class EmbeddingsManager {
     };
   }
 
-  /**
-   * Existing vaults can hold every generation they ever used (#324). On load
-   * the published generation is not known yet, so keep the committed one and
-   * the most recently written one (where a server generation bump sends every
-   * new note). Returns the most complete surviving generation when anything
-   * was removed, so the indexing identity never names a deleted generation.
-   */
   private async compactStoredGenerations(committed: string | null): Promise<string | null> {
     const latest = this.storage.peekLatestManagedNamespace();
     try {
@@ -1390,7 +1294,6 @@ export class EmbeddingsManager {
       this.markPortableIndexChanged();
       return this.storage.peekCurrentManagedNamespace();
     } catch {
-      // Compaction is an optimization; the next completed run retries it.
       return null;
     }
   }
@@ -1526,7 +1429,6 @@ export class EmbeddingsManager {
     return this.exclusions().isExcluded(path);
   }
 
-  /** Shared vault exclusion rules, compiled once per settings revision. */
   private exclusions(): VaultExclusions {
     return resolveVaultExclusions({
       exclusions: this.config.exclusions,
@@ -1552,13 +1454,6 @@ export class EmbeddingsManager {
     });
   }
 
-  /**
-   * Keep only the committed (searchable) generation and the in-progress one.
-   * Anything else is a superseded generation or a pre-managed provider
-   * namespace that can never be queried again (#324). After a run the
-   * published generation is known, so the in-progress generation is exactly
-   * the indexing namespace; at load it is the most recently written one.
-   */
   private async pruneSupersededNamespaces(
     candidates: ReadonlyArray<string | null> = this.liveGenerationCandidates(),
     options: { verifyStore?: boolean } = {},
@@ -1566,8 +1461,6 @@ export class EmbeddingsManager {
     const keep = new Set(candidates.filter((namespace): namespace is string => (
       Boolean(namespace && isManagedNamespace(namespace))
     )));
-    // Cached roots name every namespace a finished run can leave behind, so
-    // routine runs skip the store walk when nothing outside `keep` remains.
     if (
       !options.verifyStore
       && this.storage.listRootNamespaces().every((namespace) => (
@@ -1576,15 +1469,9 @@ export class EmbeddingsManager {
     ) {
       return 0;
     }
-    // With no trusted generation yet, drop only namespaces that are not managed.
     return this.storage.retainNamespaces(keep.size > 0 ? keep : null);
   }
 
-  /**
-   * The committed generation plus every stored generation the server still
-   * publishes. The indexing identity can lag behind a generation bump until the
-   * first note of the run is written, so published-generation roots count too.
-   */
   private liveGenerationCandidates(): Array<string | null> {
     const candidates = [this.getSearchNamespace(), this.getIndexingNamespace()];
     if (this.gateway.metadata?.generation) {
@@ -1595,12 +1482,6 @@ export class EmbeddingsManager {
     return candidates;
   }
 
-  /**
-   * Score queries against the generation's packed in-memory matrix, deciding
-   * eligibility once per note, then rescore the few winners in Float32 from
-   * their stored records. The matrix is built on first use and kept current
-   * by storage, so a query no longer streams the whole store.
-   */
   private async searchIndexedNamespace(
     namespace: string,
     queries: Float32Array[],
@@ -1755,15 +1636,10 @@ export class EmbeddingsManager {
         isRestorable: this.restorablePathFilter(),
       })).restored === true;
     } catch {
-      return false; /* best effort */
+      return false;
     }
   }
 
-  /**
-   * A snapshot can hold notes this vault has since deleted or now excludes;
-   * restoring them would bring them back. Checks existence only once the
-   * vault reports its notes, so a vault still loading does not drop everything.
-   */
   private restorablePathFilter(): (path: string) => boolean {
     const exclusions = this.exclusions();
     const vaultListed = this.app.vault.getMarkdownFiles().length > 0;
@@ -1794,9 +1670,6 @@ export class EmbeddingsManager {
       file,
       committedNamespace: () => this.getSearchNamespace(),
       onError: (_error, destructive) => {
-        // An ordinary snapshot write failure is harmless: IndexedDB stays
-        // authoritative and the next change retries. A failed removal write
-        // deleted the snapshot, which the user should know about.
         if (!destructive) return;
         this.refreshLifecycle({
           phase: "error",
@@ -1810,27 +1683,20 @@ export class EmbeddingsManager {
     return this.portableCheckpoint;
   }
 
-  /** New vectors: coalesced into a later snapshot write. */
   private markPortableIndexChanged(): void {
     this.getPortableCheckpoint()?.markChanged();
   }
 
   private async flushPortableIndex(): Promise<void> {
-    try { await this.getPortableCheckpoint()?.flush(); } catch { /* local index remains authoritative */ }
+    try { await this.getPortableCheckpoint()?.flush(); } catch {}
   }
 
-  /** Records were removed: the snapshot is rewritten after a short quiet period. */
   private markPortableIndexDestructive(): void {
     this.getPortableCheckpoint()?.markDestructive();
   }
 
-  /**
-   * After a vault pass, schedule the one-time rewrite of an older release's
-   * single-file snapshot, or of shards missing from disk. A current snapshot
-   * costs a stat and a directory listing, and no write.
-   */
   private async reconcilePortableIndexFormat(): Promise<void> {
-    try { await this.getPortableCheckpoint()?.reconcileFormat(); } catch { /* retried after the next pass */ }
+    try { await this.getPortableCheckpoint()?.reconcileFormat(); } catch {}
   }
 
   private hydrateFailuresFromWorkQueue(): void {
@@ -1882,7 +1748,6 @@ export class EmbeddingsManager {
       });
       return;
     }
-    // Corrupt suspension state must fail closed until the user explicitly retries.
     this.processingSuspended = true;
     this.fatalSuspensionCode = "capability_unavailable";
     this.refreshLifecycle({
@@ -1964,7 +1829,6 @@ export class EmbeddingsManager {
       || this.isFileReadyInNamespace(file, namespace);
   }
 
-  /** Promote a generation only after every searchable note has a complete root record. */
   private async commitSearchNamespaceIfComplete(): Promise<boolean> {
     const namespace = this.gateway.activeGeneration?.indexNamespace;
     if (!namespace || !isManagedNamespace(namespace)) return false;
@@ -2001,11 +1865,6 @@ export class EmbeddingsManager {
     };
   }
 
-  /**
-   * Per-note progress during a run. The run's own counters are exact, so this
-   * skips the vault-wide stats walk that refreshLifecycle performs; the run's
-   * final refresh recomputes them.
-   */
   private refreshProgress(progress: ProcessingProgress): void {
     this.lifecycle.update({
       phase: "reconciling",

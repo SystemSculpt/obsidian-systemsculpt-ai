@@ -24,7 +24,6 @@ it("finishes a gesture when its window loses focus, flushing the last move once"
     expect(onFrame).toHaveBeenCalledTimes(1);
     expect(onFinish).toHaveBeenCalledTimes(1);
 
-    // Every listener is gone: a later pointerup or move does nothing.
     window.dispatchEvent(pointer("pointermove", 7));
     window.dispatchEvent(pointer("pointerup", 7));
     window.dispatchEvent(new Event("blur"));

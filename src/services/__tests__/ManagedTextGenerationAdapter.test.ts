@@ -113,7 +113,6 @@ describe("ManagedTextGenerationAdapter", () => {
         ],
       },
       signal: undefined,
-      // Generation runs inside this request; the JSON default would cut it off.
       timeoutMs: 10 * 60_000,
     });
   });

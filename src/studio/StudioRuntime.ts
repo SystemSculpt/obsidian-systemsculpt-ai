@@ -81,12 +81,6 @@ export class StudioRuntime {
   private readonly projectQueues = new Map<string, PendingRun[]>();
   private readonly activeProjects = new Set<string>();
   private readonly nodeResultCacheStore: StudioNodeResultCacheStore;
-  /**
-   * Per project: the transcription operations each published run recorded (a
-   * published run's events never change) and the operations whose cleanup
-   * succeeded, so a retry reads only runs it hasn't seen and sends only what
-   * is still pending.
-   */
   private readonly transcriptionCleanup = new Map<string, {
     runs: Map<string, StudioManagedOperationRef[]>;
     completed: Set<string>;
@@ -169,7 +163,6 @@ export class StudioRuntime {
       let found = cleanup.runs.get(run.runId);
       if (!found) {
         const read = await this.readPublishedTranscriptionOperations(projectPath, run.runId);
-        // A run whose events haven't arrived yet (e.g. still syncing) is read again next time.
         if (!read) continue;
         found = read;
         cleanup.runs.set(run.runId, found);
@@ -192,7 +185,6 @@ export class StudioRuntime {
     }
   }
 
-  /** Transcription operations a published run recorded; null when its events can't be read yet. */
   private async readPublishedTranscriptionOperations(
     projectPath: string,
     runId: string,
@@ -235,12 +227,6 @@ export class StudioRuntime {
     return [...operations.values()];
   }
 
-  /**
-   * The most recent output each node produced in a retained run. Covers
-   * projects whose never-cached nodes ran before every node's latest output
-   * was recorded in the cache: a generated image already on the canvas must
-   * feed a single-node run instead of being regenerated.
-   */
   private async recordedOutputsFromRuns(projectPath: string, nodeIds: Set<string>): Promise<Map<string, StudioNodeOutputMap>> {
     const found = new Map<string, StudioNodeOutputMap>();
     if (nodeIds.size === 0) return found;
@@ -251,7 +237,6 @@ export class StudioRuntime {
       const bytes = await this.projectStore.readSupportFile(projectPath, normalizePath(`${deriveStudioRunsDir(projectPath)}/${run.runId}/events.ndjson`));
       if (!bytes || bytes.byteLength > MAX_RECOVERY_EVENT_LOG_BYTES) continue;
       const lines = new TextDecoder().decode(bytes).split("\n");
-      // Newest event first: the last output a node produced in that run wins.
       for (let index = lines.length - 1; index >= 0; index -= 1) {
         if (!lines[index].trim()) continue;
         let event: { type?: unknown; nodeId?: unknown; outputs?: unknown };
@@ -285,7 +270,7 @@ export class StudioRuntime {
         if (!["run.started", "run.failed", "run.completed", "node.started", "node.progress", "node.cache_hit", "node.output", "node.failed"].includes(event.type)) continue;
         if (event.type.startsWith("node.") && !("nodeId" in event && typeof event.nodeId === "string")) continue;
         events.push(event);
-      } catch { /* A damaged history line must not hide intact outputs. */ }
+      } catch {}
     }
     return events;
   }
@@ -331,7 +316,6 @@ export class StudioRuntime {
               onEvent,
             });
           } catch (error) {
-            // Includes validation and local publication failures before a terminal event.
             this.runs.publish(normalizedPath, { type: "run.failed", runId, error: String(error instanceof Error ? error.message : error), at: nowIso() });
             this.runs.publish(normalizedPath, { type: "run.completed", runId, status: "failed", at: nowIso() });
             throw error;
@@ -548,10 +532,6 @@ export class StudioRuntime {
       }
     };
 
-    // Nodes that produce nothing because they are disabled, or because a
-    // disabled node starved one of their required inputs. Provided nodes are
-    // parked in the same "skipped" state but carry recorded outputs, so they
-    // are deliberately not tracked here.
     const skippedUpstream = new Set<string>();
 
     const skipNode = (nodeId: string): void => {
@@ -561,14 +541,6 @@ export class StudioRuntime {
       markDependentsReady(nodeId);
     };
 
-    /**
-     * The required input port, if any, whose every producer was skipped.
-     *
-     * A disabled node used to leave its downstream port simply absent from the
-     * input map, so the dependent ran on partial data: it either failed deep
-     * inside an adapter with an unrelated message, or produced output from an
-     * input the user had switched off. Skips propagate instead.
-     */
     const starvedRequiredPort = (nodeId: string): string | null => {
       const compiledNode = compiled.nodesById.get(nodeId);
       if (!compiledNode) return null;
@@ -581,9 +553,6 @@ export class StudioRuntime {
       return null;
     };
 
-    // Provided nodes never execute here: their latest recorded outputs stand
-    // in, exactly as they were produced last time. A missing record surfaces
-    // when a dependent starts, naming the node to run first.
     const unrecorded = new Set<string>();
     for (const nodeId of providedNodeIds) {
       if (!compiled.nodesById.has(nodeId)) continue;
@@ -607,7 +576,6 @@ export class StudioRuntime {
         assertStudioNodeHostAvailable(compiledNode.definition);
         const inputs = compiled.resolveInputs(nodeId, outputsByNode);
         const cachePolicy = compiledNode.definition.cachePolicy || "by_inputs";
-        // Every node records its latest outputs; only by-inputs nodes reuse them.
         const inputFingerprint = await buildNodeInputFingerprint(compiledNode.node, inputs);
 
         if (cachePolicy === "by_inputs" && !forceNodeIds.has(nodeId)) {
@@ -726,7 +694,6 @@ export class StudioRuntime {
             openVaultFileSource: async (vaultPath: string) => {
               permissions.assertFilesystemPath(vaultPath);
               const staged = stagedAssetBytesByProjectionPath.get(normalizePath(vaultPath));
-              // stageArrayBuffer owns an ArrayBuffer-backed copy of these bytes.
               if (staged) return createDeviceFileSource(new Blob([staged as Uint8Array<ArrayBuffer>]));
               const file = this.app.vault.getAbstractFileByPath(vaultPath);
               if (!(file instanceof TFile)) {
@@ -800,7 +767,6 @@ export class StudioRuntime {
                 );
               }
               permissions.assertFilesystemPath(normalized);
-              // Bounded process manifests/artifacts: read at most limit+1, even if a writer grows the file after stat.
               if (typeof maxBytes === "number") {
                 if (!Number.isSafeInteger(maxBytes) || maxBytes < 1 || maxBytes > 64 * 1024 * 1024) throw new Error("Invalid local file read limit.");
                 const handle = await desktop.fs.open(normalized, "r");
@@ -855,7 +821,6 @@ export class StudioRuntime {
               try {
                 await desktop.fs.unlink(normalized);
               } catch {
-                // Best effort cleanup.
               }
             },
             runCli: (request) => sandbox.runCli({ ...request, signal: request.signal || abortController.signal }),
@@ -993,14 +958,10 @@ export class StudioRuntime {
         try {
           await desktop!.fs.rm(tempRootDir, { recursive: true, force: true });
         } catch {
-          // Best effort cleanup.
         }
       }
     }
 
-    // The scheduler only exits with work outstanding when nothing was
-    // runnable — a dependency it can never satisfy. Reporting that as a
-    // success would hide a stuck graph behind a green run.
     if (fatalError === null) {
       const stalled = Array.from(state.entries())
         .filter(([, nodeState]) => nodeState === "pending" || nodeState === "running")
@@ -1042,7 +1003,6 @@ export class StudioRuntime {
       status: status === "success" ? "success" : "failed",
       at: nowIso(),
     };
-    // Save the terminal record with its assets, then announce that they are ready.
     persistedEvents.push(`${JSON.stringify(completedEvent)}\n`);
 
     const summary: StudioRunSummary = {

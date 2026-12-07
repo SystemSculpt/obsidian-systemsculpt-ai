@@ -2,14 +2,6 @@ import { App, normalizePath } from "obsidian";
 import { renderStudioAgentReferenceMarkdown } from './StudioProjectAgentContract';
 import { STUDIO_AGENT_DOCS_PATH } from './types';
 
-/**
- * Publishes the generated agent documentation for .systemsculpt files to the
- * vault. Project files carry only a pointer to this document, so it must
- * exist and match the running plugin's node registry; content is fully
- * derived, so a byte comparison decides whether a rewrite is needed. Best
- * effort by design: a vault that cannot be written must never block opening
- * or creating a project.
- */
 export class StudioAgentReferenceFile {
   private ensured = false;
 

@@ -1,4 +1,3 @@
-/** Lexical only: native-requested paths are never resolved through the filesystem. */
 export function normalizedNativePath(path: string): string {
   const slashPath = path.replace(/\\/gu, "/");
   const root = /^[A-Za-z]:\//u.exec(slashPath)?.[0]
@@ -13,7 +12,6 @@ export function normalizedNativePath(path: string): string {
   return root + segments.join("/");
 }
 
-// Windows drive letters are case-insensitive; preserve the requested spelling.
 export function comparableNativePath(value: string): string {
   return /^[A-Za-z]:/u.test(value) ? value[0].toLowerCase() + value.slice(1) : value;
 }
@@ -22,9 +20,7 @@ export function isAbsoluteNativePath(value: string): boolean {
   return /^(?:[/\\]|[A-Za-z]:[/\\])/u.test(value);
 }
 
-/** Resolve against the request cwd, but display relative only to Chat's vault roots. */
 export function nativeToolPath(path: string, workingDirectory: string, vaultRoot = workingDirectory, vaultRootAlias?: string, homeDirectory?: string): { displayPath: string; vaultPath: string | null } {
-  // Saved native activity has a portable root, not authority to read local files.
   if (vaultRoot === "." && !isAbsoluteNativePath(workingDirectory)
     && path && !path.includes("\0") && !/^~(?:\/|\\|$)/u.test(path)) {
     const relative = normalizedNativePath(isAbsoluteNativePath(path) ? path : `${workingDirectory}/${path}`);
@@ -52,13 +48,6 @@ export function nativeToolPath(path: string, workingDirectory: string, vaultRoot
 
 const NATIVE_ROOT_ONLY = /^(?:[A-Za-z]:\/|\/\/?)$/u;
 
-/**
- * Rewrite absolute directory prefixes in free text (native tool output,
- * commands, messages) to portable spellings, longest directory first. A prefix
- * matches only as a whole path: where a path can start, and followed by a
- * separator, a line break, a quote or the end of the text. A sibling such as
- * "Vault 2" never reads as "Vault", and a prefix inside another path stays.
- */
 export function nativePathPrefixRewriter(prefixes: Iterable<readonly [directory: string, replacement: string]>): (text: string) => string {
   const replacements = new Map<string, { directory: string; replacement: string }>();
   for (const [value, replacement] of prefixes) {

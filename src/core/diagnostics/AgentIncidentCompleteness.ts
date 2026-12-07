@@ -3,8 +3,6 @@ import { AGENT_INCIDENT_MISSING_FIELD_CODES } from "./AgentIncidentSchema";
 type EvidenceObject = Readonly<Record<string, unknown>>;
 export type AgentIncidentMissingFieldCode = typeof AGENT_INCIDENT_MISSING_FIELD_CODES[number];
 
-// Both capture and persistence validation derive completeness from this same
-// closed evidence policy. Inputs are already projected or schema-validated.
 export function deriveAgentIncidentMissingFields(input: {
   incident: EvidenceObject;
   correlation: EvidenceObject;

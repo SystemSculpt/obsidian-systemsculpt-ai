@@ -6,12 +6,6 @@ export type StudioActivityBadgeNote = Readonly<{
   title?: string;
 }>;
 
-/**
- * The uniform status row every node card carries: dot, phase word, progress,
- * detail, and an optional node note. It is always in the card's normal flow
- * and simply hides while idle, so run state can be patched in place without
- * re-rendering the card.
- */
 export function renderStudioActivityBadge(
   root: HTMLElement,
   options: { activity: StudioNodeActivity; note?: StudioActivityBadgeNote | null }
@@ -50,6 +44,5 @@ export function updateStudioActivityBadge(row: HTMLElement, activity: StudioNode
   const tooltip = activity.detail ? `${labelText}: ${activity.detail}` : labelText;
   row.title = tooltip;
   row.setAttribute("aria-label", tooltip);
-  // Settled work is visible in the content itself; only live and failed phases need words.
   row.hidden = isQuietActivityPhase(activity.phase) && !row.classList.contains("has-note");
 }

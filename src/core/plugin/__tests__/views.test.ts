@@ -11,7 +11,6 @@ import { PendingStudioView } from "../../../views/studio/PendingStudioView";
 import { AgentChatView } from "../../../views/chatview/AgentChatView";
 
 let mockStudioLoadError: Error | null = null;
-// The real view is exercised by the Studio view suites and the bundle tests.
 jest.mock("../../../views/studio/SystemSculptStudioView", () => {
   if (mockStudioLoadError) throw mockStudioLoadError;
   const { ItemView } = jest.requireActual("obsidian");
@@ -371,7 +370,6 @@ describe("ViewManager", () => {
 
   it("loads Studio again after a failed attempt", async () => {
     const { manager } = createFixture();
-    // Another test may already have evaluated the module in this registry.
     jest.resetModules();
     mockStudioLoadError = new Error("evaluation failed");
     try {

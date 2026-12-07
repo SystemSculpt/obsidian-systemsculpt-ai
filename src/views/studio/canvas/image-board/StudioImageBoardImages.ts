@@ -19,10 +19,6 @@ function readString(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
-/**
- * The node's own, unedited image as a project asset. A node that has run
- * already staged one; a node that has not is staged here from its source path.
- */
 export async function resolveStudioImageBoardBaseAsset(options: {
   app: App;
   node: StudioNodeInstance;
@@ -46,7 +42,6 @@ export async function resolveStudioImageBoardBaseAsset(options: {
   return options.storeAsset(bytes, mimeType);
 }
 
-/** Decoded images for one editing or preview surface, released together. */
 export class StudioImageBoardImageCache {
   private readonly pending = new Map<string, Promise<StudioImageBoardDecodedImage>>();
   private readonly ready = new Map<string, StudioImageBoardDecodedImage>();
@@ -54,7 +49,6 @@ export class StudioImageBoardImageCache {
 
   constructor(private readonly readAsset: StudioImageBoardAssetIo["readAsset"]) {}
 
-  /** Stacked images decoded so far, by asset path. */
   get images(): ReadonlyMap<string, StudioImageBoardImage> {
     return this.ready;
   }
@@ -79,12 +73,10 @@ export class StudioImageBoardImageCache {
         return image;
       });
     this.pending.set(asset.path, loading);
-    // A failed decode may succeed later, e.g. once a synced asset arrives.
     loading.catch(() => this.pending.delete(asset.path));
     return loading;
   }
 
-  /** Decodes every stacked image of a board; rejects if any one cannot be read. */
   async loadAll(board: StudioImageBoard): Promise<void> {
     const loading: Array<Promise<StudioImageBoardImage>> = [];
     for (const layer of board.layers) {

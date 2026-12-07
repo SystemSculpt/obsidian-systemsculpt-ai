@@ -33,7 +33,6 @@ export function getCurrentHostPreferredMicrophoneId(
     const stored = ownerWindow.localStorage.getItem(key);
     if (stored !== null) return normalizePreferredMicrophoneId(stored);
   } catch {
-    // Use the in-process copy below when device-local storage is unavailable.
   }
   return normalizePreferredMicrophoneId(memoryPreferences.get(key));
 }
@@ -51,15 +50,9 @@ export function setCurrentHostPreferredMicrophoneId(
   try {
     ownerWindow.localStorage.setItem(key, value);
   } catch {
-    // The in-process copy still keeps the selection stable for this session.
   }
 }
 
-/**
- * Seeds a migrated synced preference only when this device has never stored a
- * choice for the current host. An explicitly stored empty string means the
- * user selected Default microphone and must not be replaced by migration.
- */
 export function seedCurrentHostPreferredMicrophoneId(
   ownerWindow: Window,
   vaultIdentity: string,
@@ -81,7 +74,6 @@ export function seedCurrentHostPreferredMicrophoneId(
   try {
     ownerWindow.localStorage.setItem(key, value);
   } catch {
-    // The in-process copy preserves the migrated choice for this session.
   }
   return true;
 }

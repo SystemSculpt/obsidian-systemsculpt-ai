@@ -6,7 +6,7 @@ import type { LicenseValidationResult } from "../../services/LicenseService";
 export class LicenseManager {
   private plugin: SystemSculptPlugin;
   private pendingValidation: Promise<void> | null = null;
-  private static readonly VALIDATION_INTERVAL = 24 * 60 * 60 * 1000; // 24 hours
+  private static readonly VALIDATION_INTERVAL = 24 * 60 * 60 * 1000;
 
   constructor(plugin: SystemSculptPlugin, _app: App) {
     this.plugin = plugin;
@@ -14,19 +14,15 @@ export class LicenseManager {
 
   async initializeLicense(): Promise<void> {
     const licenseKey = this.plugin.settings.licenseKey?.trim();
-    const previousLicenseValidState = this.plugin.settings.licenseValid; // Cache state before validation
+    const previousLicenseValidState = this.plugin.settings.licenseValid;
 
     if (!licenseKey) {
-      // If there's no key, the license cannot be valid.
-      // Only update and notify if it was previously considered valid or was undefined.
       if (previousLicenseValidState === true) {
         await this.plugin.getSettingsManager().updateSettings({ licenseValid: false });
         new Notice("License key is empty. Premium features disabled.", 5000);
       } else if (typeof previousLicenseValidState === 'undefined') {
-        // Handles fresh installs or scenarios where the setting might not exist yet
         await this.plugin.getSettingsManager().updateSettings({ licenseValid: false });
       }
-      // If previousLicenseValidState was already false, no action needed.
       return;
     }
 
@@ -39,7 +35,6 @@ export class LicenseManager {
       return;
     }
 
-    // Run the heavy validation work asynchronously so startup can complete.
     this.scheduleDeferredValidation(previousLicenseValidState === true);
   }
 

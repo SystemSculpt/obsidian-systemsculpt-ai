@@ -4,12 +4,6 @@ import { join, relative } from "path";
 import { setClientPluginVersion, withClientIdentityHeaders } from "../../../services/api/clientIdentity";
 import { API_BASE_URL } from "../../../constants/api";
 
-/**
- * analytics/events.json is the plugin's single analytics catalog (T-4689).
- * The plugin sends no client-side telemetry (Obsidian policy); every command
- * either names the server events its API calls produce or says why it is not
- * measured. A new command without an entry fails here.
- */
 const root = join(__dirname, "../../../..");
 
 type CatalogEvent = {

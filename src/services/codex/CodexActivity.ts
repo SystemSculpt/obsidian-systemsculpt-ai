@@ -4,7 +4,6 @@ import type { LocalAgentToolUpdate } from './LocalAgentChatSession';
 
 export const CODEX_ACTIVITY_KINDS = ['command', 'file', 'tool', 'plan', 'message'] as const;
 export type CodexActivity = { id: string; kind: typeof CODEX_ACTIVITY_KINDS[number]; title: string; detail: string; status: string; at: string };
-/** Public messages, plans and tool activity only. Reasoning internals are never projected. */
 export function codexActivity(method: string, params: CodexJson): CodexActivity | null {
   const at = new Date().toISOString();
   if (method === 'turn/plan/updated' && Array.isArray(params.plan)) return {
@@ -22,14 +21,12 @@ export function codexActivity(method: string, params: CodexJson): CodexActivity 
   return null;
 }
 
-/** Chat keeps exact public item inputs; Studio's bounded activity record remains unchanged. */
 export function codexToolActivity(activity: CodexActivity, item: CodexJson | undefined, workingDirectory: string): LocalAgentToolUpdate | null {
   if (!item || !['command', 'file', 'tool'].includes(activity.kind)) return null;
   const state = activity.status === 'declined' ? 'denied'
     : ['cancelled', 'interrupted'].includes(activity.status) ? 'cancelled'
     : ['failed', 'error'].includes(activity.status) || item.success === false || item.error != null || item.failure != null ? 'failed'
     : ['completed', 'succeeded'].includes(activity.status) ? 'succeeded' : 'running';
-  // A generated image arrives as base64 in result; Chat saves it to the vault instead of the transcript.
   const image = item.type === 'imageGeneration';
   const input = image ? Object.fromEntries(Object.entries(item).filter(([key]) => key !== 'result')) : item;
   const output = item.aggregatedOutput ?? (image ? undefined : item.result) ?? item.contentItems ?? item.error ?? item.failure;

@@ -33,12 +33,6 @@ import {
 } from "../../services/managed/ManagedJobObservation";
 
 const POLL_INTERVAL_MS = 2_000;
-/**
- * A job waiting for credits cannot progress until the user adds some, so it
- * is not polled on the server cadence. It is rechecked after a minute, then
- * at doubling intervals up to fifteen minutes, and at once when the user
- * returns to Obsidian, the host reconnects, or a balance read shows credits.
- */
 const AWAITING_FUNDS_FIRST_RECHECK_MS = 60_000;
 const AWAITING_FUNDS_MAX_RECHECK_MS = 15 * 60_000;
 
@@ -60,10 +54,6 @@ export interface AudioProcessorServiceOptions {
 export interface ProcessAudioOptions {
   signal: AbortSignal;
   onProgress?: (event: AudioProcessorProgressEvent) => void;
-  /**
-   * Set only when creating a new job. The server persists this value with the
-   * idempotent create operation, so resume paths continue by job ID.
-   */
   outputPreset?: AudioProcessorOutputPreset;
 }
 
@@ -179,9 +169,6 @@ export class AudioProcessorService {
             progress: 0.36,
             message: "Handing audio to the audio service…",
           });
-          // A completion request can succeed server-side even if its response
-          // is lost. From this point, active-job discovery is safer than
-          // cancelling work whose outcome is unknown.
           abortIncompleteUpload = false;
           job = await this.completeUploadWithRetry(
             created.job.id,
@@ -192,8 +179,6 @@ export class AudioProcessorService {
         } else {
           job = created.job;
         }
-        // Vault/device handles are no longer needed after upload completion
-        // (or an audio cache hit). Release them before hours-long server work.
         releaseAudio(uploadAudio);
         releaseOriginalAudio();
       }
@@ -224,11 +209,6 @@ export class AudioProcessorService {
     return await this.api.getActiveJobs(signal);
   }
 
-  /**
-   * Retrieves a separate artifact from a audio note's durable provenance.
-   * This intentionally does not depend on the completion panel or active-job
-   * discovery, so the command-palette actions keep working after a restart.
-   */
   async saveArtifactForJob(
     deliveryJobId: string,
     artifactJobId: string,
@@ -259,8 +239,6 @@ export class AudioProcessorService {
         ifUnchangedSince: job.updatedAt,
       });
       await this.clearUploadRecovery(job.id);
-      // A crash can leave a fully staged device source before its settings
-      // checkpoint is committed. Abort owns deterministic job cleanup too.
       await this.staging().cleanupForJob(job.id);
     } catch (error) {
       throw normalizeAudioProcessorError(error);
@@ -398,8 +376,6 @@ export class AudioProcessorService {
         recoverMovedFiles: true,
       });
     } finally {
-      // `source` is only created when additional bytes must be uploaded.
-      // Completed objects can finalize without reopening the local source.
       source?.release();
     }
   }
@@ -485,9 +461,6 @@ export class AudioProcessorService {
           return await this.api.completeUpload(jobId, parts, operationId, options.signal);
         } catch (error) {
           if (options.signal.aborted || !isRetryableManagedJobObservationError(error)) throw error;
-          // A lost response may mean the server already advanced the job.
-          // Reconcile before replaying, but never turn a permanent rejection
-          // into success or discard either request's Retry-After hint.
           retryAfterMs = (error as Partial<AudioProcessorApiError> | null)?.retryAfterMs;
           try {
             const observed = await this.api.getJob(jobId, options.signal);
@@ -592,11 +565,6 @@ export class AudioProcessorService {
     );
   }
 
-  /**
-   * Waits up to `milliseconds` for a job paused for credits, returning early
-   * when the user comes back to Obsidian, the host reconnects, or any balance
-   * read (the credits modal, settings, or a chat view) shows credits.
-   */
   private async waitForFunding(milliseconds: number, signal: AbortSignal): Promise<void> {
     const woken = new AbortController();
     const wake = (): void => woken.abort();
@@ -698,9 +666,6 @@ export class AudioProcessorService {
       transcript: { url: job.result.transcriptUrl, sha256: job.result.artifactManifest?.transcript.sha256 },
     }, options.signal);
 
-    // Delivery acknowledgement is intentionally after both Vault.create
-    // promises resolve. A partial local write remains recoverable and keeps
-    // the server result available for a later resume.
     await this.acknowledgeAfterLocalCommit(job.id, operationId, options.signal);
     const open = async (): Promise<void> => await this.openNote(files.note);
     let summarySave: Promise<AudioProcessorSavedArtifact> | null = null;

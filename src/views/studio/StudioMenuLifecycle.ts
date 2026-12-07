@@ -1,6 +1,5 @@
 import { cancelStudioAnimationFrame, getStudioOwnerDocument, getStudioOwnerWindow, requestStudioAnimationFrame } from "./StudioDomContext";
 
-/** Owns the visible lifetime of an anchored menu, including its owner-window resources. */
 export class StudioMenuLifecycle {
   private frame: number | null = null;
   private listenerWindow: Window | null = null;
@@ -57,7 +56,6 @@ export class StudioMenuLifecycle {
       this.viewportObserver = new Observer(() => {
         if (revision !== this.revision) return;
         const size = { width: viewport.clientWidth, height: viewport.clientHeight };
-        // Ignore the matching initial delivery, but not a resize before it arrives.
         const changed = size.width !== previousSize.width || size.height !== previousSize.height;
         previousSize = size;
         if (changed) this.onViewportResize();

@@ -3,7 +3,6 @@ import { normalizePath } from 'obsidian';
 type Reader = { read(path: string): Promise<string> };
 export type StudioEntryResolution = { path: string; raw: string; entryRaw?: string };
 
-/** A small, stable vault link may point at the view projection inside its authoring directory. */
 export async function resolveStudioEntry(adapter: Reader, projectPath: string): Promise<StudioEntryResolution> {
   const raw = await adapter.read(projectPath);
   let entry: unknown;

@@ -4,8 +4,6 @@ const decoder = new TextDecoder();
 function record(value: unknown): value is RecordValue { return value !== null && typeof value === "object" && !Array.isArray(value); }
 function timestamp(value: RecordValue): string { return String(value.finishedAt || value.updatedAt || value.startedAt || ""); }
 
-/** Run summaries and node caches are indexes over independently published
- * results. Combining them must not discard another producer's entries. */
 export function reconcileStudioSupportDocument(path: string, localBytes: Uint8Array, externalBytes: Uint8Array): Uint8Array | null {
   if (path !== "support/runs/index.json" && path !== "support/cache/node-results.json") return null;
   try {

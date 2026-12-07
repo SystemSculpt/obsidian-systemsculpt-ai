@@ -666,7 +666,6 @@ describe("AgentMutationJournal", () => {
       await journal.claim("conversation-new", "call-new", "move", {});
       expect(harness.adapter.list).not.toHaveBeenCalled();
 
-      // Detach waits only for queued receipt work, not for the cleanup.
       await journal.idle();
       expect(recordsIn(harness)).toHaveLength(2);
       await settle(journal);
@@ -684,7 +683,6 @@ describe("AgentMutationJournal", () => {
       expect(harness.adapter.list).not.toHaveBeenCalled();
     });
 
-    /** Report real modification times, which order receipts without reading them. */
     function withRealModificationTimes(harness: ReturnType<typeof adapterHarness>) {
       harness.adapter.stat.mockImplementation(async (path: string) => {
         const content = harness.file(path);
@@ -758,9 +756,6 @@ describe("AgentMutationJournal", () => {
       let stats = 0;
       harness.adapter.stat.mockImplementation(async (path: string) => {
         const result = await stat(path);
-        // After the age pass has looked at every receipt, and so after the
-        // trim picked its candidates, the oldest receipt is written again,
-        // as a replayed completion would.
         stats += 1;
         if (stats === 3) {
           const current = JSON.parse(harness.file(chosen)!);

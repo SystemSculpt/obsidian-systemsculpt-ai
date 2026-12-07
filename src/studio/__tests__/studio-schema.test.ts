@@ -124,10 +124,6 @@ describe("Studio schema", () => {
     corrupted.canvas.nodes[0].width = "abc";
     expect(parseStudioProject(JSON.stringify(corrupted)).graph.nodes[0].size).toBeUndefined();
 
-    // Width-only sizes are the PERSISTED contract for intrinsic-height kinds
-    // (text reflow, aspect-driven image/video cards) — regression guard: they
-    // were once dropped as "partial", silently resetting resized images back
-    // to the default width on the next load.
     corrupted.canvas.nodes[0].width = 320;
     delete corrupted.canvas.nodes[0].height;
     expect(parseStudioProject(JSON.stringify(corrupted)).graph.nodes[0].size).toEqual({
@@ -194,10 +190,8 @@ describe("Studio schema", () => {
     expect(parsed.graph.nodes.find((node) => node.id === "prompt")?.config.value).toBe(
       "Portrait of a fox in amber light"
     );
-    // Entry points are derived from graph structure at run time; v2 never persists them.
     expect(parsed.graph.entryNodeIds).toEqual([]);
 
-    // A text node has exactly one output port, so the from-side port may be omitted.
     const shorthand = JSON.parse(serialized);
     shorthand.canvas.edges = ["prompt -> image.prompt"];
     expect(parseStudioProject(JSON.stringify(shorthand)).graph.edges).toEqual(parsed.graph.edges);
@@ -223,13 +217,10 @@ describe("Studio schema", () => {
     });
     project.graph.entryNodeIds = ["deleted-node", "prompt"];
 
-    // The in-memory model doubles as a v1 document, which is where persisted
-    // entry IDs can still appear and need healing.
     const parsed = parseStudioProject(JSON.stringify(project));
     expect(parsed.schema).toBe(STUDIO_PROJECT_SCHEMA_V1);
     expect(parsed.graph.entryNodeIds).toEqual(["prompt"]);
 
-    // v2 never persists entry IDs, so stale ones cannot survive an upgrade.
     expect(parseStudioProject(serializeStudioProject(project)).graph.entryNodeIds).toEqual([]);
   });
 
@@ -250,7 +241,6 @@ describe("Studio schema", () => {
       "studio.text_output",
     ]);
 
-    // v2 is written in the current dialect, so the migration pass never rewrites it.
     const v2Document = JSON.parse(serializeStudioProject(migrated));
     v2Document.canvas.nodes[0].kind = "label";
     const v2Text = JSON.stringify(v2Document);

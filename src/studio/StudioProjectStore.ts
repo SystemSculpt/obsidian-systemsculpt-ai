@@ -9,11 +9,8 @@ import { reconcileStudioSupportDocument } from "./persistence/StudioSupportRecon
 import { StudioHybridClock } from "./document/StudioDocumentClock";
 import { studioDevice } from "./StudioDevice";
 
-/** Immutable media bytes stored under the project's support tree by content hash. */
 export type StudioAssetFile = { contentAddressedPath: string; bytes: Uint8Array };
-/** Any other support file addressed relative to the project's support tree. */
 export type StudioSupportFile = { supportRelativePath: string; bytes: Uint8Array };
-/** One completed run: its provenance, events, produced assets and the retained run index. */
 export type StudioRunPublication = {
   projectId: string;
   runId: string;
@@ -30,13 +27,11 @@ const encoder = new TextEncoder();
 const operations = new WeakMap<object, Map<string, Promise<unknown>>>();
 const clocks = new WeakMap<object, Map<string, StudioHybridClock>>();
 
-/** One authored file; media and execution records are stored separately. */
 export class StudioProjectStore {
   private readonly documents = new Map<string, StudioProjectDocument>();
   private readonly clock: StudioHybridClock;
   constructor(private readonly app: App, private readonly options: {
     onLegacyOriginalCopied?: (copy: StudioLegacyOriginalCopy) => void;
-    /** A merge of another writer's file kept or left out work the user should know about. */
     onMergeNotice?: (projectPath: string, message: string) => void;
     deviceId?: string;
     now?: () => number;
@@ -93,7 +88,6 @@ export class StudioProjectStore {
   getReadOnlyReason(path: string): string | undefined { return this.document(path).getReadOnlyReason(); }
   assertWritable(path: string): void { this.document(path).assertWritable(); }
   async loadProject(path: string, _options?: {forceReload?: boolean}): Promise<StudioProjectV1> { return (await this.document(path).refresh()).project; }
-  /** The file bytes as published, merge record included, so a watcher's event for them is recognized. */
   async readProjectRawText(path: string): Promise<string | null> { try { return await this.document(path).source(); } catch { return null; } }
   async readVisibleProjectRawText(path: string): Promise<string> { return (await resolveStudioEntry(this.app.vault.adapter, path)).raw; }
   async saveProject(path: string, project: StudioProjectV1, options?: {onBeforeProjectWrite?: (raw: string) => void; baseProject?: StudioProjectV1}): Promise<StudioProjectReconciliation> {
@@ -147,7 +141,6 @@ export class StudioProjectStore {
     const rootEnd = path.lastIndexOf(".systemsculpt-assets/");
     if (rootEnd <= 0) return null;
     const projectPath = `${path.slice(0, rootEnd)}.systemsculpt`;
-    // Sync may deliver a project before Obsidian indexes it. Neither case needs a vault-wide scan.
     if (!this.app.vault.getAbstractFileByPath(projectPath) && !await this.app.vault.adapter.exists(projectPath)) return null;
     return this.readSupportFile(projectPath, path);
   }
@@ -159,7 +152,6 @@ export class StudioProjectStore {
   private async write(path: string, bytes: Uint8Array, options?: {exclusive?: boolean}): Promise<void> {
     const parts = path.split("/"); parts.pop(); let current = "";
     for (const part of parts) { current = current ? `${current}/${part}` : part; if (!await this.app.vault.adapter.exists(current)) { try { await this.app.vault.adapter.mkdir(current); } catch (error) { if (!await this.app.vault.adapter.exists(current)) throw error; } } }
-    // Re-check immediately before publishing: a sync client may have created the destination meanwhile.
     if (options?.exclusive && await this.app.vault.adapter.exists(path)) throw new Error("A file appeared at the new Studio project path. Choose another name.");
     await this.app.vault.adapter.writeBinary(path, bytes.slice().buffer);
   }
@@ -204,10 +196,7 @@ export class StudioProjectStore {
     await this.write(this.supportPath(path, `runs/${run}/provenance.json`), command.provenanceDocument);
     await this.write(this.supportPath(path, `runs/${run}/events.ndjson`), command.eventsDocument);
     await this.mergeSupport(path, "cache/node-results.json", command.cacheDocument);
-    // Publish the index last. Orphan files after a crash do not claim a completed run.
     await this.mergeSupport(path, "runs/index.json", command.runIndexDocument);
-    // Do not infer blob ownership from local reachability. A graph, cache or run on
-    // another device may still reference an asset that arrived before its canvas.
     if (command.removeRunIds.length) {
       const indexPath = this.supportPath(path, "runs/index.json");
       await this.exclusive(indexPath, () => this.app.vault.adapter.process(indexPath, raw => {

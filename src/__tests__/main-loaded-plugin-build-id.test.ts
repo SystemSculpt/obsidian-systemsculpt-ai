@@ -83,7 +83,6 @@ describe("SystemSculptPlugin loaded plugin build identity", () => {
 
     (plugin as any).initializeAgentIncidentCoordinator();
     await Promise.resolve();
-    // Launch no longer reads or hashes the bundle; the first chat use does.
     expect(readBinary).not.toHaveBeenCalled();
     const cachedPromise = plugin.getLoadedPluginBuildId();
     expect(plugin.getLoadedPluginBuildId()).toBe(cachedPromise);
@@ -179,7 +178,6 @@ describe("SystemSculptPlugin loaded plugin build identity", () => {
     await expect(launch().getLoadedPluginBuildId()).resolves.toBe(buildId(installedBytes));
     expect(readBinary).toHaveBeenCalledTimes(1);
 
-    // Any change to the file's stat re-reads and re-hashes the new bytes.
     const updatedBytes = bytes("updated installed bundle, longer\n");
     readBinary.mockResolvedValue(updatedBytes);
     stat.mtime += 1_000;
@@ -207,13 +205,11 @@ describe("SystemSculptPlugin loaded plugin build identity", () => {
     await expect(launch().getLoadedPluginBuildId()).resolves.toBe(buildId(original));
     expect(readBinary).toHaveBeenCalledTimes(1);
 
-    // Same size and mtime, but the restore changed ctime: the new bytes are read.
     readBinary.mockResolvedValue(restored);
     stat.ctime = 200;
     await expect(launch().getLoadedPluginBuildId()).resolves.toBe(buildId(restored));
     expect(readBinary).toHaveBeenCalledTimes(2);
 
-    // A replaced file with an identical stat but a new inode is read too.
     readBinary.mockResolvedValue(original);
     stat.ino = 8;
     await expect(launch().getLoadedPluginBuildId()).resolves.toBe(buildId(original));

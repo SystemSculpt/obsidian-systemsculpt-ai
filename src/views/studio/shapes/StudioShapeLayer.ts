@@ -13,17 +13,9 @@ import {
 import { buildStudioShapeOutline } from "./StudioShapeOutline";
 import type { StudioCanvasGeometry, StudioCanvasLabelBinding } from "../canvas/StudioCanvasGeometry";
 
-/**
- * The diagram layer: shapes and visual arrows between canvas items. Node card
- * bounds anchor arrows without involving ports, execution links, or run state.
- *
- * Gestures move/resize the local copy live and commit once on release, so a
- * drag is one history entry instead of one per pointer frame.
- */
 
 const DRAG_ACTIVATION_PX = 3;
 
-/** Diagram half of the canvas selection; nodes are the other half. */
 export type StudioShapeSelection = {
   shapeIds: readonly string[];
   arrowIds: readonly string[];
@@ -35,7 +27,6 @@ export type StudioShapeTarget = { type: "shape" | "arrow"; id: string };
 
 export type StudioShapeRect = { x: number; y: number; width: number; height: number };
 
-/** One frame of a selection drag; `first` opens the history entry, `final` closes it. */
 export type StudioShapeDragPhase = { first: boolean; final: boolean; cancelled?: boolean };
 
 export type StudioShapeLayerOptions = {
@@ -50,10 +41,6 @@ export type StudioShapeLayerOptions = {
   geometry?: Pick<StudioCanvasGeometry, "registerArrowLabelElement">;
   onArrowGeometryChanged?: () => void;
   onSelect: (target: StudioShapeTarget, options: { additive: boolean }) => void;
-  /**
-   * A drag started on a shape. The delta applies to the whole canvas selection
-   * — the host moves the selected nodes with it, so one drag is one move.
-   */
   onMoveSelection: (delta: { x: number; y: number }, phase: StudioShapeDragPhase) => void;
   onResizeShape: (shapeId: string, rect: StudioShapeRect) => void;
   onLabelChange: (shapeId: string, label: string) => void;
@@ -61,16 +48,11 @@ export type StudioShapeLayerOptions = {
   onConnectShapes: (fromShapeId: string, toShapeId: string) => void;
 };
 
-/**
- * Imperative handle for drags that start outside the diagram: a node drag
- * nudges the selected shapes through this without a re-render.
- */
 export type StudioShapeLayerHandle = {
   el: HTMLElement;
   dispose?: () => void;
   startArrowGesture: (itemId: string, event: PointerEvent) => void;
   cancelArrowGesture: () => void;
-  /** Touched node/shape IDs coalesce until the next frame; omitted IDs reconcile everything immediately. */
   refreshArrows: (itemIds?: readonly string[]) => void;
   applyShapePositions: (
     positions: ReadonlyArray<{ shapeId: string; position: { x: number; y: number } }>
@@ -83,12 +65,10 @@ type ArrowElements = {
   hit: SVGPathElement;
   line: SVGPathElement;
   head: SVGPathElement;
-  /** HTML div at the arrow's midpoint; empty labels are hidden by CSS. */
   label: HTMLElement;
   labelBinding?: StudioCanvasLabelBinding;
 };
 
-/** A shape is drawn as its own SVG outline, so every kind gets a true border. */
 type ShapeElements = {
   root: HTMLElement;
   outline: SVGSVGElement;
@@ -99,7 +79,6 @@ type ShapeElements = {
 const RESIZE_CORNERS = ["nw", "ne", "sw", "se"] as const;
 type ResizeCorner = (typeof RESIZE_CORNERS)[number];
 
-/** Same additive chord the node graph's marquee uses, so one habit covers both. */
 function isAdditive(event: PointerEvent): boolean {
   return Boolean(event.shiftKey || event.metaKey || event.ctrlKey);
 }
@@ -118,7 +97,6 @@ export function renderStudioShapeLayer(options: StudioShapeLayerOptions): Studio
   arrowsLayer.setAttribute("class", "ss-studio-shape-arrows-layer");
   layerEl.appendChild(arrowsLayer);
 
-  // Working copy: gestures mutate this, never the project, until they commit.
   const shapesById = new Map<string, StudioShapeInstance>(
     currentDiagram.shapes.map((shape) => [
       shape.id,
@@ -248,7 +226,6 @@ export function renderStudioShapeLayer(options: StudioShapeLayerOptions): Studio
       elements.head.setAttribute("d", path.head);
       elements.label.style.left = `${path.mid.x}px`;
       elements.label.style.top = `${path.mid.y}px`;
-      // A drag redraws arrows mid-edit; never clobber the text being typed.
       if (!elements.label.classList.contains("is-editing")) {
         elements.label.textContent = arrow.label || "";
       }
@@ -266,7 +243,6 @@ export function renderStudioShapeLayer(options: StudioShapeLayerOptions): Studio
   const refreshArrows = (itemIds?: readonly string[]): void => {
     if (disposed) return;
     if (itemIds === undefined) {
-      // A document refresh can replace endpoints/IDs without changing counts.
       cancelArrowFrame();
       indexArrows();
       for (const arrowId of arrowElements.keys()) {
@@ -286,13 +262,11 @@ export function renderStudioShapeLayer(options: StudioShapeLayerOptions): Studio
       if (!disposed) renderArrows(ids);
     };
     if (typeof ownerWindow.requestAnimationFrame !== "function") { flush(); return; }
-    // Test/host adapters may invoke RAF synchronously.
     let synchronous = false;
     const id = ownerWindow.requestAnimationFrame(() => { synchronous = true; flush(); });
     if (!synchronous) arrowFrame = id;
   };
 
-  /** Moves the layer's own copy of the dragged shapes and redraws their arrows. */
   const translateShapes = (
     shapeIds: readonly string[],
     origins: Map<string, { x: number; y: number }>,
@@ -353,13 +327,11 @@ export function renderStudioShapeLayer(options: StudioShapeLayerOptions): Studio
       onFinish: () => finish(true),
       onCancel: () => finish(false),
     });
-    // Capture origins only after the previous gesture has restored its preview.
     if (!shapesById.has(shape.id)) {
       cancelMoveGesture();
       return;
     }
     const origin = graphPointFromClient(startEvent.clientX, startEvent.clientY);
-    // Dragging a member moves the whole selection; anything else moves alone.
     dragShapeIds = selection().shapeIds.includes(shape.id) ? [...selection().shapeIds] : [shape.id];
     for (const shapeId of dragShapeIds) {
       const dragged = shapesById.get(shapeId);
@@ -379,7 +351,6 @@ export function renderStudioShapeLayer(options: StudioShapeLayerOptions): Studio
       cancelResizeGesture = null;
       activeGestureShapeIds.delete(shape.id);
       if (!commit) {
-        // Refreshes received during the gesture deferred this shape and its handles.
         handle.update({
           diagram: currentDiagram,
           busy: currentBusy,
@@ -409,8 +380,6 @@ export function renderStudioShapeLayer(options: StudioShapeLayerOptions): Studio
       const height = clampStudioShapeHeight(startRect.height + (pullsUp ? -dy : dy));
       shape.size = { width, height };
       shape.position = {
-        // A corner that pulls left/up keeps the opposite edge pinned, so the
-        // clamped size — not the raw pointer delta — decides the new origin.
         x: Math.round(pullsLeft ? startRect.x + startRect.width - width : startRect.x),
         y: Math.round(pullsUp ? startRect.y + startRect.height - height : startRect.y),
       };
@@ -419,14 +388,12 @@ export function renderStudioShapeLayer(options: StudioShapeLayerOptions): Studio
     }
 
     cancelResizeGesture = startStudioPointerGesture({
-      // Handles are rebuilt during document refreshes; capture their stable root.
       element: shapeElements.get(shape.id)?.root ?? canvasEl,
       event: startEvent,
       onMove,
       onFinish: event => finish(event?.type === "pointerup"),
       onCancel: () => finish(false),
     });
-    // Superseding another gesture may restore or delete this working shape.
     if (!shapesById.has(shape.id)) {
       cancelResizeGesture();
       return;
@@ -525,8 +492,6 @@ export function renderStudioShapeLayer(options: StudioShapeLayerOptions): Studio
       });
     });
 
-    // Resize handles belong to a single shape: a group selection moves, it
-    // does not stretch.
     const singleSelected =
       selection().shapeIds.length === 1 && selection().arrowIds.length === 0 && selection().shapeIds.includes(shape.id);
     if (singleSelected && !currentBusy && currentActiveCanvasTool === "select") {
@@ -610,8 +575,6 @@ export function renderStudioShapeLayer(options: StudioShapeLayerOptions): Studio
         elements.root.classList.toggle("is-selected", selection().shapeIds.includes(shapeId));
         elements.root.querySelectorAll(".ss-studio-shape-handle").forEach(handle => handle.remove());
       }
-      // Selection handles are presentation only. Reusing the existing shape
-      // elements keeps pointer listeners and active gestures intact.
       if (!currentBusy && currentActiveCanvasTool === "select" && selection().shapeIds.length === 1 && selection().arrowIds.length === 0) {
         const shapeId = selection().shapeIds[0];
         const shape = shapesById.get(shapeId);
@@ -635,11 +598,6 @@ export function renderStudioShapeLayer(options: StudioShapeLayerOptions): Studio
   return handle;
 }
 
-/**
- * Drops the diagram selection visuals in place. Deselecting happens during a
- * pointerdown that another layer may still need (a node drag starting on its
- * card), so it must never re-render the canvas out from under that gesture.
- */
 export function clearStudioShapeSelectionVisuals(canvasEl: HTMLElement): void {
   canvasEl.querySelectorAll(".ss-studio-shape-handle").forEach((handle) => handle.remove());
   canvasEl
@@ -665,11 +623,6 @@ function createShapeOutlineElements(shapeEl: HTMLElement): ShapeElements {
   return { root: shapeEl, outline, body, detail };
 }
 
-/**
- * Arrows sharing the same two shapes fan apart. Grouping is by unordered pair,
- * so a round trip (A→B and B→A) separates instead of drawing the same pixels
- * twice with one head hidden under the other.
- */
 function resolveArrowFans(diagram: StudioDiagram): Map<string, StudioShapeArrowFan> {
   const groups = new Map<string, string[]>();
   for (const arrow of diagram.arrows) {
@@ -712,14 +665,12 @@ function createArrowElements(
   head.setAttribute("class", "ss-studio-shape-arrow-head");
   group.appendChild(head);
 
-  // The label is HTML, not SVG text, so it edits in place like a shape label.
   const label = htmlLayer.createDiv({ cls: "ss-studio-shape-arrow-label" });
   label.dataset.arrowId = arrowId;
 
   return { group, hit, line, head, label };
 }
 
-/** Visual arrows land anywhere on an item within this canvas, including its children. */
 function resolveItemIdAtPoint(canvasEl: HTMLElement, event: PointerEvent): string | null {
   const released = canvasEl.ownerDocument.elementFromPoint?.(event.clientX, event.clientY);
   const itemEl = released?.closest<HTMLElement>(".ss-studio-shape, .ss-studio-node-card");
@@ -727,7 +678,6 @@ function resolveItemIdAtPoint(canvasEl: HTMLElement, event: PointerEvent): strin
   return itemEl.dataset.shapeId || itemEl.dataset.nodeId || null;
 }
 
-/** jsdom has no innerText; normalize NBSP and CRLF so the model stays plain \n text. */
 function readStudioLabelText(labelEl: HTMLElement): string {
   const raw = labelEl.innerText ?? labelEl.textContent ?? "";
   return raw
@@ -748,12 +698,6 @@ function selectAllLabelText(labelEl: HTMLElement): void {
   selection.addRange(range);
 }
 
-/**
- * In-place multiline label editing, shared by shapes and arrows: the label
- * element itself becomes editable, so the text never moves or re-wraps between
- * viewing and typing. Plain Enter inserts a newline; Cmd/Ctrl+Enter or leaving
- * the field commits; Escape reverts.
- */
 function editStudioDiagramLabel(options: {
   labelEl: HTMLElement;
   initial: string;
@@ -769,8 +713,6 @@ function editStudioDiagramLabel(options: {
   try {
     labelEl.contentEditable = "plaintext-only";
   } catch {
-    // A host without plaintext-only rejects the assignment; rich mode still
-    // reads back as plain text through innerText.
     labelEl.contentEditable = "true";
   }
   labelEl.textContent = initial;
@@ -798,7 +740,6 @@ function editStudioDiagramLabel(options: {
   };
 
   function onKeyDown(event: KeyboardEvent): void {
-    // Canvas hotkeys (delete selection, tools) must never fire while typing.
     event.stopPropagation();
     if (event.key === "Escape") {
       event.preventDefault();
@@ -809,7 +750,6 @@ function editStudioDiagramLabel(options: {
       event.preventDefault();
       close(readStudioLabelText(labelEl));
     }
-    // Plain Enter falls through and inserts a newline.
   }
 
   function onBlur(): void {

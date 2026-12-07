@@ -62,7 +62,6 @@ export function durableFailedReceipt(message: ChatMessage): DurableFailedReceipt
   });
 }
 
-/** Plugin 6.18.0 could save a native failure for a message that never reached the agent, under the previous turn. */
 export function isOrphanNativeFailure(message: ChatMessage, turnId: string | null): boolean {
   return durableFailedReceipt(message)?.failureMessage !== undefined && message.message_id !== `${turnId}_assistant`;
 }
@@ -253,7 +252,6 @@ export function historicalToolPart(tool: ToolCall): AgentToolPart {
         : collectSuccessfulToolArtifactPaths(fn.name, tool.result?.data);
     }
   } catch {
-    // Malformed input is already represented by the durable failed tool state.
     input = fn?.arguments ?? {};
   }
   const state = historicalToolState(tool, success);

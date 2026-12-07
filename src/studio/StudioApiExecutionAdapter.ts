@@ -49,9 +49,6 @@ export class StudioApiExecutionAdapter implements StudioApiAdapter {
     const jobs = new ManagedJobClient(graph.transport);
     const mediaJobs = new ManagedMediaJobClient(graph.transport);
     this.recovery = graph.recovery;
-    // Video rides the negotiated media contract: frame stills upload through
-    // the image input prepare endpoint, admission is the plain license check,
-    // through the shared admission cache.
     this.videos = new ManagedVideoGenerationAdapter({
       availability: signal => getVideoGenerationAvailability(plugin, {}, signal),
       admission: signal => graph.admission.checkLicense(signal),
@@ -195,10 +192,6 @@ export class StudioApiExecutionAdapter implements StudioApiAdapter {
     };
   }
 
-  /**
-   * Returns null when the catalog is unreachable or the model is unknown;
-   * the raw request then goes through and the server stays the validator.
-   */
   private async findVideoModel(modelId: string, signal?: AbortSignal): Promise<ManagedVideoModel | null> {
     try {
       return (await getStudioMediaCatalogs(this.plugin).videos.load(signal)).models.find(model => model.id === modelId) ?? null;
@@ -240,9 +233,6 @@ export class StudioApiExecutionAdapter implements StudioApiAdapter {
       if (operation.capability === "image_generation") {
         await this.images.completeLocalCommit(operation.operationId, signal);
       } else if (operation.capability === "video_generation") {
-        // The runtime commits once the run's artifacts are persisted, so the
-        // clip was displayed and written by now; the delivery receipt records
-        // both before the server acknowledgment closes the record.
         await this.videos.markDisplayed(operation.operationId, signal);
         await this.videos.markVaultWriteCompleted(operation.operationId, signal);
         await this.videos.completeLocalCommit(operation.operationId, signal);

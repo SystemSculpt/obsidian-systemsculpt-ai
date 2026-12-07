@@ -15,7 +15,6 @@ export function resolveCodexApprovalMode(value?: string): CodexApprovalMode {
   return mode;
 }
 
-/** The installed app-server's native policies, not permission bypass. Settings leaves them untouched. */
 export function codexApprovalParameters(mode: CodexApprovalMode, workingDirectory: string) {
   if (mode === 'settings') return { thread: {}, turn: {} };
   const readOnly = mode === 'read-only';

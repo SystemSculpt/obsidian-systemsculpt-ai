@@ -399,7 +399,7 @@ describe("StudioProjectSessionController", () => {
     expect(service.reconcileProjectFile.mock.invocationCallOrder[0]).toBeLessThan(
       service.releaseProjectSession.mock.invocationCallOrder[0]
     );
-    expect(host.disposeTextNodeEditors).toHaveBeenCalledTimes(1); // close only
+    expect(host.disposeTextNodeEditors).toHaveBeenCalledTimes(1);
   });
 
   it("reconciles a valid project-file edit without disposing editors or reloading the view", async () => {

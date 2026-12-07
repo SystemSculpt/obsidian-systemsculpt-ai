@@ -53,7 +53,6 @@ function createPlugin(overrides: Record<string, unknown> = {}) {
   } as any;
 }
 
-/** License validation reads through the plugin's managed admission (#386). */
 function createLicenseService(plugin: any) {
   const transport = new HostedTransportAdapter({
     baseUrl: new URL(API_BASE_URL).origin,
@@ -186,7 +185,6 @@ describe("LicenseService website-owned validation", () => {
       isValid: true,
     });
 
-    // The request client applies no-store and the license header itself.
     const requestInput = request.mock.calls[0][0];
     expect(requestInput).toMatchObject({
       url: `${API_BASE_URL}/license/validate`,
@@ -329,7 +327,6 @@ describe("LicenseService website-owned validation", () => {
     await service.sharedAdmission.checkLicense();
     expect(request).toHaveBeenCalledTimes(1);
 
-    // Explicit validation always asks the server again.
     await service.validateLicenseDetailed();
     expect(request).toHaveBeenCalledTimes(2);
   });
