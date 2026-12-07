@@ -12,9 +12,6 @@ permissions:
   contents: read
 
 jobs:
-  # Obsidian installs the release files of HEAD manifest.json's version, and the daily release tool merges a
-  # version to main only after publishing it (Trellis T-6109). Announce a release on systemsculpt.com once
-  # main names it, so the plugin's update notice never offers an update Obsidian cannot install yet.
   main-names-release:
     if: ${{ github.event.release.draft == false && github.event.release.prerelease == false }}
     runs-on: ubuntu-latest
@@ -42,12 +39,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
         with:
           ref: ${{ github.event.release.tag_name }}
           fetch-depth: 0
 
-      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e
         with:
           node-version: "22.x"
           cache: npm
@@ -85,7 +82,7 @@ jobs:
           done
 
       - name: Attest exact published assets
-        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
         with:
           subject-path: |
             ${{ runner.temp }}/published-release/manifest.json
@@ -101,11 +98,11 @@ jobs:
     timeout-minutes: 5
     environment: production-release-metadata
     steps:
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
         with:
           ref: ${{ github.event.release.tag_name }}
 
-      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e
         with:
           node-version: "22.x"
 
