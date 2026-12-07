@@ -24,7 +24,7 @@ export type StudioNodeActivity = Readonly<{
   progress: number | null;
 }>;
 
-/** @internal Tests assert against this value. */
+/** @internal */
 export const IDLE_NODE_ACTIVITY: StudioNodeActivity = Object.freeze({
   phase: "idle",
   label: "Idle",

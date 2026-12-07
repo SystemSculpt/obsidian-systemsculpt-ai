@@ -55,10 +55,7 @@ export function readStudioProjectFile(raw: string, projectPath: string): {record
   return { record, project };
 }
 
-/**
- * An agent revision: the SHA-256 of the canonical document text.
- * @internal Unit-tested directly.
- */
+/** @internal */
 export async function studioDocumentRevision(text: string): Promise<string> {
   return sha256HexFromArrayBuffer(new TextEncoder().encode(text).buffer);
 }

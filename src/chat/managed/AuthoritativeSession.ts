@@ -54,16 +54,16 @@ export type AgentVisibleRunState =
 
 type AgentTerminal =
   AgentTerminalEvent["terminal"];
-/** @internal Test connection ports implement this command type. */
+/** @internal */
 export type AgentSubmitCommand =
   | ProtocolSubmitCommand
   | AgentRegenerateCommand;
-/** @internal Test connection ports implement this command type. */
+/** @internal */
 export type AgentToolResultCommand =
   ProtocolToolResultCommand;
-/** @internal Test connection ports implement this command type. */
+/** @internal */
 export type AgentApprovalCommand = ProtocolApprovalCommand;
-/** @internal Test connection ports implement this command type. */
+/** @internal */
 export type AgentCancelCommand = ProtocolCancelCommand;
 export type AgentCommandAckEvent = ProtocolCommandAckEvent;
 
@@ -118,7 +118,7 @@ type AgentSessionErrorCode =
   | "run_identity_mismatch"
   | "session_disposed";
 
-/** @internal Tests match this error class. */
+/** @internal */
 export class AgentSessionError extends Error {
   constructor(
     public readonly code: AgentSessionErrorCode,

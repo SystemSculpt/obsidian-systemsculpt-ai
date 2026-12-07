@@ -6,7 +6,7 @@ type ObsidianBasesYamlValidationResult =
 
 const UNRESOLVED_TAG_RE = /\bUnresolved tag:/;
 
-/** @internal Unit-tested directly. */
+/** @internal */
 export function validateObsidianBasesYaml(yamlText: string): ObsidianBasesYamlValidationResult {
   const src = String(yamlText ?? "");
   const doc = YAML.parseDocument(src);

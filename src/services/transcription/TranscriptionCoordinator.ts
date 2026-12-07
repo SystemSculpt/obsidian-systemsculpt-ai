@@ -38,7 +38,7 @@ const MIME_TYPES: Readonly<Record<string, string>> = Object.freeze({
   flac: "audio/flac",
 });
 
-/** @internal Tests assert against this value. */
+/** @internal */
 export const DESKTOP_TRANSCRIPTION_MAX_FILE_SIZE = MAX_FILE_SIZE;
 const MOBILE_TRANSCRIPTION_MAX_FILE_SIZE = MAX_FILE_SIZE;
 

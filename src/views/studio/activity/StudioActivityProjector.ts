@@ -38,7 +38,7 @@ export type StudioActivityProjectionInput = Readonly<{
   isStaleAgentRun?: (runId: string) => boolean;
 }>;
 
-/** @internal Unit-tested directly. */
+/** @internal */
 export function portActivityKey(nodeId: string, direction: "in" | "out", portId: string): string {
   return `${nodeId}:${direction}:${portId}`;
 }

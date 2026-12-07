@@ -36,7 +36,7 @@ export interface TestDriverActionRequest {
   params?: Record<string, unknown>;
 }
 
-/** @internal scripts/e2e/driver-session.mjs types its cancel message with it. */
+/** @internal */
 export interface TestDriverActionCancel {
   type: "cancel";
   id: number;

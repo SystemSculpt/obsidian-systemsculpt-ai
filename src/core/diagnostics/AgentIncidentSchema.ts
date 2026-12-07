@@ -63,7 +63,7 @@ export function isAgentIncidentFailureMechanism(
   return typeof value === "string" && AGENT_INCIDENT_FAILURE_MECHANISM_SET.has(value);
 }
 
-/** @internal Tests assert against this value. */
+/** @internal */
 export const AGENT_INCIDENT_EXPORTED_FAILURE_CODES = Object.freeze([
   "agent_turn_failed",
   "approval_failed",

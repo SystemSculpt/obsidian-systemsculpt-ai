@@ -20,12 +20,7 @@ import {
 } from "../tools/LocalToolOutcome";
 import { HostedCreditsClient } from "./credits/HostedCreditsClient";
 
-/**
- * First-party tools often return an honest structured result instead of throwing.
- * Translate those resolved failures into the same ToolCallResult failure channel
- * used for thrown errors, while retaining the full result for agent recovery.
- * @internal Unit-tested directly.
- */
+/** @internal */
 export function normalizeLocalToolOutcome(
   data: unknown,
   canonicalName?: string,

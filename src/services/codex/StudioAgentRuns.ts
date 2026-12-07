@@ -27,20 +27,10 @@ type Callbacks = {
   templates: (projectPath: string) => Promise<{ id: string; title: string }[]>;
 };
 const MAX_ACTIVE = 8, MAX_PENDING = 100;
-/**
- * The presentation cache holds at most this many runs across projects. Paging
- * past it evicts the least recently changed runs that are not live, and the
- * board then says it shows only the newest runs.
- * @internal Tests assert against this value.
- */
+/** @internal */
 export const MAX_LOADED_AGENT_RUNS = 1000;
 const STATE_SAVE_DELAY_MS = 400, STREAM_SAVE_DELAY_MS = 5000;
-/**
- * An active run this machine isn't executing is shown as stale once its saved
- * record has gone this long without a change. Presentation only: runs this
- * machine executes have no time limit.
- * @internal Tests assert against this value.
- */
+/** @internal */
 export const STALE_AGENT_RUN_MS = 10 * 60_000;
 const tools: CodexJson[] = [
   {type: 'function', name: 'studio_read_document', description: 'Read this canvas and its revision for scoped concurrent edits. Use this and studio_edit_document instead of replacing the file.', inputSchema: {type: 'object', properties: {}, additionalProperties: false}},

@@ -8,7 +8,7 @@ import {
 } from "@codemirror/view";
 
 
-/** @internal Tests assert against this value. */
+/** @internal */
 export const STUDIO_TEXT_NODE_EMPTY_LINE_CLASS = "ss-studio-text-node-empty-line";
 const STUDIO_TEXT_NODE_EDITOR_SELECTOR = ".ss-studio-text-node-live-editor";
 

@@ -1,11 +1,4 @@
-/**
- * @jest-environment jsdom
- *
- * Mobile artifact smoke. The source policy test proves static compatibility;
- * this test evaluates and onloads the exact production bundle with every
- * desktop Node adapter made unavailable, then opens Studio through the host
- * interface Obsidian uses on phones and tablets.
- */
+/** @jest-environment jsdom */
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import {

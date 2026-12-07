@@ -9,7 +9,7 @@ import { createDefaultWorkflowEngineSettings } from "./types/workflows";
 import { CURRENT_SCHEMA_VERSION } from "./core/settings/migrations/schemaVersion";
 
 export { LogLevel };
-/** @internal Tests import ToolCall beside the other chat message types. */
+/** @internal */
 export type { ToolCall };
 
 export type {

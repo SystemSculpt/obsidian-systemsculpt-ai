@@ -32,10 +32,7 @@ export function claudeSessionPermissionUpdates(request: ClaudePermissionRequest)
   return request.permissionSuggestions?.filter(suggestion => !(suggestion.type === 'setMode' && ['bypassPermissions', 'dontAsk'].includes(String(suggestion.mode)))).map(suggestion => ({ ...suggestion, destination: 'session' })) ?? [];
 }
 
-/**
- * Claude Code 2.1.309's public PermissionResult / PermissionUpdate protocol. No settings writes.
- * @internal Unit-tested directly.
- */
+/** @internal */
 export function claudePermissionResponse(request: ClaudePermissionRequest, decision: ClaudePermissionDecision): Record<string, unknown> {
   const approved = typeof decision === 'boolean' ? decision : decision.approved;
   if (!approved) return { behavior: 'deny', message: 'The user declined this action in SystemSculpt.' };
@@ -46,7 +43,7 @@ export function claudePermissionResponse(request: ClaudePermissionRequest, decis
   return { behavior: 'allow', updatedInput, ...(updates?.length ? { updatedPermissions: updates } : {}) };
 }
 
-/** @internal Tests assert against this value. */
+/** @internal */
 export const CLAUDE_SIGN_IN_MESSAGE = 'Claude Code is not signed in. Open a terminal, run `claude`, then type /login. Send your message again after signing in.';
 const SESSION_PATTERN = /^[A-Za-z0-9][A-Za-z0-9-]{7,79}$/;
 const MAX_LINE = 16 * 1024 * 1024;
@@ -59,10 +56,7 @@ function rejectsAutoMode(message: string): boolean {
 }
 
 
-/**
- * Print mode with JSON streams on both ends; permission prompts come back to the plugin over stdio.
- * @internal Unit-tested directly.
- */
+/** @internal */
 export function claudeLaunchArgs(options: ClaudeExecutionOptions, sessionId?: string, withTools = false): string[] {
   const { model, permissionMode } = resolveClaudeOptions(options);
   if (sessionId !== undefined && !SESSION_PATTERN.test(sessionId)) throw new Error('Invalid saved Claude Code session identity.');

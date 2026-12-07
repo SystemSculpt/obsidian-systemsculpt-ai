@@ -24,7 +24,7 @@ export type DesktopProcess = Readonly<{
 declare const process: DesktopProcess | undefined;
 
 
-/** @internal Tests match this error class. */
+/** @internal */
 export class DesktopHostUnavailableError extends Error {
   constructor(capability: string) {
     super(`${capability} is available in Obsidian Desktop only.`);

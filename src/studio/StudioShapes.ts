@@ -34,7 +34,7 @@ export function createEmptyStudioDiagram(): StudioDiagram {
   return { shapes: [], arrows: [] };
 }
 
-/** @internal Unit-tested directly. */
+/** @internal */
 export function resolveStudioShapeKind(value: unknown): StudioShapeKind {
   const raw = String(value ?? "").trim();
   return STUDIO_SHAPE_KINDS.includes(raw as StudioShapeKind)

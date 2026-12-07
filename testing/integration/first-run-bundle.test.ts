@@ -1,16 +1,4 @@
-/**
- * @jest-environment jsdom
- *
- * A new user's first run through the exact production bundle: a fresh vault
- * with empty settings opens chat, signs up from chat's free-start offer in
- * the browser, and gets the first streamed answer; then each first-turn
- * failure a new account can hit. Only host edges are faked: one SystemSculpt
- * server behind Obsidian's requestUrl and window.fetch, the browser handoff,
- * an in-memory vault, and plugin storage. The bundle's own request client,
- * agent transport, account connection, chat storage, and views run unchanged.
- * The mock host has no Node `require`, so desktop finds neither Claude Code
- * nor Codex, as on a computer without them. Run `npm run build` first.
- */
+/** @jest-environment jsdom */
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";

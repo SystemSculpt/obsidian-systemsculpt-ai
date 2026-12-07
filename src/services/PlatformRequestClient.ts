@@ -31,12 +31,7 @@ export type PlatformResponseDeliveryMode =
   | "fetch_stream"
   | "request_url_buffered";
 
-/**
- * Obsidian's native request gateway may attempt TLS for a loopback HTTP URL.
- * Direct fetch is both the browser-native transport and the only correct local
- * development path for these exact loopback origins.
- * @internal Unit-tested directly.
- */
+/** @internal */
 export function isSafeLoopbackHttpUrl(value: string): boolean {
   try {
     const url = new URL(value);
@@ -84,11 +79,7 @@ export function platformTransferTimeoutMs(bytes: number): number {
     + Math.ceil((Math.max(0, bytes) * 1_000) / MIN_TRANSFER_BYTES_PER_SECOND);
 }
 
-/**
- * The client stopped waiting at its deadline. The server may still have
- * received and processed the request, exactly as after a dropped connection.
- * @internal Tests match this error class.
- */
+/** @internal */
 export class PlatformRequestTimeoutError extends Error {
   readonly name = "TimeoutError";
   readonly code = "request_timeout";

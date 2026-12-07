@@ -18,7 +18,7 @@ export type PhoneCapture = Readonly<{
   source: string;
 } & PhoneCaptureFormat>;
 
-/** @internal Tests type their fixtures with this. */
+/** @internal */
 export type PhoneCaptureSettings = Readonly<{
   licenseKey: string;
   enabled: boolean;
@@ -55,10 +55,7 @@ export const DEFAULT_PHONE_CAPTURE_FOLDER = "SystemSculpt/Inbox";
 export const DEFAULT_PHONE_MEETING_FOLDER = "SystemSculpt/Meetings";
 export const PHONE_CAPTURE_POLL_INTERVAL_MS = 5 * 60_000;
 export const PHONE_CAPTURE_MIN_SYNC_GAP_MS = 60_000;
-/**
- * Before the account has used the iOS app, background triggers ask about the link this often.
- * @internal Tests assert against this value.
- */
+/** @internal */
 export const PHONE_CAPTURE_LINK_CHECK_GAP_MS = 30 * 60_000;
 const PAGE_LIMIT = 50;
 const MAX_PAGES_PER_SYNC = 10;

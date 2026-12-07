@@ -103,7 +103,7 @@ export const THIN_AGENT_LIFECYCLE_PHASES = [
 
 export type AgentLifecyclePhase = typeof THIN_AGENT_LIFECYCLE_PHASES[number];
 
-/** @internal Tests assert against this value. */
+/** @internal */
 export const CREDITS_REFRESH_REASONS = [
   "view_open",
   "post_terminal",
@@ -114,7 +114,7 @@ export const CREDITS_REFRESH_REASONS = [
 
 export type CreditsRefreshReason = typeof CREDITS_REFRESH_REASONS[number];
 
-/** @internal Tests assert against this value. */
+/** @internal */
 export const HISTORY_SYNC_KINDS = [
   "before_send",
   "authoritative_prefix",

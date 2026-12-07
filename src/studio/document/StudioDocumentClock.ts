@@ -2,7 +2,7 @@ import type { StudioProjectEntities } from "./StudioProjectEntities";
 import { isStudioProseFieldPath, mergeStudioText } from "./StudioTextMerge";
 
 const WALL_DIGITS = 9, COUNTER_DIGITS = 4, MAX_COUNTER = 36 ** COUNTER_DIGITS - 1;
-/** @internal Tests assert against this value. */
+/** @internal */
 export const STUDIO_MERGE_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_TOMBSTONES = 1000, MAX_FUTURE_MS = 24 * 60 * 60 * 1000;
 const NESTED_FIELDS = new Set(["config", "nodes", "shapes"]);
@@ -11,7 +11,7 @@ const STAMP = "[0-9a-z]{13}[0-9a-z_-]{0,32}";
 const STAMP_PATTERN = new RegExp(`^${STAMP}$`);
 const FIELD_STAMP_PATTERN = new RegExp(`^${STAMP}(/${STAMP})?$`);
 
-/** @internal Unit-tested directly. */
+/** @internal */
 export function studioStamp(wall: number, counter = 0, device = ""): string {
   return `${Math.max(0, Math.floor(wall)).toString(36).padStart(WALL_DIGITS, "0")}${counter.toString(36).padStart(COUNTER_DIGITS, "0")}${device}`;
 }

@@ -44,11 +44,7 @@ export type StudioSelectionResizeResult = StudioSelectionGroupResizeResult & {
   patches: StudioSelectionResizePatchEntry[];
 };
 
-/**
- * Floor for the group scale factor: bounds shrink toward — but never
- * through — zero, so the transform can never invert or divide by zero.
- * @internal Tests assert against this value.
- */
+/** @internal */
 export const STUDIO_SELECTION_MIN_GROUP_SCALE = 0.05;
 
 function isFiniteRect(rect: StudioSelectionRect): boolean {
@@ -82,13 +78,7 @@ export function computeStudioSelectionBounds(
   return { left, top, width: right - left, height: bottom - top };
 }
 
-/**
- * New group bounds for a zone drag: the same anchoring rules as the
- * single-node frame — the edge opposite the dragged zone stays fixed.
- * Deltas are canvas-space (already zoom-compensated via
- * resolveStudioCanvasDelta).
- * @internal Unit-tested directly.
- */
+/** @internal */
 export function resolveStudioSelectionGroupResize(params: {
   zone: StudioGraphResizeZone;
   deltaX: number;

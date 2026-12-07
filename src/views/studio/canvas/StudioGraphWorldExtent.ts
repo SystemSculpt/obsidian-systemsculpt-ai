@@ -4,10 +4,7 @@ export type StudioWorldRect = Readonly<{ left: number; top: number; right: numbe
 export type StudioWorldExtent = Readonly<{ left: number; top: number; width: number; height: number }>;
 
 const STUDIO_WORLD_EXTENT_MAX_SIZE = 2_000_000;
-/**
- * Smallest chunk the extent grows by, so tiny viewports still get real room.
- * @internal Tests assert against this value.
- */
+/** @internal */
 export const STUDIO_WORLD_EXTENT_MIN_CHUNK = 1_200;
 
 function unionWorldRects(a: StudioWorldRect | null, b: StudioWorldRect | null): StudioWorldRect | null {
@@ -25,7 +22,7 @@ function padWorldRect(rect: StudioWorldRect, padX: number, padY: number): Studio
   return { left: rect.left - padX, top: rect.top - padY, right: rect.right + padX, bottom: rect.bottom + padY };
 }
 
-/** @internal Unit-tested directly. */
+/** @internal */
 export function worldExtentContains(extent: StudioWorldExtent, rect: StudioWorldRect): boolean {
   return (
     rect.left >= extent.left &&

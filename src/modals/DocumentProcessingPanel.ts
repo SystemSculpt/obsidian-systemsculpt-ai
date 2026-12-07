@@ -64,7 +64,7 @@ interface DocumentProcessingFailurePayload {
   file: TFile;
 }
 
-/** @internal Unit-tested directly. */
+/** @internal */
 export function describeDocumentProcessingFailure(error: unknown): string {
   const code = typeof error === "object" && error !== null && "code" in error
     ? String((error).code)

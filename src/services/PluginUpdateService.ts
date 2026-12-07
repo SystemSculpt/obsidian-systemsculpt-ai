@@ -32,10 +32,7 @@ export type PluginUpdateCheckResult =
 
 export type PluginReleaseFetch = Readonly<{ body: unknown; freshForMs?: number }>;
 
-/**
- * A failed release read; retryAfterMs carries the server's Retry-After.
- * @internal Tests match this error class.
- */
+/** @internal */
 export class PluginReleaseRequestError extends Error {
   constructor(message: string, public readonly retryAfterMs?: number) {
     super(message);
@@ -57,10 +54,7 @@ function boundedDelayMs(value: number | undefined): number {
   return Math.min(MAX_CHECK_DELAY_MS, Math.floor(value));
 }
 
-/**
- * Reads `max-age` from Cache-Control; `no-store`/`no-cache` give no hint.
- * @internal Unit-tested directly.
- */
+/** @internal */
 export function cacheControlMaxAgeMs(value: string | null): number | undefined {
   if (!value) return undefined;
   const directives = value.toLowerCase().split(",").map((part) => part.trim());
@@ -78,7 +72,7 @@ function hasExactKeys(record: Record<string, unknown>, expected: readonly string
   return actual.length === wanted.length && actual.every((key, index) => key === wanted[index]);
 }
 
-/** @internal Unit-tested directly. */
+/** @internal */
 export function parsePluginReleaseInfo(value: unknown): PluginReleaseInfo | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const record = value as Record<string, unknown>;

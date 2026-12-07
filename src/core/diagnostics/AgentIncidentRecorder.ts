@@ -68,7 +68,7 @@ export {
   AGENT_INCIDENT_MAX_TRANSPORT_SEGMENTS,
 } from "./AgentIncidentSchema";
 
-/** @internal Tests assert against this value. */
+/** @internal */
 export const AGENT_INCIDENT_MAX_ACTIVE_RUNS = 32;
 
 const AGENT_INCIDENT_TIMELINE_PREFIX_EVENTS = 16;

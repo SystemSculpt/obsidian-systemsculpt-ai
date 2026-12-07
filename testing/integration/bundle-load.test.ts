@@ -1,15 +1,4 @@
-/**
- * @jest-environment jsdom
- *
- * Built-bundle load smoke (issue #215). Loads the compiled `main.js` — the
- * exact artifact Obsidian ships — against the enriched host mock and proves
- * the plugin class loads, constructs, and survives onload with its core
- * surface registered. This is the artifact-level guard the unit suite cannot
- * provide: it catches broken externals, top-level require failures, and
- * onload regressions in bundled dependency code.
- *
- * Run `npm run build` first (npm run test:integration does this for you).
- */
+/** @jest-environment jsdom */
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";

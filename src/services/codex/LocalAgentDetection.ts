@@ -174,7 +174,7 @@ export function subscribeLocalAgentDetection(workingDirectory: string | undefine
   };
 }
 
-/** @internal Unit-tested directly. */
+/** @internal */
 export function invalidateLocalAgentDetection(): void {
   cachedDetections.clear();
 }

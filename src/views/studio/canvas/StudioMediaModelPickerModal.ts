@@ -41,23 +41,14 @@ function defaultVideoEstimate(model: ManagedVideoModel) {
   });
 }
 
-/**
- * Short price for a trigger chip or card heading.
- * @internal Unit-tested directly.
- */
+/** @internal */
 export function studioMediaModelPriceLabel(model: StudioMediaModelPickerModel): string {
   const estimate = defaultVideoEstimate(model);
   if (!estimate) return "Priced per job";
   return `~${credits(estimate.estimatedCredits)} credits · ${estimate.durationSeconds}s ${estimate.resolution}`;
 }
 
-/**
- * Comparable price in credits per output second at the model's default
- * selection (durations differ, so a per-clip number would make long-clip
- * models look expensive). Null when the server published no usable estimate;
- * those sort last under either order.
- * @internal Unit-tested directly.
- */
+/** @internal */
 export function studioMediaModelPriceKey(model: StudioMediaModelPickerModel): number | null {
   const estimate = defaultVideoEstimate(model);
   if (!estimate || !Number.isFinite(estimate.estimatedCredits) || estimate.estimatedCredits <= 0) return null;
@@ -70,7 +61,7 @@ function releasedAtMs(model: StudioMediaModelPickerModel): number | null {
   return Number.isNaN(parsed) ? null : parsed;
 }
 
-/** @internal Unit-tested directly. */
+/** @internal */
 export function sortStudioMediaModels(models: readonly StudioMediaModelPickerModel[], sort: StudioMediaModelSortKey): StudioMediaModelPickerModel[] {
   const list = [...models];
   if (sort === "recommended") return list;
@@ -90,7 +81,7 @@ export function sortStudioMediaModels(models: readonly StudioMediaModelPickerMod
   });
 }
 
-/** @internal Unit-tested directly. */
+/** @internal */
 export function filterStudioMediaModels(models: readonly StudioMediaModelPickerModel[], query: string): StudioMediaModelPickerModel[] {
   const normalized = query.trim().toLowerCase();
   if (!normalized) return [...models];
@@ -116,12 +107,7 @@ function releaseMonthLabel(key: string): string {
   return new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString(undefined, { month: "long", year: "numeric", timeZone: "UTC" });
 }
 
-/**
- * The release order is the only one where a heading means anything, so it is
- * the only one that gets sections. Favorites lead as their own section rather
- * than inside their month; a model appears exactly once.
- * @internal Unit-tested directly.
- */
+/** @internal */
 export function groupStudioMediaModels(models: readonly StudioMediaModelPickerModel[], sort: StudioMediaModelSortKey, favoriteIds: ReadonlySet<string>): StudioMediaModelGroup[] {
   if (sort !== "released") {
     const flat = pinFavoriteStudioMediaModels(models, favoriteIds);
@@ -162,10 +148,7 @@ function formatDurationRange(values: readonly number[]): string {
   return `${sorted[0]}–${sorted[sorted.length - 1]}s clips`;
 }
 
-/**
- * Capability tags: what the model takes first, then what it can produce.
- * @internal Unit-tested directly.
- */
+/** @internal */
 export function studioMediaModelTags(model: StudioMediaModelPickerModel): string[] {
   const tags = describeStudioMediaModelInputs(model);
   if (model.resolutions.length > 0) tags.push(model.resolutions.join(" · "));

@@ -2,12 +2,9 @@ import { MAX_BATCH_OPERATIONS } from "../../tools/vault/constants";
 import type { ChatMessage } from "../../types";
 import type { ToolCall, ToolCallResult } from "../../types/toolCalls";
 
-/** @internal Tests assert against this value. */
+/** @internal */
 export const DURABLE_TOOL_TEXT_LIMIT = 512;
-/**
- * Twice the most operations a vault batch tool accepts.
- * @internal Tests assert against this value.
- */
+/** @internal */
 export const DURABLE_TOOL_LIST_LIMIT = 2 * MAX_BATCH_OPERATIONS;
 const DURABLE_TOOL_DEPTH_LIMIT = 6;
 const OMITTED_VALUE = "[omitted]";

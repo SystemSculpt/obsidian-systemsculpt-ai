@@ -5,7 +5,7 @@ import { CREDITS_REQUIRED_MESSAGE } from "../../utils/errors";
 import { classifyManagedHttpError } from "./ManagedHttpError";
 import { throwIfManagedAborted } from "./ManagedAbort";
 
-/** @internal Tests assert against this value. */
+/** @internal */
 export const MANAGED_JOB_PROTOCOL = "managed-job-protocol-v1" as const;
 const DOCUMENT_DOWNLOAD_TIMEOUT_MS = 10 * 60_000;
 type MultipartJobCapability = Exclude<ManagedJobCapability, "image_generation">;
@@ -41,13 +41,13 @@ function jobFailureDetail(holder: unknown): { jobId: string | null; code: string
   return { jobId, code, message };
 }
 
-/** @internal Tests assert against this value. */
+/** @internal */
 export const MANAGED_JOB_OPERATION_STATUSES = {
   transcription: { create: ["uploading"], upload_complete: ["queued"], upload_abort: ["failed"], start: ["queued", "processing", "succeeded", "failed"], status: ["uploading", "queued", "processing", "succeeded", "failed", "expired"] },
   document_processing: { create: ["uploading"], upload_complete: ["queued"], upload_abort: ["failed"], start: ["queued", "processing", "completed", "failed"], status: ["uploading", "queued", "processing", "completed", "failed"] },
 } as const;
 
-/** @internal Tests assert against this value. */
+/** @internal */
 export const MANAGED_JOB_DESCRIPTORS: Record<MultipartJobCapability, { paths: Partial<Record<Operation, [string, string]>>; statuses: ManagedJobStatus[]; version: Operation[]; idempotent: Operation[] }> = {
   transcription: { paths: { create: ["POST", "/api/plugin/audio/transcriptions/jobs"], part_url: ["GET", "/api/plugin/audio/transcriptions/jobs/{jobId}/upload/part-url"], upload_complete: ["POST", "/api/plugin/audio/transcriptions/jobs/{jobId}/upload/complete"], upload_abort: ["POST", "/api/plugin/audio/transcriptions/jobs/{jobId}/upload/abort"], start: ["POST", "/api/plugin/audio/transcriptions/jobs/{jobId}/start"], status: ["GET", "/api/plugin/audio/transcriptions/jobs/{jobId}"] }, statuses: ["uploading", "queued", "processing", "succeeded", "failed", "expired"], version: ["create", "upload_complete", "start"], idempotent: ["create", "upload_complete", "start"] },
   document_processing: { paths: { create: ["POST", "/api/plugin/documents/jobs"], part_url: ["GET", "/api/plugin/documents/jobs/{documentId}/upload/part-url"], upload_complete: ["POST", "/api/plugin/documents/jobs/{documentId}/upload/complete"], upload_abort: ["POST", "/api/plugin/documents/jobs/{documentId}/upload/abort"], start: ["POST", "/api/plugin/documents/jobs/{documentId}/start"], status: ["GET", "/api/plugin/documents/{documentId}"], download: ["GET", "/api/plugin/documents/{documentId}/download"] }, statuses: ["uploading", "queued", "processing", "completed", "failed"], version: ["create", "upload_complete", "start"], idempotent: ["create", "upload_complete", "start"] },

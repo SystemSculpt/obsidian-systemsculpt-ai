@@ -7,17 +7,11 @@ import { isRecord } from '../../utils/jsonRecord';
 
 export type AgentRunPage = { records: StudioAgentRun[]; before: string | null; olderRemaining: number };
 
-/** @internal Unit-tested directly. */
+/** @internal */
 export const agentRunFolder = (projectPath: string): string => `${deriveStudioAssetsDir(projectPath)}/agent-runs`;
-/**
- * Records read when a board opens; older pages load on request.
- * @internal Tests assert against this value.
- */
+/** @internal */
 export const AGENT_RUN_PAGE_SIZE = 50;
-/**
- * On-disk retention mirrors the in-memory cap, plus an age limit. Live runs are never removed.
- * @internal Tests assert against this value.
- */
+/** @internal */
 export const AGENT_RUN_RETAINED_RECORDS = 1000;
 const AGENT_RUN_RETAINED_DAYS = 90;
 const RECORD_BATCH = 50;

@@ -103,11 +103,7 @@ function anchorPoint(
   return rayHit(outlinePolygon(shape), origin, direction) ?? boundingBoxHit(shape, origin, direction);
 }
 
-/**
- * Point where the ray from the shape's center toward `towards` leaves the
- * outline. Falls back to the center when the two points coincide.
- * @internal Unit-tested directly.
- */
+/** @internal */
 export function studioShapeBorderPoint(
   shape: StudioArrowAnchor,
   towards: LinkPoint

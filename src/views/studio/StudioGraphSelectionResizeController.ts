@@ -25,7 +25,7 @@ import {
 import { getStudioOwnerWindow } from "./StudioDomContext";
 import type { StudioCanvasGeometry } from "./canvas/StudioCanvasGeometry";
 
-/** @internal Tests type their fixtures with this. */
+/** @internal */
 export type StudioGraphSelectionResizePatchEntry = StudioSelectionResizePatchEntry;
 
 

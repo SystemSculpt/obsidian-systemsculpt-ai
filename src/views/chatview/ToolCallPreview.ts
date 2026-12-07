@@ -26,13 +26,13 @@ export interface WriteEditPreview {
   isNewFile?: boolean;
 }
 
-/** @internal Unit-tested directly. */
+/** @internal */
 export function isWriteOrEditTool(toolName: string): boolean {
   const { canonicalName } = splitToolName(toolName);
   return canonicalName === "write" || canonicalName === "edit" || canonicalName === "multi_edit";
 }
 
-/** @internal Unit-tested directly. */
+/** @internal */
 export async function prepareWriteEditPreviews(app: App, toolCall: ToolCall): Promise<WriteEditPreview[]> {
   const fn = getFunctionDataFromToolCall(toolCall);
   if (!fn) return [];
@@ -50,7 +50,7 @@ export async function prepareWriteEditPreviews(app: App, toolCall: ToolCall): Pr
   }
 }
 
-/** @internal Unit-tested directly. */
+/** @internal */
 export async function prepareWriteEditPreview(app: App, toolCall: ToolCall): Promise<WriteEditPreview | null> {
   const fn = getFunctionDataFromToolCall(toolCall);
   if (!fn || !isWriteOrEditTool(fn.name)) return null;
@@ -238,7 +238,7 @@ type OperationsPreview =
   | { type: "trash"; items: Array<{ path: string }> }
   | { type: "create_folders"; items: Array<{ path: string }> };
 
-/** @internal Unit-tested directly. */
+/** @internal */
 export function prepareOperationsPreview(toolCall: ToolCall): OperationsPreview | null {
   const fn = getFunctionDataFromToolCall(toolCall);
   if (!fn) return null;

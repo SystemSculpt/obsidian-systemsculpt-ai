@@ -319,7 +319,7 @@ export function createStudioImageBoardLayer(
   return layer;
 }
 
-/** @internal Unit-tested directly. */
+/** @internal */
 export function createEmptyStudioImageBoard(): StudioImageBoard {
   return {
     version: BOARD_VERSION,

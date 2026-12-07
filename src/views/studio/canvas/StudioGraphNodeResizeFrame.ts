@@ -32,15 +32,9 @@ export const STUDIO_GRAPH_RESIZE_ZONES: readonly StudioGraphResizeZone[] = [
   "se",
 ];
 
-/**
- * Thickness of the edge hit strips (straddles the card border).
- * @internal Tests assert against this value.
- */
+/** @internal */
 export const STUDIO_GRAPH_RESIZE_EDGE_HIT_PX = 6;
-/**
- * Side length of the square corner hit zones.
- * @internal Tests assert against this value.
- */
+/** @internal */
 export const STUDIO_GRAPH_RESIZE_CORNER_HIT_PX = 12;
 
 const STUDIO_GRAPH_MIN_TEXT_SCALE = 0.05;

@@ -1,13 +1,4 @@
-/**
- * @jest-environment jsdom
- *
- * Exercise account connection through the exact production bundle and its
- * onload composition. Only host network, browser handoff, and storage edges
- * are mocked; no deep link or manual exchange completes these sign-ins.
- * A fresh signed-out vault opens with no dialog; sign-in starts from an
- * explicit plan gate and finishes in that same modal.
- * Run `npm run build` first.
- */
+/** @jest-environment jsdom */
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";

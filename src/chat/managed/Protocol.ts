@@ -7,7 +7,7 @@ import { isBase64 } from "../../utils/base64";
 
 export const THIN_AGENT_COMMAND_TYPE =
   "systemsculpt.agent.command.v1" as const;
-/** @internal Tests assert against this value. */
+/** @internal */
 export const THIN_AGENT_EVENT_TYPE =
   "systemsculpt.agent.event.v1" as const;
 const SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,159}$/u;
@@ -244,7 +244,7 @@ export type AgentServerEvent =
   | AgentCommandAckEvent
   | AgentUnknownEvent;
 
-/** @internal Tests match this error class. */
+/** @internal */
 export class AgentProtocolError extends Error {
   public constructor(
     public readonly code: string,

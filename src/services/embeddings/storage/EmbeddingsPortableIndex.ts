@@ -401,14 +401,7 @@ function mergeNewestPerNote(sharded: EmbeddingVector[], legacy: EmbeddingVector[
   return [...merged.values()].flat();
 }
 
-/**
- * Read whatever snapshot the vault folder holds: the format-4 manifest and its
- * shards, an older release's single-file index, or both. Shards are read
- * whenever they exist, even when `index.json` is missing, unparseable, not
- * yet synced, or an older release's file. A corrupt or partially synced shard
- * is skipped; its notes are re-embedded.
- * @internal Unit-tested directly.
- */
+/** @internal */
 export async function readPortableSnapshot(file: PortableIndexFile): Promise<PortableSnapshot | null> {
   const index = await file.read();
   const manifest = parsePortableManifest(index);
@@ -470,14 +463,7 @@ export async function restoreEmbeddingsIndexIfEmpty(deps: {
   return { restored: false, imported: 0, reason: "empty-snapshot" };
 }
 
-/**
- * Keep at most two managed generations from a snapshot: the committed one
- * (named by the snapshot, else the one with the most complete roots) and the
- * most recently written one, which is the generation an interrupted rebuild
- * was moving to. Older snapshots carried every generation a vault ever used
- * (#324); restoring them would only resurrect vectors nothing can query.
- * @internal Unit-tested directly.
- */
+/** @internal */
 export function retainRestorableGenerations(
   vectors: EmbeddingVector[],
   committedNamespace?: string | null,

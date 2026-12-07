@@ -61,7 +61,7 @@ export async function waitForManagedJob(
   throwIfAborted(signal);
 }
 
-/** @internal Unit-tested directly. */
+/** @internal */
 export function normalizedPollAfterMs(
   value: unknown,
   fallback = DEFAULT_POLL_AFTER_MS,

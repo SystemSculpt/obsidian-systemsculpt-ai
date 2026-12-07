@@ -23,7 +23,7 @@ function embeddedInAnswer(answer: string, path: string): boolean {
   return false;
 }
 
-/** @internal Exported for tests. */
+/** @internal */
 export function presentTurnMedia(parts: readonly AgentToolPart[], answer = "", live = false): TurnMedia {
   const media = new Map<string, TurnMediaItem>();
   const notices = new Map<string, { text: string; label: string; url: string }>();

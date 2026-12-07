@@ -1,15 +1,6 @@
 import { App, normalizePath, WorkspaceLeaf, TFile } from 'obsidian';
 
-/**
- * Find an existing leaf for a file path across all windows and tabs.
- * This function iterates through all leaves and prioritizes returning a markdown view
- * if multiple leaves match the same file path (e.g., markdown view and outline view).
- *
- * @param app The application instance.
- * @param path The normalized path of the file to find.
- * @returns The WorkspaceLeaf if found, otherwise null.
- * @internal Unit-tested directly.
- */
+/** @internal */
 export function findLeafByPath(app: App, path: string): WorkspaceLeaf | null {
   const matchingLeaves: WorkspaceLeaf[] = [];
 

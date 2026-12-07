@@ -1,11 +1,4 @@
-/**
- * A card's interaction lock: on while a graph run is in progress, and always
- * on for a pending output placeholder. Controls apply it now and again
- * whenever it changes, so a run starting or ending patches a mounted card in
- * place instead of remounting it. A plain boolean is a lock that never
- * changes (tests and one-off surfaces).
- * @internal Tests type their fixtures with this.
- */
+/** @internal */
 export type StudioCardLock = {
   readonly locked: boolean;
   watch: (apply: (locked: boolean) => void, owner?: Element) => void;

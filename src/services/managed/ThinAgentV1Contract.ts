@@ -44,7 +44,7 @@ export const THIN_AGENT_CAPABILITIES = Object.freeze([
 ]);
 const CAPABILITY_IDS: ReadonlySet<string> = new Set(THIN_AGENT_CAPABILITIES.map(capability => capability.id));
 
-/** @internal Tests assert against this value. */
+/** @internal */
 export const THIN_AGENT_DATA_PART_TYPES = Object.freeze([
   "data-systemsculpt-run-terminal",
   "data-systemsculpt-client-tool-request",
@@ -204,7 +204,7 @@ type ThinAgentContractErrorCode =
   | "invalid_bootstrap"
   | "invalid_context";
 
-/** @internal Tests match this error class. */
+/** @internal */
 export class ThinAgentContractError extends Error {
   constructor(
     public readonly code: ThinAgentContractErrorCode,
@@ -450,7 +450,7 @@ function parseContextSource(
   return null;
 }
 
-/** @internal Server-parity check in tests; the client builds these requests and never parses them. */
+/** @internal */
 export function parseThinAgentContextRequest(
   value: unknown,
   limits: ThinAgentInputLimits,
@@ -538,7 +538,7 @@ function parseCapabilityList(value: unknown): readonly ThinAgentCapability[] {
     left.id.localeCompare(right.id) || left.version - right.version));
 }
 
-/** @internal Unit-tested directly. */
+/** @internal */
 export function parseThinAgentCapabilityManifest(
   value: unknown,
 ): ThinAgentCapabilityManifest {

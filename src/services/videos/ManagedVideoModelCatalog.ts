@@ -104,13 +104,7 @@ function parseModel(raw: unknown, ids: Set<string>): ManagedVideoModel | null {
   });
 }
 
-/**
- * Server-owned discovery for `/api/plugin/videos/models`. Unknown additive
- * fields are ignored. Models the server marks unbillable are dropped, and a
- * model whose entry does not parse is skipped rather than blanking the whole
- * picker; only a wrong contract or a duplicate identity rejects the catalog.
- * @internal Unit-tested directly.
- */
+/** @internal */
 export function parseManagedVideoModelCatalog(value: unknown): ManagedVideoModelCatalogSnapshot {
   const body = record(value);
   if (body.contract !== "systemsculpt-media-models-v1" || !Array.isArray(body.models) || body.models.length > 512) {

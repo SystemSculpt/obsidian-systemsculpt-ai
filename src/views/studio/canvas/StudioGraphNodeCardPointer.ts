@@ -1,17 +1,6 @@
 import type { StudioGraphInteractionEngine } from "../StudioGraphInteractionEngine";
 
-/**
- * Node-card pointer policy — the single source of truth for which
- * elements inside a node card are interactive controls versus inert
- * card body (a drag surface).
- *
- * Native form controls, links, port pins, resize zones, and the
- * text-node display are interactive by construction. Composite chrome
- * (toolbars, floating panels) opts in declaratively with
- * markStudioNodeCardInteractive — never by growing this selector with
- * one-off class names.
- * @internal Tests assert against this value.
- */
+/** @internal */
 export const STUDIO_NODE_CARD_INTERACTIVE_ATTR = "data-studio-interactive";
 
 const STUDIO_NODE_CARD_INTERACTIVE_SELECTOR = [

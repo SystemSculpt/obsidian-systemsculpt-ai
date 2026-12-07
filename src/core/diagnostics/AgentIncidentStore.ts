@@ -44,16 +44,16 @@ import {
   type AgentIncidentTerminalValidation,
 } from "./AgentIncidentSchema";
 
-/** @internal Tests assert against this value. */
+/** @internal */
 export const AGENT_INCIDENT_STORE_PATH = ".systemsculpt/diagnostics/incidents";
 const AGENT_INCIDENT_MAX_REPORTS = 20;
 const AGENT_INCIDENT_MAX_TOTAL_BYTES = 10 * 1024 * 1024;
 const AGENT_INCIDENT_MAX_AGE_MS = 14 * 24 * 60 * 60 * 1000;
-/** @internal Tests assert against this value. */
+/** @internal */
 export const AGENT_INCIDENT_MAX_DIRECTORY_ENTRIES = 1_024;
-/** @internal Tests assert against this value. */
+/** @internal */
 export const AGENT_INCIDENT_MAX_SCAN_CANDIDATES = 128;
-/** @internal Tests assert against this value. */
+/** @internal */
 export const AGENT_INCIDENT_MAX_SCAN_BYTES = 4 * 1024 * 1024;
 
 const AGENT_INCIDENT_SCAN_BATCH_SIZE = 16;
@@ -154,7 +154,7 @@ type AgentIncidentStoreErrorCode =
   | "duplicate_report_id"
   | "persistence_unavailable";
 
-/** @internal Tests match this error class. */
+/** @internal */
 export class AgentIncidentStoreError extends Error {
   constructor(public readonly code: AgentIncidentStoreErrorCode, message: string) {
     super(message);

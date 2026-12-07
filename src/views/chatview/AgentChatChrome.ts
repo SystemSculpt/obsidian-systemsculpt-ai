@@ -412,7 +412,7 @@ export function modelMenu(state: AgentChromeState): readonly ChromeMenuEntry[] {
 
 export type ChromeStarter = Readonly<{ id: "summarize" | "related" | "checklist"; label: string; prompt: string }>;
 
-/** @internal Unit-tested directly. */
+/** @internal */
 export function starters(activeNote: AgentChromeState["activeNote"]): readonly ChromeStarter[] {
   if (!activeNote) {
     return [

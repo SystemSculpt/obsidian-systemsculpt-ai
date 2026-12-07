@@ -3,10 +3,10 @@ import type { ManagedAdmissionOutcome, ManagedLease, ManagedTransportResult } fr
 import type { HostedTransportAdapter } from "./adapters/HostedTransportAdapter";
 
 type ManagedTextGenerationPurpose = "transcript_postprocess" | "workflow_automation";
-/** @internal Tests assert against this value. */
+/** @internal */
 export const MANAGED_TRANSCRIPT_POSTPROCESSING_CONTRACT_HEADER =
   "x-systemsculpt-transcript-postprocessing-contract" as const;
-/** @internal Tests assert against this value. */
+/** @internal */
 export const MANAGED_TRANSCRIPT_POSTPROCESSING_CONTRACT =
   "managed-transcript-postprocessing-v1" as const;
 type ManagedTextGenerationMessage = Readonly<{
@@ -61,7 +61,7 @@ type ManagedTextGenerationErrorOptions = Readonly<{
   abort?: boolean;
 }>;
 
-/** @internal Tests match this error class. */
+/** @internal */
 export class ManagedTextGenerationError extends Error {
   public readonly code: ManagedTextGenerationErrorCode;
   public readonly operationId: string;
