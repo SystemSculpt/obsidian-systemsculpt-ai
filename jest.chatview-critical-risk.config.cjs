@@ -96,11 +96,6 @@ module.exports = {
 	coverageDirectory: "<rootDir>/.cache/coverage-chatview-critical-risk",
 	coverageReporters: ["text-summary", "json", "json-summary"],
 	coverageThreshold: {
-		// Jest subtracts files that carry their own path threshold from the global
-		// pool, so this floor governs the remaining critical ChatView modules as
-		// one group. Measured on 2026-09-13 for that pool: statements 86.4%,
-		// branches 82.5%, functions 86.0%, lines 88.7%. The floor sits a few points
-		// below so it catches large regressions without ratcheting every edit.
 		global: {
 			statements: 82,
 			branches: 78,

@@ -1,6 +1,3 @@
-/**
- * Root Jest configuration for non-embeddings tests
- */
 
 const base = require('./jest.base.config.cjs');
 

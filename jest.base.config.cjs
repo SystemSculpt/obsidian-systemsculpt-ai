@@ -1,4 +1,3 @@
-/** Shared transform and host setup for source and compiled-bundle tests. */
 module.exports = {
 	testEnvironment: 'node',
 	moduleNameMapper: {

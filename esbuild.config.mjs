@@ -48,7 +48,6 @@ const buildCSS = () => {
 		production: prod,
 		logger: cssLogger,
 	}));
-	// Watch events and JS rebuilds share one ordered CSS publisher.
 	cssBuild = next.catch(() => {});
 	return next;
 };
