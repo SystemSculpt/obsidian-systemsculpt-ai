@@ -5,19 +5,14 @@ import { codexImageMedia, rememberCodexImage } from "../../services/codex/CodexI
 import { fitPendingText, generationArguments, presentPendingMedia, renderPendingMedia, requestedMediaRatio, syncPendingClock, type PendingMedia } from "./PendingMedia";
 import { mediaDisplayName, syncToolMediaWithReply } from "./ToolCardBlocks";
 
-/** A file to show, with where its call sits in the turn and the frame its call asked for. */
-/** `fixed`: the ratio was asked for, so the file keeps that frame even if it comes back another shape. */
 type TurnMediaItem = SystemSculptMedia & Readonly<{ order?: number; ratio?: number; fixed?: boolean }>;
 
 type TurnMedia = Readonly<{
   media: readonly TurnMediaItem[];
-  /** Generations still running (live turns) or failed, drawn where their result goes. */
   pending: readonly PendingMedia[];
-  /** A one-line next step such as Subscribe, from a tool the account can't use yet. */
   notices: readonly Readonly<{ text: string; label: string; url: string }>[];
 }>;
 
-/** Whether the reply already embeds this file (`![](path)`, `![](<path>)` or `![[path]]`). */
 function embeddedInAnswer(answer: string, path: string): boolean {
   if (!answer.includes("![")) return false;
   const name = path.split("/").pop() ?? path;
@@ -28,20 +23,13 @@ function embeddedInAnswer(answer: string, path: string): boolean {
   return false;
 }
 
-/**
- * Generated images and videos (and Subscribe lines) from this turn's
- * SystemSculpt tool results. A file the reply already embeds shows once, in
- * the reply.
- */
 /** @internal Exported for tests. */
 export function presentTurnMedia(parts: readonly AgentToolPart[], answer = "", live = false): TurnMedia {
   const media = new Map<string, TurnMediaItem>();
   const notices = new Map<string, { text: string; label: string; url: string }>();
   for (const [order, part] of parts.entries()) {
-    // Codex's own image tools: a generated image always shows; a viewed one shows when the reply points at it.
     const image = codexImageMedia(part);
     if (image) {
-      // Codex names each image file uniquely, so its file name alone finds a link to it.
       const linked = [image.media.path, image.sourcePath?.split(/[\\/]/u).pop()].some(path => path && (answer.includes(path) || answer.includes(encodeURI(path))));
       if ((image.item === "imageGeneration" || linked) && !embeddedInAnswer(answer, image.media.path)) {
         media.set(image.media.path, { ...image.media, order, ...(image.item === "imageGeneration" ? { ratio: 1 } : {}) });
@@ -52,11 +40,9 @@ export function presentTurnMedia(parts: readonly AgentToolPart[], answer = "", l
     const result = decodeSystemSculptToolOutput(part.output?.data);
     if (!result) continue;
     const tool = systemSculptToolName(part.name);
-    // A generated file opens in the frame its placeholder had, so it lands without a jump.
     const ratio = tool === "generate_image" || tool === "generate_video" ? requestedMediaRatio(tool, generationArguments(part)) : undefined;
     for (const item of result.media ?? []) if (!embeddedInAnswer(answer, item.path)) media.set(item.path, { ...item, order, ...(ratio ? { ratio, fixed: true } : {}) });
     if (result.link) {
-      // The line is the message's first part; what follows the link is guidance for the agent.
       const text = result.message.split(`${result.link.label}:`)[0].trim();
       notices.set(`${result.link.url}\n${text}`, { text, label: result.link.label, url: result.link.url });
     }
@@ -69,19 +55,13 @@ type TurnMediaActions = Readonly<{
   openLink: (url: string) => void;
 }>;
 
-/**
- * Keeps one media block per turn, rebuilt only when its content changes, so a
- * playing video or a focused link survives later renders.
- */
 export function renderTurnMedia(app: App, parent: HTMLElement, parts: readonly AgentToolPart[], actions: TurnMediaActions, answer = "", live = false): HTMLElement | null {
   const existing = parent.querySelector<HTMLElement>(":scope > .systemsculpt-agent-turn-media");
-  // A saved chat's reply can still link Codex's own copy; its link opens the vault copy.
   for (const part of parts) {
     const image = codexImageMedia(part);
     if (image?.sourcePath) rememberCodexImage(image.sourcePath, image.media.path);
   }
   const presented = presentTurnMedia(parts, answer, live);
-  // Everything the reply shows, in the strip below or embedded in the answer itself.
   parent.setAttribute("data-reply-media", JSON.stringify(presentTurnMedia(parts).media.map(item => item.path)));
   if (!presented.media.length && !presented.pending.length && !presented.notices.length) {
     existing?.remove();
@@ -93,7 +73,6 @@ export function renderTurnMedia(app: App, parent: HTMLElement, parts: readonly A
     syncToolMediaWithReply(parent);
     return existing;
   }
-  // Landed media moves into the new block as is: no reload, blink or restarted video.
   const landed = new Map<string, HTMLElement>();
   existing?.querySelectorAll<HTMLElement>("figure.is-loaded[data-media-path]").forEach(figure => landed.set(figure.dataset.mediaPath ?? "", figure));
   existing?.remove();
@@ -105,7 +84,6 @@ export function renderTurnMedia(app: App, parent: HTMLElement, parts: readonly A
 function buildTurnMedia(app: App, parent: HTMLElement, presented: ReturnType<typeof presentTurnMedia>, actions: TurnMediaActions, fingerprint: string, landed: ReadonlyMap<string, HTMLElement>): HTMLElement {
   const block = parent.createDiv({ cls: "systemsculpt-agent-turn-media", attr: { "data-testid": "chat.turn.media" } });
   block.dataset.media = fingerprint;
-  // The first tool call this block shows; a live turn keeps the block right after it.
   const first = Math.min(...presented.media.map(item => item.order ?? Infinity), ...presented.pending.map(tile => tile.order));
   if (Number.isFinite(first)) block.dataset.firstTool = String(first);
   const tiles = [
@@ -146,13 +124,11 @@ function buildTurnMedia(app: App, parent: HTMLElement, presented: ReturnType<typ
         settleFrame(figure, video, () => [video.videoWidth, video.videoHeight], "loadedmetadata");
       } else {
         const open = figure.createEl("button", { cls: "systemsculpt-agent-media-open", attr: { type: "button", "aria-label": `Open ${name}`, "data-testid": "chat.turn.media.open" } });
-        // Until the file decodes, the frame keeps the placeholder's sheen.
         if (item.ratio) open.createSpan({ cls: "ss-media-pending-sheen", attr: { "aria-hidden": "true" } });
         const image = open.createEl("img", { cls: "systemsculpt-agent-media-frame", attr: { src: source, alt: name, loading: "lazy", decoding: "async" } });
         settleFrame(figure, image, () => [image.naturalWidth, image.naturalHeight], "load");
         open.onclick = () => actions.openFile(item.path);
       }
-      // One line, like the placeholder's, so the tile keeps its height when the file lands.
       const caption = figure.createEl("figcaption", { cls: `systemsculpt-agent-media-caption${ratio ? " is-single-line" : ""}` });
       const link = caption.createEl("a", { text: name, attr: { href: item.path, title: item.path, "data-testid": "chat.turn.media.path" } });
       link.onclick = event => { event.preventDefault(); actions.openFile(item.path); };
@@ -169,11 +145,6 @@ function buildTurnMedia(app: App, parent: HTMLElement, presented: ReturnType<typ
   return block;
 }
 
-/**
- * A generated file sits in its requested frame until its own size is known,
- * then the frame takes the file's exact shape and the file fades in.
- */
-/** Each file's own shape once seen, so a reopened chat draws it at its size from the start. */
 const naturalRatios = new Map<string, number>();
 
 function settleFrame(figure: HTMLElement, frame: HTMLImageElement | HTMLVideoElement, size: () => [number, number], event: "load" | "loadedmetadata"): void {
@@ -187,7 +158,6 @@ function settleFrame(figure: HTMLElement, frame: HTMLImageElement | HTMLVideoEle
     figure.addClass("is-loaded");
   };
   frame.addEventListener(event, settle, { once: true });
-  // A file that cannot be shown still ends the sheen; the browser draws its broken state.
   frame.addEventListener("error", () => figure.addClass("is-loaded", "is-broken"), { once: true });
   const ready = frame.tagName === "IMG" ? (frame as HTMLImageElement).complete && (frame as HTMLImageElement).naturalWidth > 0 : (frame as HTMLVideoElement).readyState >= 1;
   if (ready) settle();

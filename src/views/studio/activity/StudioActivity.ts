@@ -3,15 +3,6 @@ import type {
   StudioRunLifecycleStatus,
 } from "../StudioRunPresentationState";
 
-/**
- * The one vocabulary for "something is happening" in Studio.
- *
- * Every surface that shows execution — node cards, cables, port pins, Codex
- * run cards, workflow steps — maps its own status into these phases and
- * stamps them as `data-activity`. `src/css/views/studio/activity.css` owns
- * every visual for a phase, so a new surface inherits the same colors,
- * motion, and reduced-motion behavior by adopting the attribute.
- */
 export type StudioActivityPhase =
   | "idle"
   | "queued"
@@ -22,19 +13,14 @@ export type StudioActivityPhase =
   | "failed"
   | "stopped";
 
-/** Cable state derived from the node that feeds it. */
 export type StudioEdgeActivityPhase = "idle" | "surging" | "delivered" | "failed";
 
-/** Port pin state derived from the cables touching it. */
 export type StudioPortActivityPhase = "emitting" | "receiving";
 
 export type StudioNodeActivity = Readonly<{
   phase: StudioActivityPhase;
-  /** Short status word shown in the badge, e.g. "Running". */
   label: string;
-  /** Producer-supplied detail, e.g. the current step or the error. */
   detail: string;
-  /** 0..1 while a producer reports determinate progress; null otherwise. */
   progress: number | null;
 }>;
 
@@ -61,17 +47,14 @@ export function activityLabel(phase: StudioActivityPhase): string {
   return PHASE_LABELS[phase];
 }
 
-/** Phases that mean work is in flight right now. */
 export function isLiveActivityPhase(phase: StudioActivityPhase): boolean {
   return phase === "active" || phase === "waiting";
 }
 
-/** Phases that end a unit of work. */
 export function isSettledActivityPhase(phase: StudioActivityPhase): boolean {
   return phase === "done" || phase === "cached" || phase === "failed" || phase === "stopped";
 }
 
-/** Phases that say nothing worth a badge: the card's content already shows the result. */
 export function isQuietActivityPhase(phase: StudioActivityPhase): boolean {
   return phase === "idle" || phase === "done" || phase === "cached";
 }
@@ -92,11 +75,6 @@ export function createNodeActivity(
   };
 }
 
-/**
- * Graph-run presentation → activity. The run lifecycle decides what an
- * unfinished node means: while the run is live it is queued or running;
- * once the run has ended it was skipped or interrupted.
- */
 export function nodeActivityFromRunState(
   state: StudioNodeRunDisplayState,
   run: StudioRunLifecycleStatus
@@ -104,7 +82,6 @@ export function nodeActivityFromRunState(
   const message = String(state.message || "").trim();
   switch (state.status) {
     case "pending":
-      // A run that ended before this node started leaves it untouched.
       return run === "running" ? createNodeActivity("queued") : IDLE_NODE_ACTIVITY;
     case "running":
       return run === "running"
@@ -149,11 +126,6 @@ export function activityPhaseFromAgentRunStatus(
   }
 }
 
-/**
- * Native Codex run record → activity for the role card that started it. A
- * stale run (another machine's active run whose record stopped changing)
- * settles without motion.
- */
 export function nodeActivityFromAgentRun(run: StudioAgentRunActivitySource, stale = false): StudioNodeActivity {
   if (stale) return createNodeActivity("stopped", { label: "Stale" });
   const phase = activityPhaseFromAgentRunStatus(run.status);
@@ -199,12 +171,6 @@ export function activityPhaseFromWorkflowStatus(
   }
 }
 
-/**
- * A cable shows what its source is doing: power surges while the source
- * works, the line settles once the source has delivered into this run, and
- * it turns to the failure color when the source failed. Cached outputs that
- * were merely hydrated at open (no run yet) leave the cable quiet.
- */
 export function edgeActivityFromSource(
   source: StudioActivityPhase,
   run: StudioRunLifecycleStatus

@@ -5,7 +5,6 @@ import { App, TFile, TFolder } from "obsidian";
 import { FileOperations } from "../FileOperations";
 import { FILESYSTEM_LIMITS } from "../../constants";
 
-// Mock utils
 jest.mock("../../utils", () => ({
   validatePath: jest.fn((path, _allowedPaths) => {
     if (path === "blocked/file.md") return false;
@@ -32,7 +31,6 @@ jest.mock("../../utils", () => ({
   portableVaultPathNotice: jest.requireActual("../../utils").portableVaultPathNotice,
 }));
 
-// Mock constants
 jest.mock("../../constants", () => ({
   FILESYSTEM_LIMITS: {
     MAX_OPERATIONS: 10,
@@ -54,7 +52,6 @@ describe("FileOperations", () => {
 
     app = new App();
 
-    // Setup default mocks
     (app.vault.getAbstractFileByPath as jest.Mock).mockReturnValue(null);
     (app.vault.read as jest.Mock).mockResolvedValue("");
     (app.vault.modify as jest.Mock).mockResolvedValue(undefined);
@@ -147,12 +144,10 @@ describe("FileOperations", () => {
         path: "big.md",
         stat: { ctime: 1000, mtime: 2000, size: 100 },
       });
-      // Create content larger than MAX_FILE_READ_LENGTH (100000 in mock)
       const longContent = "a".repeat(150000);
       (app.vault.getAbstractFileByPath as jest.Mock).mockReturnValue(mockFile);
       (app.vault.read as jest.Mock).mockResolvedValue(longContent);
 
-      // Don't provide length - will use default which gets clamped
       const result = await fileOps.readFiles({
         paths: ["big.md"],
       } as any);
@@ -292,9 +287,6 @@ describe("FileOperations", () => {
     });
 
     it("creates parent directories via ensureVaultFolder when createDirs is true", async () => {
-      // Robust nested folder creation (#142): writeFile must delegate to
-      // ensureVaultFolder, not the fragile inline createFolder whose errors
-      // were swallowed.
       (app.vault.getAbstractFileByPath as jest.Mock).mockReturnValue(null);
       const { ensureVaultFolder } = require("../../utils");
 
@@ -520,10 +512,7 @@ describe("FileOperations", () => {
         strict: false,
       } as any);
 
-      // Partial application still writes the file with the edits that landed.
       expect(app.vault.modify).toHaveBeenCalledWith(mockFile, "HELLO world");
-      // ...but the caller is told only one of two edits applied, so it can retry
-      // the failed one instead of believing a phantom success (BUG-02).
       expect(result.appliedCount).toBe(1);
       expect(result.requestedCount).toBe(2);
       expect(result.skipped).toHaveLength(1);
@@ -545,8 +534,6 @@ describe("FileOperations", () => {
         strict: false,
       } as any);
 
-      // BUG-02: when nothing matches, the redundant no-op write is skipped
-      // entirely so the file's mtime/content is never touched.
       expect(app.vault.modify).not.toHaveBeenCalled();
       expect(result.appliedCount).toBe(0);
       expect(result.requestedCount).toBe(2);
@@ -558,8 +545,6 @@ describe("FileOperations", () => {
       (app.vault.getAbstractFileByPath as jest.Mock).mockReturnValue(mockFile);
       (app.vault.read as jest.Mock).mockResolvedValue("hello world");
 
-      // "world" -> "world" produces no net change; applySingleEdit treats a
-      // no-op replacement as "no changes", so nothing should be written.
       const result = await fileOps.editFile({
         path: "test.md",
         edits: [{ oldText: "world", newText: "world" }],
@@ -627,7 +612,6 @@ describe("FileOperations", () => {
         ],
       });
 
-      // Should only modify line 2
       expect(app.vault.modify).toHaveBeenCalledWith(
         mockFile,
         "line1\nLINE2\nline3"
@@ -650,7 +634,6 @@ describe("FileOperations", () => {
         ],
       });
 
-      // Should only modify the "o" in "world", not "hello"
       expect(app.vault.modify).toHaveBeenCalledWith(mockFile, "hello w0rld");
     });
 
@@ -768,7 +751,6 @@ describe("FileOperations", () => {
         ],
       });
 
-      // In loose mode, whitespace differences are ignored when matching
       expect(app.vault.modify).toHaveBeenCalled();
     });
 

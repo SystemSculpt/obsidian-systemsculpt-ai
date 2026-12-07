@@ -94,7 +94,6 @@ export function describeDocumentProcessingFailure(error: unknown): string {
 export interface DocumentProcessingPanelHandle {
   updateProgress(event: DocumentProcessingProgressEvent): void;
   markSuccess(payload: DocumentProcessingSuccessPayload): void;
-  /** Returns false when the panel was already hidden, so the caller can say it elsewhere. */
   markFailure(payload: DocumentProcessingFailurePayload): boolean;
   close(): void;
 }
@@ -132,7 +131,6 @@ class DocumentProcessingPanel implements DocumentProcessingPanelHandle {
       metaIcon: "file",
       dismissLabel: "Hide conversion progress",
       steps: TIMELINE_ORDER.map((step) => ({ id: step, label: STEP_LABEL[step] })),
-      // Hide, Close, the header's dismiss and the success auto-close all end here.
       onClose: () => {
         this.destroyed = true;
         this.releaseUnload();

@@ -28,7 +28,6 @@ export type StudioLegacyGenerationsResult =
   | { status: "kept"; offer: StudioLegacyGenerationsOffer }
   | { status: "deleted"; offer: StudioLegacyGenerationsOffer; deletedBytes: number; failed: string[] };
 
-/** The identity a file claims, read without validating it. */
 function claimedProjectId(raw: string): string | undefined {
   try {
     const value: unknown = JSON.parse(raw);
@@ -41,7 +40,6 @@ function claimedProjectId(raw: string): string | undefined {
   }
 }
 
-/** Project IDs Studio opens now, and those claimed by a file it can't open. */
 async function projectIdsByOutcome(vault: Vault): Promise<{ opens: Set<string>; fails: Set<string> }> {
   const opens = new Set<string>(), fails = new Set<string>();
   for (const { path } of vault.getFiles()) {
@@ -65,7 +63,6 @@ async function folderBytes(adapter: Adapter, folder: string): Promise<number> {
   return bytes;
 }
 
-/** Delete each folder whole, counting the bytes freed and the folders that remain. */
 async function deleteLegacyFolders(adapter: Adapter, sizes: ReadonlyMap<string, number>): Promise<{ deletedBytes: number; failed: string[] }> {
   let deletedBytes = 0;
   const failed: string[] = [];
@@ -112,7 +109,6 @@ export async function checkStudioLegacyGenerations(options: {
     await recordCheck(adapter, "nothing to offer", now());
     return { status: "none" };
   }
-  // Nothing writes these folders any more, so the sizes offered are the sizes freed.
   const sizes = new Map<string, number>();
   for (const folder of folders) sizes.set(folder, await folderBytes(adapter, folder));
   const offer = { folders, bytes: [...sizes.values()].reduce((total, size) => total + size, 0) };
@@ -151,7 +147,6 @@ export function studioLegacyGenerationsResultMessage(result: Extract<StudioLegac
   return `${deleted} ${count === 1 ? "1 folder" : `${count} folders`} in ${STUDIO_LEGACY_PROJECTS_DIR} couldn't be deleted.`;
 }
 
-/** The startup check: one notice asks, and a second one reports what was deleted. */
 export async function offerStudioLegacyGenerationsCleanup(vault: Vault, signal?: AbortSignal): Promise<StudioLegacyGenerationsResult> {
   const result = await checkStudioLegacyGenerations({
     vault,

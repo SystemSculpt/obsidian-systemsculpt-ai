@@ -170,12 +170,6 @@ type AgentAssistantSnapshotEvent = ServerEventBase & Readonly<{
   message: Readonly<Record<string, unknown>>;
 }>;
 
-/**
- * One appended run of streamed assistant text between cumulative snapshots.
- * Deltas are render hints without authority: they apply only when the offset
- * matches the local part text exactly, and any missed or dropped delta is
- * healed by the next assistant snapshot.
- */
 type AgentAssistantDeltaEvent = ServerEventBase & Readonly<{
   kind: "assistant_delta";
   request_id: string;

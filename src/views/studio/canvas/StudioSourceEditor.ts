@@ -27,7 +27,6 @@ const highlightStyle = HighlightStyle.define([
   { tag: tags.heading, class: 'tok-heading' },
 ]);
 
-/** Static code keeps overview cards light; only the active editor mounts CodeMirror. */
 export function renderStudioHighlightedSource(root: HTMLElement, source: string, name: StudioSourceLanguage): void {
   const preview = source.slice(0, 24000);
   const pre = root.createEl('pre', { cls: 'ss-studio-source-code', attr: { tabindex: '0', 'aria-label': `${name} source` } });
@@ -46,7 +45,6 @@ export function renderStudioHighlightedSource(root: HTMLElement, source: string,
   if (!preview) code.appendText('// Empty source');
   else if (languages) paint(languages);
   else {
-    // Plain text until the packs load, then the same highlighted markup.
     code.appendText(preview);
     void loadStudioSourceLanguages().then(paint, () => undefined);
   }
@@ -72,8 +70,6 @@ export function mountStudioSourceEditor(root: HTMLElement, options: {
       ],
     }),
   });
-  // Obsidian may mark shortcuts handled before embedded editor keymaps. Claim only
-  // this editor's Apply shortcut in its own window, leaving all other keys alone.
   const ownerWindow = root.ownerDocument.defaultView;
   const applyKey = (event: KeyboardEvent) => {
     if (event.isComposing || event.key !== 'Enter' || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || !root.contains(event.target as Node)) return;

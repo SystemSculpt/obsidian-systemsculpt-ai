@@ -9,7 +9,6 @@ type PhoneCaptureFormat =
   | { mode: "note" | "transcript"; meetingFrontmatter: null }
   | { mode: "meeting"; meetingFrontmatter: string };
 
-/** Captures the iPhone app sent to the server, waiting for a vault. */
 export type PhoneCapture = Readonly<{
   id: string;
   createdAt: string;
@@ -26,20 +25,14 @@ export type PhoneCaptureSettings = Readonly<{
   folder: string;
   meetingsFolder: string;
   askBeforeSaving: boolean;
-  /** The account has used the iOS app. Until then the inbox is never polled. */
   linked: boolean;
 }>;
 
 export type PhoneCaptureSyncResult = Readonly<{
-  /** Notes written by this sync and verified in the vault before acknowledgement. */
   saved: readonly string[];
-  /** Captures already in the vault that were only acknowledged. */
   alreadyInVault: number;
-  /** Captures the user chose not to save yet. */
   deferred: number;
-  /** Failed saves, acknowledgements, or inbox checks. */
   failed: number;
-  /** Subset of failed: notes verified in the vault whose acknowledgement failed. */
   unacknowledged: number;
   skipped?: "disabled" | "signed_out" | "not_linked" | "busy" | "unavailable";
 }>;
@@ -48,12 +41,9 @@ export type PhoneCaptureInboxOptions = Readonly<{
   app: App;
   settings: () => PhoneCaptureSettings;
   pluginVersion: string;
-  /** Asks whether to save these captures now. Required for "ask before saving". */
   confirm: (captures: readonly PhoneCapture[], folder: string) => Promise<boolean>;
   notify: (message: string) => void;
-  /** Whether the account has used the iOS app; false when the server doesn't say. Rejects when it can't ask. */
   checkLinked: () => Promise<boolean>;
-  /** Remembers the link, so later startups poll the inbox right away. */
   onLinked: (licenseKey: string) => Promise<void>;
   onError?: (message: string, error: unknown) => void;
   requestClient?: PlatformRequestClient;
@@ -63,9 +53,7 @@ export type PhoneCaptureInboxOptions = Readonly<{
 
 export const DEFAULT_PHONE_CAPTURE_FOLDER = "SystemSculpt/Inbox";
 export const DEFAULT_PHONE_MEETING_FOLDER = "SystemSculpt/Meetings";
-/** Background polls while Obsidian is open. */
 export const PHONE_CAPTURE_POLL_INTERVAL_MS = 5 * 60_000;
-/** Focus and resume events closer together than this share one sync. */
 export const PHONE_CAPTURE_MIN_SYNC_GAP_MS = 60_000;
 /**
  * Before the account has used the iOS app, background triggers ask about the link this often.
@@ -75,16 +63,9 @@ export const PHONE_CAPTURE_LINK_CHECK_GAP_MS = 30 * 60_000;
 const PAGE_LIMIT = 50;
 const MAX_PAGES_PER_SYNC = 10;
 const CAPTURE_ID = /^[A-Za-z0-9_-]{1,64}$/;
-/** The server transcribes recordings up to 8 hours: about 450,000 characters of speech. */
 const MAX_MARKDOWN_CHARS = 1_000_000;
 const MAX_FRONTMATTER_CHARS = 64 * 1024;
-/**
- * The largest note identity reconciliation reads. A capture note (up to 3
- * UTF-8 bytes per markdown character, plus frontmatter) must fit, or a long
- * capture is saved but never verified and acknowledged.
- */
 const MAX_IDENTITY_NOTE_BYTES = 4 * 1024 * 1024;
-/** Includes reading back each note the sync writes: about ten of the largest. */
 const MAX_IDENTITY_READ_BYTES_PER_SYNC = 32 * 1024 * 1024;
 const MAX_TITLE_CHARS = 200;
 const MAX_COLLISION_SUFFIX = 100;
@@ -106,7 +87,6 @@ function normalizeTag(tag: unknown): string | null {
   return value && value.length <= 100 ? value : null;
 }
 
-/** Reads one inbox item; anything malformed is dropped rather than written. */
 function decodePhoneCapture(value: unknown): PhoneCapture | null {
   if (!isRecord(value)) return null;
   const { id, created_at: createdAt, title, markdown, tags, source } = value;
@@ -127,8 +107,6 @@ function decodePhoneCapture(value: unknown): PhoneCapture | null {
     }
     format = { mode: "meeting", meetingFrontmatter: frontmatter };
   } else {
-    // Missing mode is the original note contract. Unknown additive modes use
-    // the same portable note representation until the client knows their UI.
     format = { mode: value.mode === "transcript" ? "transcript" : "note", meetingFrontmatter: null };
   }
   return {
@@ -150,10 +128,7 @@ function localDate(iso: string): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-/** The note body: frontmatter that identifies the capture, then its markdown. */
 function renderPhoneCaptureNote(capture: PhoneCapture): string {
-  // Meeting metadata and body are rendered by the server. Keep the canonical
-  // bytes shared with the iPhone export; parsing above validates identity only.
   const frontmatter = capture.meetingFrontmatter ?? stringifyYaml({
     source: capture.source,
     captured: capture.createdAt,
@@ -168,22 +143,12 @@ function ackIdempotencyKey(captureId: string, vaultPath: string): string {
   return `ack-${captureId}-${pathHash}`;
 }
 
-/**
- * Delivers captures from the SystemSculpt server inbox into the vault.
- *
- * Each ready capture becomes a new note (never an overwrite), then is
- * acknowledged with its vault path. A capture whose id is already in a note's
- * frontmatter is acknowledged without writing again, so a lost
- * acknowledgement or a second device never duplicates a note it can see.
- */
 export class PhoneCaptureInbox {
   private readonly requestClient: PlatformRequestClient;
   private readonly baseUrl: string;
   private running: Promise<PhoneCaptureSyncResult> | null = null;
   private lastSyncAt = Number.NEGATIVE_INFINITY;
-  /** Captures the user declined to save; asked again only by a manual sync. */
   private readonly declined = new Set<string>();
-  /** The server rejected this plugin version; stop polling until restart. */
   private upgradeRequired = false;
   private lastLinkCheckAt = Number.NEGATIVE_INFINITY;
   private accountKey = "";
@@ -210,7 +175,6 @@ export class PhoneCaptureInbox {
     this.requestClient = options.requestClient ?? new PlatformRequestClient();
   }
 
-  /** Background trigger (startup, focus, timer): skipped when a sync ran recently. */
   maybeSync(): Promise<PhoneCaptureSyncResult> | null {
     this.refreshAccount();
     const now = (this.options.now ?? Date.now)();
@@ -218,14 +182,12 @@ export class PhoneCaptureInbox {
     return this.sync();
   }
 
-  /** Another read reported the account's iOS app link: check it now instead of on the next trigger. */
   linkReported(): Promise<PhoneCaptureSyncResult> | null {
     if (this.running || this.options.settings().linked) return null;
     this.lastLinkCheckAt = Number.NEGATIVE_INFINITY;
     return this.sync();
   }
 
-  /** Runs one sync, or joins the one in progress. `manual` asks again about declined captures. */
   sync(options: Readonly<{ manual?: boolean }> = {}): Promise<PhoneCaptureSyncResult> {
     if (this.running) return this.running;
     this.refreshAccount();
@@ -257,8 +219,6 @@ export class PhoneCaptureInbox {
     let unacknowledged = 0;
     let checkFailure: string | undefined;
     let cursor: string | null = null;
-    // One bounded index per sync, kept current by vault events across every await.
-    // Nothing (including listeners or remembered paths) survives the sync.
     const identity = new CaptureNoteIndex(this.options.app);
     try {
       for (let page = 0; page < MAX_PAGES_PER_SYNC; page += 1) {
@@ -299,8 +259,6 @@ export class PhoneCaptureInbox {
           try {
             this.requireCurrentAccount(licenseKey);
             const written = await this.write(capture, destination(capture), identity, licenseKey);
-            // Reconcile again after create: never acknowledge a deleted/replaced
-            // file, and use the actual path if it moved while the write completed.
             const acknowledged = await identity.use(() => {
               this.requireCurrentAccount(licenseKey);
               const path = identity.find(capture.id);
@@ -340,11 +298,6 @@ export class PhoneCaptureInbox {
     return result;
   }
 
-  /**
-   * A manual sync always answers. An automatic one stays quiet when every
-   * capture saved, and speaks only when something it saved came with a
-   * failure, so the new notes themselves are the receipt.
-   */
   private notifyResult(result: PhoneCaptureSyncResult, manual: boolean, checkFailure?: string): void {
     const { saved, alreadyInVault, deferred, failed, unacknowledged } = result;
     const captures = (count: number) => `${count} iOS capture${count === 1 ? "" : "s"}`;
@@ -366,11 +319,6 @@ export class PhoneCaptureInbox {
     this.options.notify(messages.length ? messages.join(" ") : "No new iOS captures.");
   }
 
-  /**
-   * Until the account has used the iOS app the inbox stays dormant: no
-   * capture requests and no notices. The first time the server reports the
-   * link, it is remembered; the iOS captures settings show where notes go.
-   */
   private async detectLink(manual: boolean, licenseKey: string): Promise<boolean> {
     const now = (this.options.now ?? Date.now)();
     if (!manual && now - this.lastLinkCheckAt < PHONE_CAPTURE_LINK_CHECK_GAP_MS) return false;
@@ -475,8 +423,6 @@ export class PhoneCaptureInbox {
     for (let n = 1; n <= MAX_COLLISION_SUFFIX; n += 1) {
       const path = normalizePath(`${folder}/${n === 1 ? stem : `${stem} ${n}`}.md`);
       const outcome = await identity.use(() => {
-        // Confirmation, folder creation and collision retries all yield. Check
-        // identity again, with no await between that check and starting create.
         this.requireCurrentAccount(licenseKey);
         if (identity.find(capture.id)) return "existing" as const;
         if (vault.getAbstractFileByPath(path) || identity.hasPath(path)) return "collision" as const;
@@ -492,11 +438,6 @@ export class PhoneCaptureInbox {
   }
 }
 
-/**
- * A sync-scoped view of actual note identities. Indexed notes need no disk
- * reads; only unindexed or changed notes are read, sequentially. Uncertainty
- * (read failure, churn or a budget limit) stops delivery, never means absent.
- */
 class CaptureNoteIndex {
   private readonly entries = new Map<TFile, { path: string; id: string | null }>();
   private readonly ids = new Map<string, Set<TFile>>();
@@ -528,7 +469,7 @@ class CaptureNoteIndex {
       vault.on("modify", changed),
       vault.on("rename", (file) => {
         if (file instanceof TFile) changed(file);
-        else this.rebuild = true; // A folder move changes all descendant paths.
+        else this.rebuild = true;
       }),
       vault.on("delete", (file) => {
         if (file instanceof TFile) {
@@ -551,7 +492,6 @@ class CaptureNoteIndex {
     return this.paths.has(path.toLowerCase());
   }
 
-  /** Invoke the action without yielding after reconciliation, even to a caller. */
   async use<T>(action: () => T | Promise<T>): Promise<T> {
     for (;;) {
       if (this.exhausted) throw new Error("Capture identity reconciliation changed too often. Retry after indexing.");
@@ -565,8 +505,6 @@ class CaptureNoteIndex {
         continue;
       }
       const { size, mtime } = file.stat;
-      // Bound both work and allocation; retry after Obsidian indexes a large
-      // import instead of scanning all of its contents or creating duplicates.
       if (++this.reads > 1024 || size > MAX_IDENTITY_NOTE_BYTES
         || (this.bytes += size) > MAX_IDENTITY_READ_BYTES_PER_SYNC) {
         throw new Error("Capture identity read budget reached. Retry after indexing.");
@@ -575,7 +513,6 @@ class CaptureNoteIndex {
       if (this.dirty.get(file) !== change) continue;
       if (file.stat.size !== size || file.stat.mtime !== mtime) continue;
       if (content.length > MAX_IDENTITY_NOTE_BYTES) throw new Error("Capture identity note is too large.");
-      // Only parse YAML frontmatter, never capture_id-like text in the body.
       const frontmatter = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n(?:---|\.\.\.)(?:\r?\n|$)/.exec(content)?.[1];
       if (frontmatter && frontmatter.length > MAX_FRONTMATTER_CHARS) throw new Error("Capture frontmatter is too large.");
       const parsed: unknown = frontmatter ? parseYaml(frontmatter) : null;
@@ -590,13 +527,9 @@ class CaptureNoteIndex {
     this.entries.clear();
     this.ids.clear();
     this.paths.clear();
-    // Keep invalidations across a folder-triggered rescan: cached metadata may
-    // still describe the old contents of a file changed during this sync.
     for (const file of files) {
       if (this.dirty.has(file)) continue;
       const cache = this.app.metadataCache.getFileCache(file);
-      // obsidian://new can create an empty file, then fill it. A non-null
-      // empty snapshot is not evidence that the nonempty note has no identity.
       if (cache && (file.stat.size === 0 || cache.sections?.length || cache.frontmatter)) {
         this.put(file, cache.frontmatter?.capture_id);
       } else this.dirty.set(file, this.changes);

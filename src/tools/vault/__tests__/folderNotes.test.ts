@@ -7,10 +7,6 @@ import { resolveFolderNotePath, resolveExistingVaultFile } from "../folderNotes"
 describe("folderNotes (#154)", () => {
   let app: App;
 
-  // Wire getAbstractFileByPath to a fixed Folder Notes vault layout:
-  //   Projects/        (folder)
-  //   Projects/Projects.md   (the folder note)
-  //   loose.md         (an ordinary note)
   const folder = new TFolder();
   (folder as any).path = "Projects";
   const folderNote = new TFile({ path: "Projects/Projects.md" });

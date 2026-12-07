@@ -11,20 +11,6 @@ import type {
 import { isRecord } from "../utils/jsonRecord";
 import { asNumber, asString, ensureArray, randomId } from "./utils";
 
-/**
- * Behavior for the Studio diagram layer — the tldraw surface that shares a
- * canvas with the ComfyUI-style dataflow graph but nothing else.
- *
- * A shape is NOT a node: it has no kind, no version, no ports, no config, no
- * definition in the node registry, and it never reaches the compiler or the
- * runtime. It lives in `project.diagram`, beside `project.graph`, so a run can
- * neither see it nor be broken by it. Visual arrows may join nodes or shapes;
- * they never carry data or become graph edges.
- *
- * `style` is the reserved home for shape properties (fill, stroke, font …).
- * Normalization preserves whatever it finds there so a future property can be
- * added without a migration.
- */
 export const STUDIO_SHAPE_KINDS: readonly StudioShapeKind[] = [
   "rectangle",
   "ellipse",
@@ -115,11 +101,6 @@ function readShape(raw: unknown, index: number): StudioShapeInstance | null {
   };
 }
 
-/**
- * Diagram data is presentation, never execution, so normalization heals rather
- * than throws: an unreadable shape is dropped and an arrow that points at a
- * missing canvas item disappears with it, like a deleted item's arrows.
- */
 export function readStudioDiagram(raw: unknown, nodeIds: Iterable<string> = []): StudioDiagram {
   if (!isRecord(raw)) {
     return createEmptyStudioDiagram();
@@ -165,13 +146,6 @@ export function readStudioDiagram(raw: unknown, nodeIds: Iterable<string> = []):
   return { shapes, arrows };
 }
 
-/**
- * Shapes briefly shipped as a visual-only node kind before they became their
- * own layer. Load-time conversion lifts those nodes out of the graph into the
- * diagram: an edge between two shape nodes becomes an arrow, and an edge that
- * straddled a shape and a real node is dropped — the two layers no longer
- * connect. Idempotent: once converted, no shape node remains to find.
- */
 const LEGACY_SHAPE_NODE_KIND = "studio.shape";
 
 export function convertLegacyShapeNodesToDiagram(input: {
@@ -221,7 +195,6 @@ export function convertLegacyShapeNodesToDiagram(input: {
   };
 }
 
-/** Always-present diagram accessor; a project persisted before shapes existed has none. */
 export function readStudioDiagramFromProject(project: StudioProjectV1): StudioDiagram {
   return project.diagram ?? createEmptyStudioDiagram();
 }
@@ -233,10 +206,6 @@ export function findStudioShape(
   return readStudioDiagramFromProject(project).shapes.find((shape) => shape.id === shapeId) ?? null;
 }
 
-/**
- * Mutation entry point. Every shape edit routes through here so `diagram` is
- * materialized exactly once and callers never branch on its absence.
- */
 export function mutateStudioDiagram(
   project: StudioProjectV1,
   mutate: (diagram: StudioDiagram) => boolean | void
@@ -250,7 +219,6 @@ export function mutateStudioDiagram(
   return true;
 }
 
-/** Removes a shape and every arrow that touched it. */
 export function removeStudioShape(project: StudioProjectV1, shapeId: string): boolean {
   return mutateStudioDiagram(project, (diagram) => {
     const nextShapes = diagram.shapes.filter((shape) => shape.id !== shapeId);
@@ -265,7 +233,6 @@ export function removeStudioShape(project: StudioProjectV1, shapeId: string): bo
   });
 }
 
-/** Sets or clears the text drawn at an arrow's midpoint. */
 export function setStudioShapeArrowLabel(
   project: StudioProjectV1,
   arrowId: string,
@@ -296,7 +263,6 @@ export function removeStudioShapeArrow(project: StudioProjectV1, arrowId: string
   });
 }
 
-/** Visually connects two nodes or shapes without creating an executable edge. */
 export function connectStudioShapes(
   project: StudioProjectV1,
   fromShapeId: string,
@@ -324,7 +290,6 @@ export function connectStudioShapes(
   });
 }
 
-/** Removes visual arrows touching any deleted canvas item. */
 export function removeStudioArrowsForItems(
   project: StudioProjectV1,
   itemIds: ReadonlySet<string>

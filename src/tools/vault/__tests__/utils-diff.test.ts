@@ -19,7 +19,6 @@ describe("createSimpleDiff – bounded output", () => {
   });
 
   test("truncates output when exceeding MAX_RESPONSE_CHARS", () => {
-    // Create very large diff that will exceed the limit
     const lineCount = 10000;
     const original = Array.from({ length: lineCount }, (_, i) => `original line ${i} with some additional content to make it longer`).join("\n");
     const modified = Array.from({ length: lineCount }, (_, i) => `modified line ${i} with different content that is also quite long`).join("\n");
@@ -36,7 +35,6 @@ describe("createSimpleDiff – bounded output", () => {
 
     const diff = createSimpleDiff(original, modified, "test.txt");
 
-    // line2 removed (-1), new added (+1), extra added (+1)
     expect(diff).toContain("+2");
     expect(diff).toContain("-1");
   });

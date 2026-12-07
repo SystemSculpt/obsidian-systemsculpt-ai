@@ -158,7 +158,6 @@ describe("clipboard", () => {
 
       expect(appendChildSpy).toHaveBeenCalled();
 
-      // Check textarea was created with correct value
       const appendedElement = appendChildSpy.mock.calls[0][0] as HTMLTextAreaElement;
       expect(appendedElement.tagName).toBe("TEXTAREA");
       expect(appendedElement.value).toBe("textarea text");

@@ -39,7 +39,6 @@ describe("Studio context menu accessibility", () => {
     document.body.appendChild(frame);
     const ownerDocument = frame.contentDocument!;
     const ownerWindow = frame.contentWindow as Window & typeof globalThis;
-    // Obsidian patches every window's Element/HTMLElement prototypes; mirror the host mock in the pop-out.
     for (const [source, target] of [[Element.prototype, ownerWindow.Element.prototype], [HTMLElement.prototype, ownerWindow.HTMLElement.prototype]]) {
       for (const key of Object.getOwnPropertyNames(source)) {
         if (!(key in target)) Object.defineProperty(target, key, Object.getOwnPropertyDescriptor(source, key)!);
@@ -136,13 +135,11 @@ describe("Studio context menu accessibility", () => {
       search.dispatchEvent(new Event("input", { bubbles: true }));
       search.focus();
       expect(root.style.maxHeight).toBe("589px");
-      // Initial and unchanged ResizeObserver deliveries must leave the menu open.
       if (target !== "pane-before-initial") { callbacks[0](); callbacks[0](); }
       expect(root.getAttribute("aria-hidden")).toBe("false");
       expect(hide).not.toHaveBeenCalled();
 
       if (target === "visualViewport") {
-        // Opening the on-screen keyboard changes only the visual viewport.
         visualViewport.offsetTop = 100;
         visualViewport.height = 400;
       } else {
@@ -160,7 +157,6 @@ describe("Studio context menu accessibility", () => {
       expect(hide).not.toHaveBeenCalled();
       expect(disconnect).not.toHaveBeenCalled();
 
-      // Hide releases listeners and ignores an already-queued observer callback.
       overlay.hide();
       root.style.maxHeight = "1px";
       bottom = 400;
@@ -336,8 +332,6 @@ describe("Studio context menu accessibility", () => {
     expect(root?.style.top).toBe("612px");
     expect(root?.style.maxHeight).toBe("500px");
 
-    // A narrow pane and an anchor near the toolbar must not crop the popup
-    // horizontally or place its title underneath the floating controls.
     Object.defineProperty(viewport, "clientWidth", { configurable: true, value: 322 });
     overlay.open({
       anchorX: 1,
@@ -385,13 +379,10 @@ describe("Studio context menu accessibility", () => {
       expect(root.style.width).toBe("306px");
       expect(root.style.top).toBe("625px");
       expect(root.style.maxHeight).toBe("589px");
-      // The entire border box, not just the list, must stay above the bottom edge.
       expect(Number.parseFloat(root.style.top) - viewport.scrollTop + 90
         + Number.parseFloat(root.style.maxHeight)).toBe(804);
       expect(root.querySelectorAll('[role="option"]')).toHaveLength(30);
 
-      // Zoom changes keep the screen-pixel height budget; a narrow keyboard
-      // boundary must not be overridden by the menu's 120px measurement floor.
       Object.defineProperty(viewport, "getBoundingClientRect", {
         configurable: true, value: () => ({ top: 90, bottom: 287 }),
       });

@@ -18,11 +18,8 @@ type StudioNodeMeasure = (node: StudioNodeInstance) => { width: number; height: 
 export type StudioNewNodePlacementInput = {
   project: StudioProjectV1;
   definition?: Pick<StudioNodeDefinition, "kind">;
-  /** Currently selected node IDs; a single selection anchors the new node. */
   selectedNodeIds: readonly string[];
-  /** World-space viewport centre, or null when no viewport is bound. */
   viewportCenter: { x: number; y: number } | null;
-  /** Rendered card size in world px; stored size or kind defaults apply otherwise. */
   measure?: StudioNodeMeasure;
 };
 
@@ -50,7 +47,6 @@ function estimateNewNodeSize(definition?: Pick<StudioNodeDefinition, "kind">): {
   };
 }
 
-/** Slide a candidate downward until it stops overlapping existing nodes. */
 function settle(candidate: Rect, nodes: readonly StudioNodeInstance[], measure?: StudioNodeMeasure): { x: number; y: number } {
   const rects = nodes.map(node => nodeRect(node, measure));
   let y = candidate.y;
@@ -63,13 +59,6 @@ function settle(candidate: Rect, nodes: readonly StudioNodeInstance[], measure?:
   return { x: Math.round(candidate.x), y: Math.round(y) };
 }
 
-/**
- * Where a node added without an explicit point should land: beside the single
- * selected node (same row, to its right), else centred in the viewport. Both
- * anchors slide down past anything already occupying that spot. Without a
- * viewport, fall back to a deterministic grid from the origin so headless
- * hosts stay predictable.
- */
 export function computeStudioNewNodePosition(input: StudioNewNodePlacementInput): { x: number; y: number } {
   const nodes = input.project.graph.nodes;
   const size = estimateNewNodeSize(input.definition);

@@ -70,7 +70,6 @@ describe("BulkTranscriptionConfirmModal", () => {
   it.each([
     ["Not now", () => (document.querySelector("[data-testid='bulk-transcribe.not-now']") as HTMLButtonElement).click()],
     ["the close button", () => (document.querySelector(".ss-modal__close-button") as HTMLButtonElement).click()],
-    // Obsidian closes a modal on Escape.
     ["Escape", (modal: BulkTranscriptionConfirmModal) => modal.close()],
   ])("defers once on %s and never confirms", (_label, dismiss) => {
     const onConfirm = jest.fn();

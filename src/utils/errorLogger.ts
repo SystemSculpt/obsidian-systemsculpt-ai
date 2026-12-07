@@ -19,7 +19,6 @@ const LEVEL_ORDER: Record<ErrorLevel, number> = {
   debug: 3
 };
 
-/** Console-only compatibility logging; PluginLogger owns persisted diagnostics. */
 class ErrorLogger {
   private static instance: ErrorLogger;
   private debugMode = false;

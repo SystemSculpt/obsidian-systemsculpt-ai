@@ -37,7 +37,6 @@ export class ManagedDocumentLocalStagingError extends Error {
   }
 }
 
-/** Owns the historical document staging format and recovery metadata. */
 export class ManagedDocumentLocalStaging {
   private readonly storage: ManagedLocalStaging<ManagedDocumentStagingManifest>;
   private readonly digest: (bytes: ArrayBuffer) => Promise<string>;

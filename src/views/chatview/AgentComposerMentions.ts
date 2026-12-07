@@ -2,9 +2,7 @@ import { setIcon, type TFile } from "obsidian";
 import { SurfaceCombobox } from "../../core/ui/surface/SurfaceCombobox";
 
 export type ComposerMentionTrigger = Readonly<{
-  /** Index of the trigger's first character (`@` or the first `[`). */
   start: number;
-  /** Index just past the typed query (and a typed closing `]]`). */
   end: number;
   query: string;
   kind: "@" | "[[";
@@ -38,17 +36,11 @@ type MentionOptions = Readonly<{
 
 let mentionSequence = 0;
 
-/**
- * The `@` / `[[` suggestion popover above the composer. SurfaceCombobox owns
- * the listbox semantics and arrow-key navigation; this adapter owns trigger
- * detection, the file rows, and Tab to insert.
- */
 export class AgentComposerMentionPopover {
   public readonly element: HTMLElement;
   private readonly listbox: HTMLElement;
   private combobox: SurfaceCombobox<TFile> | null = null;
   private trigger: ComposerMentionTrigger | null = null;
-  /** Esc dismisses the popover for the trigger it was showing. */
   private dismissedAt: number | null = null;
 
   constructor(
@@ -70,7 +62,6 @@ export class AgentComposerMentionPopover {
     return this.combobox?.isOpen === true;
   }
 
-  /** Re-reads the trigger at the caret and opens, refreshes, or closes. */
   public update(): void {
     const caret = this.input.selectionStart ?? this.input.value.length;
     const collapsed = caret === (this.input.selectionEnd ?? caret);
@@ -88,7 +79,6 @@ export class AgentComposerMentionPopover {
     combobox.setOpen(true);
   }
 
-  /** Inserts the active suggestion; Tab uses this, Enter goes through the combobox. */
   public commitActive(): boolean {
     const item = this.combobox?.activeItem ?? null;
     if (!item || !this.trigger) return false;
@@ -100,7 +90,6 @@ export class AgentComposerMentionPopover {
     this.trigger = null;
     this.element.setAttribute("hidden", "");
     if (!this.combobox) return;
-    // The message box is a combobox only while suggestions show.
     this.combobox.destroy();
     this.combobox = null;
     for (const name of ["role", "aria-autocomplete", "aria-controls", "aria-expanded", "aria-busy", "aria-activedescendant"]) {

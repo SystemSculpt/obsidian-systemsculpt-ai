@@ -29,7 +29,6 @@ export interface RecordingResult {
   stopReason: RecorderStopReason;
 }
 
-/** The hidden in-progress file, reported once its first audio is on disk. */
 export interface RecordingCaptureFile {
   filePath: string;
   startedAt: number;
@@ -50,22 +49,9 @@ export interface RecordingSessionOptions {
   preferredMicrophoneId?: string | null;
   hostContext: RecorderHostContext;
   onStatus?: (status: string) => void;
-  /**
-   * Bounds the audio held in memory. Production uses MAX_ENCODED_CAPTURE_BYTES
-   * or the mobile bound; tests and hosts may override it.
-   */
   maxEncodedBytes?: number;
-  /** Test override for the bound on a capture streamed to disk. */
   maxStreamedBytes?: number;
-  /**
-   * Called once, when a streamed capture first reaches its hidden in-progress
-   * file, so the caller can register that file for recovery after a crash.
-   */
   onCaptureFileCreated?: (capture: RecordingCaptureFile) => void;
-  /**
-   * Called when a fragment of an abandoned in-progress file could be neither
-   * deleted nor renamed, so the caller can record that recovery must skip it.
-   */
   onCaptureFileDiscarded?: (filePath: string) => void;
 }
 
@@ -99,13 +85,7 @@ const SPEECH_BITRATE = 96_000;
 const CHUNK_INTERVAL_MS = 1_000;
 /** @internal Tests assert against this value. */
 export const RECORDER_STOP_WATCHDOG_MS = 2_000;
-/** Desktop capture remains bounded even for long meetings. */
 export const MAX_ENCODED_CAPTURE_BYTES = 64 * 1024 * 1024;
-/**
- * Mobile WebViews must materialize the final Blob once to persist it through
- * Obsidian's portable vault API. Keep the peak comfortably below the desktop
- * bound instead of risking an out-of-memory failure during background save.
- */
 export const MOBILE_MAX_ENCODED_CAPTURE_BYTES = 24 * 1024 * 1024;
 /**
  * A capture streamed to disk holds only its unflushed tail in memory, so this
@@ -113,11 +93,6 @@ export const MOBILE_MAX_ENCODED_CAPTURE_BYTES = 24 * 1024 * 1024;
  * @internal Tests assert against this value.
  */
 export const STREAMED_MAX_ENCODED_CAPTURE_BYTES = 512 * 1024 * 1024;
-/**
- * Streamed audio is appended at most this often, or sooner once this much is
- * buffered. That bounds the audio a crash can lose and the writes a long
- * recording makes.
- */
 const STREAM_FLUSH_INTERVAL_MS = 5_000;
 const STREAM_FLUSH_BYTES = 256 * 1024;
 
@@ -136,13 +111,8 @@ export function canStreamRecordingToDisk(app: App): boolean {
 }
 
 interface PreparedRecordingSave {
-  /** Audio not yet on disk, or null once it is. */
   bytes: ArrayBuffer | null;
   result: RecordingResult;
-  /**
-   * The capture streamed into the hidden in-progress file: write any tail
-   * there, then move the file to the result's path.
-   */
   streamed: boolean;
 }
 
@@ -180,11 +150,6 @@ function abortError(message = "Recording was cancelled."): Error {
   return error;
 }
 
-/**
- * Owns one microphone capture from permission request through durable vault
- * persistence. The public promise settles once, so callers never have to
- * coordinate MediaRecorder callbacks, track events, and vault writes.
- */
 export class RecordingSession {
   private readonly app: App;
   private readonly options: RecordingSessionOptions;
@@ -199,23 +164,16 @@ export class RecordingSession {
   private state: CaptureState = "idle";
   private mediaStream: MediaStream | null = null;
   private mediaRecorder: MediaRecorder | null = null;
-  /** Captured audio not yet on disk: all of it unless streaming to disk. */
   private chunks: Blob[] = [];
   private bufferedBytes = 0;
   private encodedBytes = 0;
   private persistedBytes = 0;
   private captureLimitReached = false;
-  /** The hidden in-progress file, once its first audio is written. */
   private streamPath: string | null = null;
-  /**
-   * An append failed, so the file may hold part of that buffer beyond
-   * `persistedBytes`, the length known to be good.
-   */
   private streamUncertain = false;
   private streamFailed = false;
   private streamWrite: Promise<void> | null = null;
   private lastStreamFlushAt = 0;
-  /** The container and path are fixed once audio is headed for disk. */
   private outputLocked = false;
   private outputStem: string | null = null;
   private outputPath: string | null = null;
@@ -350,12 +308,10 @@ export class RecordingSession {
     return this.state === "recording";
   }
 
-  /** The hidden file this capture streams into, once it exists. */
   public get inProgressPath(): string | null {
     return this.streamPath;
   }
 
-  /** The capture bound in force: disk-backed while streaming, memory otherwise. */
   public get captureLimitBytes(): number {
     return this.isStreaming() ? this.maxStreamedBytes : this.maxEncodedBytes;
   }
@@ -417,7 +373,6 @@ export class RecordingSession {
       try {
         if (recorder.state !== "inactive") recorder.stop();
       } catch {
-        // The host may already have torn down the recorder realm.
       }
     }
 
@@ -450,7 +405,6 @@ export class RecordingSession {
         try {
           recorder.requestData?.();
         } catch {
-          // Some WebViews reject requestData immediately before stop.
         }
         this.armStopWatchdog();
         recorder.stop();
@@ -479,9 +433,6 @@ export class RecordingSession {
       const streamed = this.streamPath !== null;
       if (!streamed && this.chunks.length === 0) throw new Error("No audio was captured.");
 
-      // Streaming leaves only a tail here, if an append failed, and then moves
-      // the in-progress file into place. Otherwise this is the whole
-      // recording, materialized once.
       const bytes = this.chunks.length > 0 ? await this.encodeChunks(this.chunks) : null;
       const result: RecordingResult = {
         filePath: this.outputPath,
@@ -533,12 +484,6 @@ export class RecordingSession {
     return new BlobConstructor([...chunks], { type: this.recordingMimeType }).arrayBuffer();
   }
 
-  /**
-   * Start one append of everything buffered, unless one is already running.
-   * The first write creates the hidden in-progress file as soon as audio
-   * arrives; later writes wait for the flush interval so a long recording
-   * stays cheap.
-   */
   private flushToDisk(force: boolean): void {
     if (!this.isStreaming() || this.streamWrite || this.chunks.length === 0 || !this.outputPath) return;
     if (
@@ -554,8 +499,6 @@ export class RecordingSession {
     const count = chunks.length;
     this.streamWrite = this.writeStreamBatch(path, chunks.slice(0, count))
       .then((written) => {
-        // Chunks stay buffered until they are on disk, so a failed append
-        // keeps them in order for the in-memory fallback.
         if (this.chunks === chunks) chunks.splice(0, count);
         this.bufferedBytes = Math.max(0, this.bufferedBytes - written);
       })
@@ -580,8 +523,6 @@ export class RecordingSession {
     try {
       await adapter.writeBinary(path, bytes);
     } catch (error) {
-      // The capture falls back to memory, so a fragment must never be
-      // recovered later as a second, partial recording.
       await this.discardFragment(path);
       throw error;
     }
@@ -599,10 +540,6 @@ export class RecordingSession {
     return bytes.byteLength;
   }
 
-  /**
-   * Delete an abandoned fragment. If that fails, rename it so recovery skips
-   * it; if that fails too, ask the caller to record it as discarded.
-   */
   private async discardFragment(path: string): Promise<void> {
     const adapter = this.app.vault.adapter;
     try {
@@ -625,11 +562,6 @@ export class RecordingSession {
     }
   }
 
-  /**
-   * Append `bytes` after the audio known to be on disk. After a failed append
-   * the file may already hold a prefix of these bytes, so its size decides
-   * where to resume and no audio is written twice.
-   */
   private async appendToStream(bytes: ArrayBuffer): Promise<void> {
     const adapter = this.app.vault.adapter as BinaryAppendAdapter;
     if (!this.streamPath || typeof adapter.appendBinary !== "function") {
@@ -652,7 +584,6 @@ export class RecordingSession {
     this.persistedBytes += bytes.byteLength;
   }
 
-  /** Wait for in-flight appends, then write whatever is still buffered. */
   private async drainStreamWrites(): Promise<void> {
     await this.settleStreamWrite();
     if (this.isStreaming() && this.chunks.length > 0) {
@@ -817,10 +748,6 @@ export class RecordingSession {
     this.flushToDisk(false);
   }
 
-  /**
-   * Memory holds the buffered audio. Streaming adds a disk bound on the whole
-   * capture; without it the memory bound covers the whole capture.
-   */
   private remainingCaptureBytes(): number {
     const memory = this.maxEncodedBytes - this.bufferedBytes;
     return this.isStreaming()
@@ -920,7 +847,6 @@ export class RecordingSession {
         if (this.wakeLockSentinel === sentinel) this.wakeLockSentinel = null;
       }, { once: true });
     } catch {
-      // Wake locks are an optimization. Background lifecycle handling remains authoritative.
     } finally {
       this.wakeLockRequestPending = false;
     }
@@ -952,11 +878,9 @@ export class RecordingSession {
         try {
           track.stop();
         } catch {
-          // A browser can report a track that has already ended.
         }
       }
     } catch {
-      // A malformed host stream is treated as already released.
     }
   }
 

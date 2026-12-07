@@ -8,7 +8,6 @@
  */
 export type StudioCardLock = {
   readonly locked: boolean;
-  /** Runs `apply` now and on every change; `owner` leaving the card's DOM ends the watch. */
   watch: (apply: (locked: boolean) => void, owner?: Element) => void;
 };
 
@@ -31,7 +30,6 @@ export function watchStudioCardLock(
   else state.watch(apply, owner);
 }
 
-/** Keeps a control disabled while the card is locked, and always when `alsoDisabled`. */
 export function lockStudioControl(
   state: StudioCardLockState,
   control: Element & { disabled: boolean },
@@ -42,10 +40,6 @@ export function lockStudioControl(
   }, control);
 }
 
-/**
- * `root` is the card: a watch whose owner was removed from it (a re-rendered
- * row, say) is dropped on the next change.
- */
 export function createStudioCardLock(locked: boolean, root?: Element): StudioCardLockController {
   let current = locked;
   const watchers = new Map<(locked: boolean) => void, Element | undefined>();

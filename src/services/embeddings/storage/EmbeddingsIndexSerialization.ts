@@ -1,26 +1,3 @@
-/**
- * EmbeddingsIndexSerialization - portable, device-independent encoding of the
- * embedding index.
- *
- * The on-disk IndexedDB store is scoped to a per-install `vaultInstanceId`, so it
- * is never captured by vault sync or backups and never restored on a new device.
- * This module turns the store's `EmbeddingVector[]` into files that CAN live in
- * the vault folder, and back again.
- *
- * Format 4 (written): `index.json` is a small manifest, and the records live in
- * a fixed number of shard files keyed by a hash of the note path, so one edit
- * rewrites one shard. Each shard is a single self-validating binary file: a
- * short prefix, a JSON header with the paths, per-note metadata and chunk
- * tables, then the vectors as int8 with one Float32 scale per vector. Fields
- * that can be derived (record ids, per-record namespace, generation and
- * dimension, section titles, titles equal to the file name) are not stored.
- *
- * Format 3 (read only): one JSON envelope with every record and base64 Float32
- * vectors. Existing vaults and devices still on older releases carry it, so
- * restore keeps reading it.
- *
- * Pure module: no IndexedDB, no Obsidian, no Node — safe to load in any runtime.
- */
 
 import type { EmbeddingVector } from "../types";
 import { LOCAL_EMPTY_EMBEDDING_NAMESPACE } from "../LocalEmptyEmbeddingMarker";
@@ -37,7 +14,6 @@ import { base64ToBytes as decodeBase64 } from "../../../utils/base64";
  * @internal Tests assert against this value.
  */
 export const LEGACY_EMBEDDINGS_INDEX_FORMAT = 3;
-/** The manifest-plus-shards format this release writes. */
 const PORTABLE_INDEX_FORMAT = 4;
 export const PORTABLE_SHARD_COUNT = 32;
 const PORTABLE_VECTOR_ENCODING = "int8-scaled-v1" as const;
@@ -47,7 +23,6 @@ export interface SerializedEmbeddingVector {
   id: string;
   path: string;
   chunkId: number;
-  /** Base64 of the vector's little-endian Float32 bytes ("" for empty vectors). */
   vector: string;
   metadata: EmbeddingVector["metadata"];
 }
@@ -58,18 +33,15 @@ export interface SerializedEmbeddingVector {
  */
 export interface SerializedEmbeddingsIndex {
   format: number;
-  /** Snapshot creation time (caller-supplied; null when unknown). */
   createdAt: number | null;
   vectorCount: number;
   vectors: SerializedEmbeddingVector[];
 }
 
-/** The format-4 `index.json`: small, and rewritten only when it changes. */
 export interface PortableIndexManifest {
   format: typeof PORTABLE_INDEX_FORMAT;
   vectorEncoding: typeof PORTABLE_VECTOR_ENCODING;
   shardCount: number;
-  /** The searchable generation when the snapshot was written. */
   committedNamespace: string | null;
 }
 
@@ -110,13 +82,6 @@ function parseChunkId(value: unknown, id: string): number {
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
 }
 
-/**
- * Decode a format-3 envelope back into `EmbeddingVector[]`.
- *
- * Fails safe: an unknown format or a non-array payload yields `[]` (the caller
- * re-embeds), and individual malformed/corrupt records are skipped rather than
- * aborting the whole restore.
- */
 export function deserializeEmbeddingsIndex(input: unknown): EmbeddingVector[] {
   if (!input || typeof input !== "object") return [];
   const envelope = input as Partial<SerializedEmbeddingsIndex>;
@@ -169,9 +134,8 @@ export function deserializeEmbeddingsIndex(input: unknown): EmbeddingVector[] {
   return vectors;
 }
 
-// --- Format 4 ---------------------------------------------------------------
 
-const SHARD_MAGIC = 0x58495353; // "SSIX" read as a little-endian u32
+const SHARD_MAGIC = 0x58495353;
 const SHARD_LAYOUT_VERSION = 1;
 const SHARD_PREFIX_BYTES = 20;
 const SCALE_BYTES = 4;
@@ -182,7 +146,6 @@ interface ShardChunk {
   contentHash: string;
   excerpt?: string;
   headingPath?: string[];
-  /** Only when it differs from the heading path joined with " › ". */
   sectionTitle?: string;
   chunkLength?: number;
   isEmpty?: true;
@@ -190,11 +153,9 @@ interface ShardChunk {
 
 interface ShardNote {
   path: string;
-  /** Index into the shard header's namespace table. */
   namespace: number;
   mtime: number;
   createdAt: number;
-  /** Only when it differs from the file name without its extension. */
   title?: string;
   sourceSha256?: string;
   complete?: boolean;
@@ -219,7 +180,6 @@ function fnv1a(bytes: Uint8Array): number {
   return hash >>> 0;
 }
 
-/** Stable shard for a vault path; a renamed note may move to another shard. */
 export function portableShardOf(path: string, shardCount = PORTABLE_SHARD_COUNT): number {
   let hash = 0x811c9dc5;
   for (let index = 0; index < path.length; index += 1) {
@@ -248,12 +208,6 @@ function chunkIdOf(vector: EmbeddingVector): number {
   return parseChunkId(vector.chunkId, vector.id);
 }
 
-/**
- * Encode every complete note of one shard. Records are grouped per note and
- * generation; a group without its root record is skipped, because a note
- * without a root is never considered indexed. Returns null when nothing is
- * left to write.
- */
 export function encodePortableShard(shard: number, vectors: readonly EmbeddingVector[]): ArrayBuffer | null {
   const groups = new Map<string, EmbeddingVector[]>();
   for (const vector of vectors) {
@@ -349,11 +303,6 @@ export function encodePortableShard(shard: number, vectors: readonly EmbeddingVe
   return buffer;
 }
 
-/**
- * The content checksum a shard's writer stored in its prefix, read without
- * decoding or hashing the shard. Null when the prefix is not a shard this
- * build can read, or its lengths do not match the file.
- */
 export function readPortableShardChecksum(buffer: ArrayBuffer): number | null {
   if (buffer.byteLength < SHARD_PREFIX_BYTES) return null;
   const view = new DataView(buffer);
@@ -374,11 +323,6 @@ function optionalString(value: unknown): string | undefined {
   return typeof value === "string" ? value : undefined;
 }
 
-/**
- * Decode one shard. A truncated, partially synced or otherwise corrupt file
- * throws; the caller skips it and those notes are re-embedded. Notes that fail
- * validation are dropped, the way format 3 drops malformed records.
- */
 export function decodePortableShard(buffer: ArrayBuffer, expectedShard?: number): EmbeddingVector[] {
   if (buffer.byteLength < SHARD_PREFIX_BYTES) throw new Error("Portable shard is truncated.");
   const view = new DataView(buffer);
@@ -421,8 +365,6 @@ export function decodePortableShard(buffer: ArrayBuffer, expectedShard?: number)
     let valid = path.length > 0 && isFiniteNumber(rawNote.mtime) && isFiniteNumber(rawNote.createdAt);
     const decoded: EmbeddingVector[] = [];
     for (const rawChunk of rawNote.chunks) {
-      // Consume this chunk's payload even when the note is rejected, so the
-      // following notes stay aligned with their vectors.
       let vector: Float32Array | null;
       if (withVectors) {
         if (offset + SCALE_BYTES + dimensions! > buffer.byteLength) {
@@ -498,7 +440,6 @@ export function buildPortableManifest(committedNamespace: string | null): Portab
   };
 }
 
-/** A format-4 manifest this build can read, or null. */
 export function parsePortableManifest(value: unknown): PortableIndexManifest | null {
   if (
     !isRecord(value)

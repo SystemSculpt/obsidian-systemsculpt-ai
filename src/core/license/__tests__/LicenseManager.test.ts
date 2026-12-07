@@ -73,7 +73,7 @@ describe("LicenseManager", () => {
 
     it("skips validation when license was recently validated", async () => {
       mockPlugin.settings.licenseValid = true;
-      mockPlugin.settings.lastValidated = Date.now() - 1000; // 1 second ago
+      mockPlugin.settings.lastValidated = Date.now() - 1000;
 
       await manager.initializeLicense();
 
@@ -82,11 +82,10 @@ describe("LicenseManager", () => {
 
     it("schedules validation when license was not validated recently", async () => {
       mockPlugin.settings.licenseValid = true;
-      mockPlugin.settings.lastValidated = Date.now() - 25 * 60 * 60 * 1000; // 25 hours ago
+      mockPlugin.settings.lastValidated = Date.now() - 25 * 60 * 60 * 1000;
 
       await manager.initializeLicense();
 
-      // Fast-forward to allow deferred validation
       jest.runAllTimers();
       await Promise.resolve();
 
@@ -236,7 +235,6 @@ describe("LicenseManager", () => {
       mockPlugin.settings.licenseValid = false;
       mockPlugin.settings.lastValidated = 0;
 
-      // Call initializeLicense multiple times
       await manager.initializeLicense();
       await manager.initializeLicense();
       await manager.initializeLicense();
@@ -244,7 +242,6 @@ describe("LicenseManager", () => {
       jest.runAllTimers();
       await Promise.resolve();
 
-      // Should only validate once
       expect(mockPlugin.aiService.validateLicenseDetailed).toHaveBeenCalledTimes(1);
     });
 
@@ -258,7 +255,6 @@ describe("LicenseManager", () => {
       jest.runAllTimers();
       await (manager as any).pendingValidation;
 
-      // LicenseService owns the state transition; the manager only schedules it.
       expect(mockPlugin.aiService.validateLicenseDetailed).toHaveBeenCalled();
       expect(mockSettingsManager.updateSettings).not.toHaveBeenCalled();
       expect(mockedNotice).toHaveBeenCalledWith(

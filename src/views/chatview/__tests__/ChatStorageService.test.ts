@@ -6,13 +6,11 @@ import { isPathInDirectory, resolveChatsDirectory } from "../storage/ChatTranscr
 import { ChatStorageService, SavedChatCorruptedError } from "../ChatStorageService";
 import { ChatMessage, ChatRole } from "../../../types";
 
-// Mock parseYaml and stringifyYaml
 jest.mock("obsidian", () => {
   const actual = jest.requireActual("obsidian");
   return {
     ...actual,
     parseYaml: jest.fn((yaml) => {
-      // Simple YAML parsing for tests
       const result: any = {};
       const lines = yaml.split("\n");
       for (const line of lines) {
@@ -31,7 +29,6 @@ jest.mock("obsidian", () => {
   };
 });
 
-// Mock ChatMarkdownSerializer
 jest.mock("../storage/ChatMarkdownSerializer", () => ({
   ChatMarkdownSerializer: {
     serializeMessages: jest.fn().mockReturnValue("## Messages\n\nSerialized content here"),
@@ -111,8 +108,6 @@ describe("ChatStorageService", () => {
         "Archive/Chats/chat-live.md",
         "Archive/Chats/chat-new.md",
       ]);
-      // The live folder is searched first; a chat that stayed in an earlier
-      // chats folder is still found there.
       expect(mockVault.getAbstractFileByPath.mock.calls).toEqual([
         ["Archive/Chats/chat-live.md"],
         ["SystemSculpt/Chats/chat-live.md"],
@@ -181,7 +176,6 @@ describe("ChatStorageService", () => {
     it("checks if file exists before saving", async () => {
       await service.saveChat("new-chat-2", testMessages);
 
-      // getAbstractFileByPath should be called to check if file exists
       expect(mockVault.getAbstractFileByPath).toHaveBeenCalled();
     });
 
@@ -207,7 +201,6 @@ describe("ChatStorageService", () => {
       expect(createdContent).toContain('id: "test-chat"');
       expect(createdContent).toContain('title: "Untitled Chat"');
       expect(createdContent).toContain('approvalMode: "ask"');
-      // History lists chats from this count without reading transcripts.
       expect(createdContent).toContain("messageCount: 2");
     });
 
@@ -280,7 +273,6 @@ Content here`);
       const serializer = () => jest.requireMock("../storage/ChatMarkdownSerializer")
         .ChatMarkdownSerializer as { parseMetadata: jest.Mock };
 
-      /** A note whose stat changes on every write, as in Obsidian's vault. */
       function note(path: string) {
         let clock = 1;
         const file = new TFile({ path, stat: { ctime: clock, mtime: clock, size: 10 } });
@@ -319,8 +311,6 @@ Content here`);
         await tagged.saveChat("kept-chat", testMessages);
         mockVault.getAbstractFileByPath.mockReturnValue(file);
 
-        // The user adds a tag and backdates `created`; Obsidian's metadata
-        // cache has not indexed the edit yet.
         touch(512);
         (mockApp as any).metadataCache = {
           getFileCache: jest.fn(() => ({ frontmatter: { id: "kept-chat", version: 1, tags: ["project"] } })),
@@ -358,7 +348,6 @@ Content here`);
         await service.loadChat("test-chat");
         const result = await service.saveChat("test-chat", testMessages);
 
-        // Only the load read the note.
         expect(mockVault.read).toHaveBeenCalledTimes(1);
         expect(result.version).toBe(8);
         const content = mockVault.modify.mock.calls[0][1] as string;
@@ -776,7 +765,6 @@ ${buildBody(actualSerializer)}`, newline, bom));
       mockedSerializer.serializeMessages.mockImplementationOnce((messages: ChatMessage[]) => (
         actualSerializer.serializeMessages(messages)
       ));
-      // Obsidian's YAML ends with a newline, so the saved note reads back.
       jest.mocked(stringifyYaml).mockImplementationOnce((metadata: Record<string, unknown>) => (
         `id: ${metadata.id}\ntitle: ${metadata.title}\n`
       ));

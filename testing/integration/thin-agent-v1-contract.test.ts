@@ -183,7 +183,6 @@ describe("thin-agent-v1 application contract", () => {
       }),
       DEFAULT_THIN_AGENT_INPUT_LIMITS,
     )).toThrow(ThinAgentContractError);
-    // Three 6 MiB images exceed the 16 MiB per-message total.
     expect(() => parseThinAgentContextRequest(
       request(atLimit, image(maxImageBytes), image(maxImageBytes, "image/webp")),
       DEFAULT_THIN_AGENT_INPUT_LIMITS,

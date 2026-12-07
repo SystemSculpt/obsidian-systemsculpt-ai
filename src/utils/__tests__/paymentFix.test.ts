@@ -15,8 +15,6 @@ const balance = (extra: Partial<CreditsBalanceSnapshot>): CreditsBalanceSnapshot
   ...extra,
 });
 
-// T-5348: a failed renewal earns no included credits, like a starter, but must
-// fix its card on the existing plan instead of buying a second Monthly.
 describe("past-due versus starter", () => {
   it.each([
     ["starter", null, true, false],

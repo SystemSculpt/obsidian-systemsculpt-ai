@@ -112,7 +112,6 @@ function makeDevelopmentHarness(options: { chatId?: string; draft?: string } = {
       for (const turn of container.querySelectorAll("[data-testid='chat.turn']")) turn.remove();
     }),
   };
-  // The run line's mode segment and its Obsidian menu (AgentRunLine).
   const mode = document.createElement("button");
   mode.dataset.testid = "chat.run.mode";
   mode.dataset.mode = view.approvalMode;
@@ -664,8 +663,6 @@ describe("test driver actions", () => {
       ctx.app.workspace.getLeavesOfType = () => [leaf];
       ctx.app.workspace.getMostRecentLeaf = () => leaf;
 
-      // Reproduce browser geometry: only the viewport can scroll; the inner
-      // conversation grows with its content and clamps scrollTop to zero.
       let scrollTop = 73.5;
       Object.defineProperties(workspace.viewport, {
         clientHeight: { configurable: true, value: 578 },
@@ -728,7 +725,6 @@ describe("test driver actions", () => {
         attr: { "data-testid": `chat.composer.attachment.${action}` },
       });
     }
-    // Old CSS alone must not win over the supported identities.
     harness.container.createEl("textarea", { cls: "systemsculpt-agent-prompt-input" });
     harness.container.createEl("button", { cls: "systemsculpt-agent-send" });
     harness.container.createEl("button", { cls: "systemsculpt-agent-stop" });
@@ -1498,8 +1494,6 @@ describe("guarded development driver actions", () => {
       harness.view.chatId = "";
       harness.input.value = "";
       setTimeout(() => {
-        // AgentChatView.startNewChat resets the composer after awaiting its
-        // session replacement, even when the old composer was already blank.
         harness.input.value = "";
         harness.setMode("ask");
         harness.triggerChatLoaded("");
@@ -2318,14 +2312,9 @@ describe("guarded development driver actions", () => {
       },
     )).resolves.toMatchObject({ approved: true, toolName: "edit" });
     expect(clicked).toHaveBeenCalledTimes(1);
-    // No reset: an approved mutation demands full marker-folder cleanup, which
-    // the dedicated cleanup tests already cover; this harness is test-local.
   });
 
   it("approves an edit whose every optional field echoes its executor default", async () => {
-    // Pins the live tool-matrix observation: the model echoed isRegex:false and
-    // preserveIndent:true (both executor defaults, byte-identical effect)
-    // alongside occurrence/mode/strict, and approval must not refuse that.
     const marker = "SS-DEV-TEST-MUTATIONECHOES";
     const harness = makeDevelopmentHarness();
     await runDriverAction(harness.ctx, "chat.beginDevelopmentState", { marker });
@@ -2367,8 +2356,6 @@ describe("guarded development driver actions", () => {
       },
     )).resolves.toMatchObject({ approved: true, toolName: "edit" });
     expect(clicked).toHaveBeenCalledTimes(1);
-    // No reset: an approved mutation demands full marker-folder cleanup, which
-    // the dedicated cleanup tests already cover; this harness is test-local.
   });
 
   it("still refuses an edit whose echoed optional field changes the effect", async () => {
@@ -2585,7 +2572,6 @@ describe("guarded development driver actions", () => {
     tool.dataset.state = "succeeded";
     status.dataset.status = "Thinking";
     await new Promise((resolve) => window.setTimeout(resolve, 0));
-    // No state/class/text mutation accompanies this icon change.
     tool.querySelector<HTMLElement>('[data-testid="chat.tool.state"]')!.dataset.iconState = "check";
     await new Promise((resolve) => window.setTimeout(resolve, 0));
     turn.createDiv({

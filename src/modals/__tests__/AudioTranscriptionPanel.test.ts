@@ -312,7 +312,6 @@ describe("AudioTranscriptionPanel", () => {
 
     await flushPromises();
 
-    // The panel owns the warning: its status says so and its details name it.
     expect(document.body.textContent).toContain("Transcript saved with a warning");
     expect(document.querySelector(".systemsculpt-progress-detail")?.textContent)
       .toBe(`The source audio could not be moved to trash.\n${completedResult.outputPath}`);

@@ -399,7 +399,6 @@ describe("EmbeddingsPendingFilesModal", () => {
       const layoutHeight = jest.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
         return this.matches(".ss-pending-files__measure") ? height : 0;
       });
-      // Transforms affect these bounds, but must never affect scroll geometry.
       const bounds = jest.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ height: 69.84 } as DOMRect);
       try {
         document.body.append(modal.modalEl);
@@ -419,19 +418,19 @@ describe("EmbeddingsPendingFilesModal", () => {
         expect(list.querySelector('[data-file-path="notes/file-5000.md"]')).not.toBeNull();
         list.scrollTop = 10_000 * height - list.clientHeight;
         height = 144;
-        viewport = 216; // Shrinks in the same delivery as the typography change.
+        viewport = 216;
         resize([], {} as ResizeObserver);
         expect(list.scrollTop).toBe(10_000 * height - list.clientHeight);
         expect(list.querySelector('[data-file-path="notes/file-9999.md"]')).not.toBeNull();
         viewport = 360;
-        list.scrollTop = 10_000 * height - viewport; // Browser clamps after viewport growth.
+        list.scrollTop = 10_000 * height - viewport;
         height = 156;
         resize([], {} as ResizeObserver);
         expect(list.scrollTop).toBe(10_000 * height - viewport);
 
         const search = modal.modalEl.querySelector<HTMLInputElement>('input[type="search"]')!;
         search.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }));
-        height = 168; // No observer delivery yet: keyboard navigation must refresh first.
+        height = 168;
         document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true }));
         expect((document.activeElement as HTMLElement).dataset.filePath).toBe("notes/file-9999.md");
         expect(content.style.getPropertyValue("--ss-pending-list-height")).toBe("1680000px");

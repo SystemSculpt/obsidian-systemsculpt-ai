@@ -20,18 +20,7 @@ export type ConcurrencyFailure = {
   path: string;
 };
 
-/**
- * Utility functions for first-party vault tools.
- */
 
-/**
- * Node `fs`/`path` are reached through the canonical desktop boundary so they
- * stay demand-loaded instead of adding work to plugin startup. Vault APIs
- * remain the fallback when an adapter does not expose an absolute base path.
- */
-/**
- * Format bytes to human readable string
- */
 export function formatBytes(bytes: number): string {
   if (bytes === 0) return '0 Bytes';
   const k = 1024;
@@ -76,8 +65,6 @@ export async function ensureAdapterFolder(adapter: VaultDataAdapter, folderPath:
     await fsMod.mkdir(fullPath, { recursive: true });
     return;
   }
-  // No-base-path adapter fallback: mkdir may be non-recursive, so build each
-  // ancestor segment-by-segment, skipping ones that already exist (#142).
   if (adapter && typeof adapter.mkdir === "function") {
     const normalized = normalizeVaultPath(String(folderPath ?? ""));
     if (!normalized) return;
@@ -97,7 +84,6 @@ export async function ensureAdapterFolder(adapter: VaultDataAdapter, folderPath:
         try {
           await adapter.mkdir(current);
         } catch {
-          // Tolerate races / "already exists" — a sibling op may have created it.
         }
       }
     }
@@ -254,10 +240,6 @@ export async function listAdapterDirectory(adapter: VaultDataAdapter, dirPath: s
   throw new Error("Adapter base path unavailable");
 }
 
-/**
- * Move a vault path on disk. Desktop uses the Node fast-path; adapter fallbacks
- * (no base path / no Node) rename through the adapter API (#142).
- */
 export async function renameAdapterPath(adapter: VaultDataAdapter, sourcePath: string, destPath: string): Promise<void> {
   const sourceFull = resolveAdapterPath(adapter, sourcePath);
   const destFull = resolveAdapterPath(adapter, destPath);
@@ -277,19 +259,10 @@ export async function renameAdapterPath(adapter: VaultDataAdapter, sourcePath: s
 }
 
 
-/** Tool paths may be URI-encoded; stored vault paths must not be decoded. */
 export function ensureVaultFolder(app: App, folderPath: string): Promise<void> {
   return ensureVaultFolderPath(app, normalizeVaultPath(String(folderPath ?? "")));
 }
 
-/**
- * The path a create or move will actually produce. Segments that already
- * exist are kept exactly, so an agent can still address, overwrite or rename
- * a file whose name cannot sync. Every segment the call would create goes
- * through the shared vault file-name sanitizer. A sanitized name never lands
- * on an existing item the agent did not name: "a:b.md" beside an unrelated
- * "a b.md" becomes "a b 1.md".
- */
 export function resolvePortableVaultPath(app: App, path: string): string {
   const resolved: string[] = [];
   let creating = false;
@@ -303,8 +276,6 @@ export function resolvePortableVaultPath(app: App, path: string): string {
       continue;
     }
     const safe = toSafeVaultFileName(segment);
-    // Only the first created segment can collide: everything after it lives
-    // under a folder that did not exist.
     resolved.push(!creating && safe !== segment ? unusedSiblingName(app, resolved, safe) : safe);
     creating = true;
   }
@@ -324,19 +295,12 @@ function unusedSiblingName(app: App, parent: readonly string[], name: string): s
   throw new Error(`Could not find an unused name for "${name}".`);
 }
 
-/**
- * Tool results carry this under `notice`, which reaches the model intact;
- * error text does not. The agent must learn the path it should use next.
- */
 export function portableVaultPathNotice(requested: string, actual: string): string {
   return `Used "${actual}" instead of "${requested}" because that name would not work on every device or in Obsidian Sync. `
     + "Names cannot contain : ? * \" < > | \\ # ^ [ ] or control characters, start with a dot or space, end with a dot or space, or be a reserved Windows name such as CON. "
     + `Use "${actual}" in later steps.`;
 }
 
-/**
- * Validate that a path is allowed within the given allowed paths
- */
 export function validatePath(path: string, allowedPaths: string[]): boolean {
   const normalizedPath = normalizePath(normalizeVaultPath(path));
   if (normalizedPath.length === 0) {
@@ -346,7 +310,6 @@ export function validatePath(path: string, allowedPaths: string[]): boolean {
     });
   }
   
-  // Check if path is within allowed paths
   for (const allowedPath of allowedPaths) {
     if (allowedPath === "/") {
       return true;
@@ -363,16 +326,10 @@ export function validatePath(path: string, allowedPaths: string[]): boolean {
   return false;
 }
 
-/**
- * Normalize line endings for consistent handling
- */
 export function normalizeLineEndings(text: string): string {
   return text.replace(/\r\n/g, '\n');
 }
 
-/**
- * Create a simple diff summary for preview
- */
 export function createSimpleDiff(originalContent: string, newContent: string, filepath: string = 'file'): string {
   const normalizedOriginal = normalizeLineEndings(originalContent);
   const normalizedNew = normalizeLineEndings(newContent);
@@ -388,18 +345,17 @@ export function createSimpleDiff(originalContent: string, newContent: string, fi
   diffLines.push(`--- ${filepath}`);
   diffLines.push(`+++ ${filepath}`);
 
-  // Line-by-line comparison with character budget
   const maxLines = Math.max(originalLines.length, newLines.length);
   let totalAdded = 0;
   let totalRemoved = 0;
 
   const MAX_CHARS = FILESYSTEM_LIMITS.MAX_RESPONSE_CHARS;
-  const SUMMARY_RESERVE = 256; // space for footer
-  const HEADER_LEN = diffLines.join('\n').length + 1; // include newline
+  const SUMMARY_RESERVE = 256;
+  const HEADER_LEN = diffLines.join('\n').length + 1;
   let used = HEADER_LEN;
 
   const pushIfFits = (line: string) => {
-    const need = line.length + 1; // newline
+    const need = line.length + 1;
     if (used + need <= (MAX_CHARS - SUMMARY_RESERVE)) {
       diffLines.push(line);
       used += need;
@@ -440,9 +396,6 @@ export function createSimpleDiff(originalContent: string, newContent: string, fi
   return diffLines.join('\n') + `\n\nSummary: +${totalAdded} -${totalRemoved} lines${summarySuffix}`;
 }
 
-/**
- * Helper to run a set of promises with limited parallelism
- */
 export async function runWithConcurrency<T>(
   items: string[], 
   worker: (item: string) => Promise<T>, 
@@ -457,7 +410,6 @@ export async function runWithConcurrency<T>(
       try {
         ret.push(await worker(current));
       } catch (err) {
-        // Propagate error as result shape for consistency
         ret.push({ error: err, path: current });
       }
     }
@@ -467,9 +419,6 @@ export async function runWithConcurrency<T>(
   return ret;
 }
 
-/**
- * Create a line number calculator for efficient line lookup
- */
 export function createLineCalculator(content: string): (index: number) => number {
   const lineStarts = [0];
   for (let i = 0; i < content.length; i++) {
@@ -479,7 +428,6 @@ export function createLineCalculator(content: string): (index: number) => number
   }
   
   return (index: number): number => {
-    // Binary search for line number
     let left = 0;
     let right = lineStarts.length - 1;
     
@@ -497,13 +445,10 @@ export function createLineCalculator(content: string): (index: number) => number
       }
     }
     
-    return lineStarts.length; // Fallback
+    return lineStarts.length;
   };
 }
 
-/**
- * Get all files from a folder recursively
- */
 export function getFilesFromFolder(folder: TFolder): TFile[] {
   const files: TFile[] = [];
   const processFolder = (currentFolder: TFolder) => {

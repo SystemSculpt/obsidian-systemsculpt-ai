@@ -1,24 +1,12 @@
-/**
- * SystemSculptTestDriver/v1
- *
- * Wire protocol shared by the in-plugin E2E test driver and the external
- * `npm run e2e` CLI. The CLI hosts a localhost WebSocket server and writes a
- * handshake file into the plugin's config directory; the driver (present only
- * in non-release builds) polls for that file and dials out. The plugin never
- * opens a listening socket.
- */
 
 export const TEST_DRIVER_MARKER = "SystemSculptTestDriver/v1";
 
 const TEST_DRIVER_PROTOCOL_VERSION = 1;
 
-/** Handshake file name inside `<configDir>/plugins/<plugin-id>/`. */
 export const TEST_DRIVER_HANDSHAKE_FILE = "e2e-driver.json";
 
-/** How often the driver looks for a fresh handshake file. */
 export const TEST_DRIVER_POLL_INTERVAL_MS = 1000;
 
-/** Handshake files older than this are ignored as stale. */
 const TEST_DRIVER_HANDSHAKE_MAX_AGE_MS = 6 * 60 * 60 * 1000;
 
 export interface TestDriverHandshake {

@@ -1,21 +1,8 @@
-/**
- * The canvas is a scroll box; the world inside it is unbounded.
- *
- * World coordinates are what nodes, shapes, and edges store. The scroll box
- * only needs to cover what the user can see plus room to keep moving, so it is
- * sized from the content and the current view and moved with an origin offset
- * (`world + origin = scroll box px`). When the view nears an edge the extent
- * grows in that direction in viewport-sized chunks and the scroll position is
- * compensated, so the canvas feels infinite without ever laying out more than
- * a few screens of empty space. Nothing here touches the DOM.
- */
 
 export type StudioWorldRect = Readonly<{ left: number; top: number; right: number; bottom: number }>;
 
-/** Scroll-box coverage in world px: the box spans [left, left + width] × [top, top + height]. */
 export type StudioWorldExtent = Readonly<{ left: number; top: number; width: number; height: number }>;
 
-/** Largest scroll box per axis (world px). Layout engines cap around 33M px; keep well under that at max zoom. */
 const STUDIO_WORLD_EXTENT_MAX_SIZE = 2_000_000;
 /**
  * Smallest chunk the extent grows by, so tiny viewports still get real room.
@@ -53,26 +40,14 @@ function worldExtentToRect(extent: StudioWorldExtent): StudioWorldRect {
 }
 
 export type ComputeStudioWorldExtentInput = Readonly<{
-  /** The extent currently laid out, if any. */
   current: StudioWorldExtent | null;
-  /** Everything with a position: nodes and shapes. */
   content: StudioWorldRect | null;
-  /** What the viewport shows right now, in world px. */
   view: StudioWorldRect;
-  /** Room that must exist beyond content and view before growth triggers. */
   margin: { x: number; y: number };
-  /** Room added on a side that had to grow, so growth happens in chunks. */
   slack: { x: number; y: number };
   maxSize?: number;
 }>;
 
-/**
- * Returns the extent that should be laid out. Idempotent: while the padded
- * content and view already fit, the current extent is returned unchanged
- * (same object), so callers can compare by identity. The result never
- * shrinks below the current extent except to honor the size cap, in which
- * case the side farthest from the view is trimmed.
- */
 export function computeStudioWorldExtent(input: ComputeStudioWorldExtentInput): StudioWorldExtent {
   const maxSize = Math.max(1, input.maxSize ?? STUDIO_WORLD_EXTENT_MAX_SIZE);
   const marginX = Math.max(0, input.margin.x);
@@ -102,8 +77,6 @@ export function computeStudioWorldExtent(input: ComputeStudioWorldExtentInput): 
   const viewCenterX = (input.view.left + input.view.right) * 0.5;
   const viewCenterY = (input.view.top + input.view.bottom) * 0.5;
   if (right - left > maxSize) {
-    // Distant content can exceed the cap on both sides. Anchor the capped
-    // scroll box around the view, not either distant content boundary.
     left = Math.min(Math.max(left, viewCenterX - maxSize * 0.5), right - maxSize);
     right = left + maxSize;
   }

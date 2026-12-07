@@ -33,11 +33,8 @@ export type StudioActivityProjectionInput = Readonly<{
   graph: StudioActivityGraph | null;
   runStatus: StudioRunLifecycleStatus;
   getNodeRunState: (nodeId: string) => StudioNodeRunDisplayState;
-  /** Native Codex run records for the open project. */
   agentRuns?: ReadonlyArray<StudioActivityAgentRun>;
-  /** Managed output placeholders that are still waiting for their result. */
   isPlaceholder?: (nodeId: string) => boolean;
-  /** Active runs another machine left unchanged for a while: shown settled, never live. */
   isStaleAgentRun?: (runId: string) => boolean;
 }>;
 
@@ -76,12 +73,6 @@ function latestAgentRunByNode(
   return byNode;
 }
 
-/**
- * Pure derivation of every activity surface from the run presentation, the
- * graph topology, and native Codex runs. Idempotent: replaying the same input
- * yields the same snapshot, so restore-after-reload and live updates share one
- * code path. Nothing here touches the DOM.
- */
 export function projectStudioActivity(input: StudioActivityProjectionInput): StudioActivitySnapshot {
   const graph = input.graph;
   if (!graph) return EMPTY_ACTIVITY_SNAPSHOT;
@@ -102,8 +93,6 @@ export function projectStudioActivity(input: StudioActivityProjectionInput): Stu
       continue;
     }
     const fromAgent = nodeActivityFromAgentRun(agentRun, isStale(agentRun));
-    // A live native run owns the card; otherwise a live graph run does; a
-    // settled or stale native run still reports itself when the graph is quiet.
     if (isLive(agentRun)) nodes.set(node.id, fromAgent);
     else if (fromRun.phase !== "idle") nodes.set(node.id, fromRun);
     else nodes.set(node.id, fromAgent);

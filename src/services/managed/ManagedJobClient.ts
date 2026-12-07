@@ -7,7 +7,6 @@ import { throwIfManagedAborted } from "./ManagedAbort";
 
 /** @internal Tests assert against this value. */
 export const MANAGED_JOB_PROTOCOL = "managed-job-protocol-v1" as const;
-// Bounds only the transfer of a completed document, never server processing.
 const DOCUMENT_DOWNLOAD_TIMEOUT_MS = 10 * 60_000;
 type MultipartJobCapability = Exclude<ManagedJobCapability, "image_generation">;
 type Operation = "create" | "part_url" | "upload_complete" | "upload_abort" | "start" | "status" | "download";
@@ -31,9 +30,6 @@ export class ManagedJobError extends Error {
   }
 }
 
-// Server-authored job failure detail. Codes and messages come from the
-// managed API's fixed public taxonomy, but treat them as untrusted input:
-// only a small character set and bounded length may reach users or logs.
 const JOB_ERROR_CODE_PATTERN = /^[a-z][a-z0-9_]{0,63}$/;
 const JOB_ERROR_MESSAGE_PATTERN = /^[\x20-\x7E]{1,240}$/;
 function jobFailureDetail(holder: unknown): { jobId: string | null; code: string | null; message: string | null } {
@@ -102,9 +98,6 @@ export class ManagedJobClient {
     const headers: Record<string, string> = { "x-systemsculpt-contract": MANAGED_CAPABILITY_CONTRACT, "x-systemsculpt-job-contract": MANAGED_JOB_PROTOCOL, "x-systemsculpt-capability": capability };
     if (descriptor.version.includes(operation)) headers["x-plugin-version"] = this.transport.pluginVersion;
     if (descriptor.idempotent.includes(operation)) { if (!options.operationId || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(options.operationId)) this.invalid("A durable operation ID is required."); const idempotencyOperation = operation === "upload_complete" ? "complete" : operation; const idempotencyKey = `${options.operationId}:${idempotencyOperation}`; if (idempotencyKey.length > 128) this.invalid("The durable operation ID is too long for the idempotency contract."); headers["idempotency-key"] = idempotencyKey; }
-    // Inline Markdown and images have no declared transfer size. Give the
-    // response body a generous backstop; timeout is a retriable transport
-    // failure, so callers retain the admitted operation for recovery.
     const result = await this.transport.job({ path, method: route[0], body: options.body, headers, signal: options.signal, ...(operation === "download" ? { timeoutMs: DOCUMENT_DOWNLOAD_TIMEOUT_MS } : {}) });
     const parsed = await this.parse(capability, operation, result) as T;
     if (

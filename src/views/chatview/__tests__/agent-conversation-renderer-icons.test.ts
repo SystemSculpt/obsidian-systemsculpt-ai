@@ -46,7 +46,6 @@ function presentation(
 describe("AgentConversationRenderer tail status", () => {
   afterEach(async () => {
     jest.useRealTimers();
-    // jsdom queues <details> toggle events as tasks; let them run before this file's window closes.
     await new Promise((resolve) => setTimeout(resolve, 0));
     document.body.empty();
     jest.clearAllMocks();
@@ -840,8 +839,6 @@ describe("AgentConversationRenderer tail status", () => {
 
         if (phase === "recovering") {
           expect(tail.textContent).toBe("Reconnecting");
-          // Only lifecycle and server elapsed time change: cached part identities
-          // must not prevent the live cursor, spinners, and timer from resuming.
           const resumed = { ...running, elapsedMs: 4_000 };
           await renderer.renderActive(resumed, presentAgentConversation(resumed, false));
           expect(parent.querySelector(".systemsculpt-agent-tail-status")).toBe(tail);
@@ -1111,7 +1108,6 @@ describe("AgentConversationRenderer tail status", () => {
       failed,
       presentation("failed", false, "Failed", failed),
     );
-    // With no error card to carry it, the failed status itself is the one alert.
     expect(parent.querySelector(".systemsculpt-agent-tail-status")).toBe(status);
     expect(status.getAttribute("role")).toBe("alert");
     expect(status.getAttribute("aria-live")).toBe("assertive");
@@ -2624,7 +2620,6 @@ describe("AgentConversationRenderer tail status", () => {
     const action = parent.querySelector<HTMLButtonElement>('[data-testid="chat.turn.subscribe"]');
     if (showPlanOffer) {
       expect(parent.textContent).toContain("$9 a month for 10,000 credits.");
-      // One tap to the $9 Monthly checkout (T-5302).
       expect(action?.textContent).toBe("Subscribe");
       action!.click();
       expect(onMonthlyOffer).toHaveBeenCalledTimes(1);
@@ -5239,7 +5234,6 @@ describe("AgentConversationRenderer tail status", () => {
     const overflow = parent.querySelector<HTMLButtonElement>("button[data-agent-activity-overflow]")!;
     expect(overflow.dataset.activitySummary).toBe("Edited Launch plan.md, denied 2 actions, edit Launch plan.md · Withdrawn");
     overflow.click();
-    // Rows keep their order, decisions and approval scope.
     expect([...parent.querySelectorAll(".systemsculpt-agent-part.is-tool .systemsculpt-agent-tool-label")].map(label => label.textContent)).toEqual([
       "Edited Launch plan.md · Approved",
       "Edited Launch plan.md · Approved for this chat",

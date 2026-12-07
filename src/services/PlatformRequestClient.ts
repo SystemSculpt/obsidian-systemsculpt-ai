@@ -4,9 +4,6 @@ import { withClientIdentityHeaders } from "./api/clientIdentity";
 
 export type PlatformTransport = "fetch" | "requestUrl";
 
-// Obsidian requestUrl is the canonical cross-device transport. Direct fetch is
-// reserved for incremental SSE, where requestUrl can only return a buffered
-// response.
 function preferredTransport(stream: boolean): PlatformTransport {
   return stream && typeof window.fetch === "function" ? "fetch" : "requestUrl";
 }
@@ -20,39 +17,13 @@ export type PlatformRequestInput = {
   signal?: AbortSignal;
   cache?: RequestCache;
   licenseKey?: string;
-  /**
-   * Resends the request through requestUrl when direct fetch fails before any
-   * response, where the server may already have received it. Defaults to true,
-   * except for streaming requests, which carry state-changing commands such as
-   * a chat turn and are never sent twice unless the caller opts in.
-   */
   allowTransportFallback?: boolean;
   transport?: PlatformTransport;
   bodyEncoding?: "json" | "raw";
-  /**
-   * Native binary responses expose the host buffer as one body-stream chunk,
-   * after maxResponseBytes validation, without a Response-owned byte copy.
-   * Consumers can retain that chunk's backing buffer instead of joining it.
-   */
   responseEncoding?: "text" | "arrayBuffer";
   maxResponseBytes?: number;
-  /**
-   * Client deadline in milliseconds. When it passes, the request rejects with
-   * PlatformRequestTimeoutError. Non-streaming requests default to
-   * PLATFORM_REQUEST_TIMEOUT_MS, extended for the declared transfer size (see
-   * platformTransferTimeoutMs); raw uploads never get less than two minutes.
-   * The deadline covers a non-streaming response body too; over direct fetch
-   * that body is read before the request resolves. A streaming deadline
-   * covers only the response headers. Streaming requests have no default
-   * deadline. `null` disables it.
-   */
   timeoutMs?: number | null;
-  /**
-   * Replay-safe endpoint used to prove that direct browser fetch can read the
-   * first-party origin before a state-changing streaming request is sent.
-   */
   streamingProbeUrl?: string;
-  /** Observational only; callback failures are contained by the transport. */
   onTransportSelected?: (transport: PlatformTransport) => void;
 };
 
@@ -81,7 +52,6 @@ export function isSafeLoopbackHttpUrl(value: string): boolean {
 
 const RESPONSE_DELIVERY_MODE = new WeakMap<Response, PlatformResponseDeliveryMode>();
 
-/** Client-owned transport metadata; unlike an HTTP header, the server cannot spoof it. */
 export function getPlatformResponseDeliveryMode(
   response: Response,
 ): PlatformResponseDeliveryMode | undefined {
@@ -105,16 +75,10 @@ const STREAMING_PROBE_TIMEOUT_MS = 3_000;
 const STREAMING_PROBE_SUCCESS_TTL_MS = 5 * 60_000;
 const STREAMING_PROBE_FAILURE_TTL_MS = 30_000;
 
-/** Default deadline for an ordinary JSON exchange. */
 export const PLATFORM_REQUEST_TIMEOUT_MS = 30_000;
-/** Slowest sustained link a transfer deadline still admits (512 kbit/s). */
 const MIN_TRANSFER_BYTES_PER_SECOND = 64 * 1024;
 const RAW_UPLOAD_TIMEOUT_FLOOR_MS = 2 * 60_000;
 
-/**
- * Deadline that admits `bytes` of request and response payload at the
- * slowest supported link, on top of the ordinary exchange allowance.
- */
 export function platformTransferTimeoutMs(bytes: number): number {
   return PLATFORM_REQUEST_TIMEOUT_MS
     + Math.ceil((Math.max(0, bytes) * 1_000) / MIN_TRANSFER_BYTES_PER_SECOND);
@@ -141,13 +105,8 @@ function abortError(): DOMException {
 
 type Deadline = Readonly<{ at: number; timeoutMs: number }>;
 
-/** Statuses whose response carries no body, not even an empty buffered one. */
 const NULL_BODY_STATUSES = new Set([204, 205, 304]);
 
-/**
- * Reads a direct fetch response's body now, so the request deadline covers
- * it, and returns an equivalent response over the buffered bytes.
- */
 async function bufferedResponse(response: Response): Promise<Response> {
   const body = NULL_BODY_STATUSES.has(response.status) ? null : await response.arrayBuffer();
   return new Response(body, {
@@ -157,10 +116,6 @@ async function bufferedResponse(response: Response): Promise<Response> {
   });
 }
 
-/**
- * Returns `response` with a body that calls `release` once it has been read
- * to the end, has failed, or was cancelled.
- */
 function releaseAfterBody(response: Response, release: () => void): Response {
   const source = response.body;
   if (!source) {
@@ -196,8 +151,6 @@ function releaseAfterBody(response: Response, release: () => void): Response {
 }
 
 function defaultTimeoutMs(input: PlatformRequestInput, body: ArrayBuffer | string | undefined): number | null {
-  // A stream stays open for a whole turn; its caller owns cancellation, and
-  // the transport choice before it has its own bounded probe.
   if (input.stream) return null;
   const bodyBytes = body === undefined
     ? 0
@@ -212,11 +165,6 @@ export class PlatformRequestClient {
   private readonly streamingProbeResults = new Map<string, StreamingProbeResult>();
   private readonly streamingProbeRequests = new Map<string, Promise<boolean>>();
 
-  /**
-   * Warms the replay-safe streaming transport decision before a user command.
-   * The ordinary request path still performs the same bounded probe whenever
-   * this prewarm was unavailable or its cached result has expired.
-   */
   public async prewarmStreamingFetch(url: string): Promise<boolean> {
     if (preferredTransport(true) !== "fetch") return false;
     return this.probeStreamingFetch(url);
@@ -266,7 +214,6 @@ export class PlatformRequestClient {
     const timeoutMs = input.timeoutMs === undefined
       ? defaultTimeoutMs(input, body)
       : input.timeoutMs;
-    // One deadline spans every transport attempt of this request.
     const deadline: Deadline | null = timeoutMs === null
       ? null
       : { at: Date.now() + timeoutMs, timeoutMs };
@@ -297,7 +244,6 @@ export class PlatformRequestClient {
         if (input.signal?.aborted || (error instanceof DOMException && error.name === "AbortError")) {
           throw error;
         }
-        // A body that failed after the server answered is never replayed.
         const fallback = input.allowTransportFallback ?? input.stream !== true;
         if (responded || directLoopbackFetch || !fallback) throw error;
       }
@@ -311,8 +257,6 @@ export class PlatformRequestClient {
     }
 
     this.observeTransport(input, "requestUrl");
-    // requestUrl takes no signal: on abort or deadline the client only stops
-    // waiting, and the host finishes or fails the detached request itself.
     const result = await this.within(input.signal, deadline, async () => {
       try {
         return await requestUrl({
@@ -328,8 +272,6 @@ export class PlatformRequestClient {
         if (error instanceof DOMException && error.name === "AbortError") {
           throw Object.assign(new Error(error.message), { name: "AbortError", cause: error });
         }
-        // HTTP failures are responses with throw:false. Native connection
-        // failures are ordinary Errors; expose the same category as fetch.
         if (failure instanceof TypeError) throw failure;
         throw Object.assign(new TypeError(failure.message), { cause: failure });
       }
@@ -357,8 +299,6 @@ export class PlatformRequestClient {
     const responseBody = NULL_BODY_STATUSES.has(status)
       ? null
       : input.responseEncoding === "arrayBuffer"
-        // Response copies an ArrayBuffer BodyInit. A stream retains the host
-        // buffer directly while preserving normal body-use and clone behavior.
         ? new ReadableStream<Uint8Array>({
             start(controller) {
               controller.enqueue(new Uint8Array(result.arrayBuffer));
@@ -374,13 +314,6 @@ export class PlatformRequestClient {
       : response;
   }
 
-  /**
-   * Runs a direct fetch under the deadline with a signal linked to the
-   * caller's. A non-streaming body is read before the deadline lapses. The
-   * link is removed once the request has settled (for a stream, once its body
-   * has been consumed), so a long-lived caller signal never accumulates
-   * finished requests.
-   */
   private async fetchWithin(
     signal: AbortSignal | undefined,
     deadline: Deadline,
@@ -413,11 +346,6 @@ export class PlatformRequestClient {
     return releaseAfterBody(response, unlink);
   }
 
-  /**
-   * Settles one transport attempt at the first of its own result, the
-   * caller's abort, or the deadline. `onDeadline` stops the attempt's network
-   * work when the deadline passes; a requestUrl attempt has none to stop.
-   */
   private within<T>(
     signal: AbortSignal | undefined,
     deadline: Deadline | null,
@@ -444,7 +372,6 @@ export class PlatformRequestClient {
       if (deadline) {
         timer = window.setTimeout(() => {
           settle();
-          // Reject first so the attempt's own abort rejection is ignored.
           reject(new PlatformRequestTimeoutError(deadline.timeoutMs));
           onDeadline?.();
         }, remainingMs);
@@ -477,7 +404,6 @@ export class PlatformRequestClient {
     try {
       input.onTransportSelected?.(transport);
     } catch {
-      // Diagnostics must never alter request delivery.
     }
   }
 
@@ -504,9 +430,6 @@ export class PlatformRequestClient {
       throw new TypeError("Raw platform request Content-Length must match the ArrayBuffer size.");
     }
 
-    // Chromium and Electron own this restricted header. Supplying it through
-    // Obsidian requestUrl fails before the request reaches the signed object
-    // store; omitting it still sends the exact byte length from the body.
     delete headers[contentLengthName];
     return headers;
   }

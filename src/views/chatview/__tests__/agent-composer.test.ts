@@ -27,7 +27,6 @@ async function settle(): Promise<void> {
   await new Promise((resolve) => window.setTimeout(resolve, 0));
 }
 
-/** Waits for the composer's queued attachment work, however slow the host. */
 async function idle(composer: AgentComposer): Promise<void> {
   await settle();
   await (composer as unknown as { attachmentQueue: Promise<void> }).attachmentQueue;
@@ -88,8 +87,6 @@ function key(target: Element, init: KeyboardEventInit): KeyboardEvent {
 describe("AgentComposer", () => {
   const nativeArrayBuffer = Object.getOwnPropertyDescriptor(Blob.prototype, "arrayBuffer");
   beforeAll(() => {
-    // jsdom's Blob.arrayBuffer resolves a buffer from another realm, which
-    // reads as empty here; FileReader stays in the test realm, as Obsidian does.
     Object.defineProperty(Blob.prototype, "arrayBuffer", {
       configurable: true,
       value(this: Blob) {
@@ -146,7 +143,6 @@ describe("AgentComposer", () => {
     input.focus();
     expect(card.classList.contains("is-focused")).toBe(true);
 
-    // A toolbar control draws its own ring; the card does not repeat it.
     query('[data-testid="chat.composer.add"]')!.focus();
     expect(document.activeElement?.getAttribute("data-testid")).toBe("chat.composer.add");
     expect(card.classList.contains("is-focused")).toBe(false);
@@ -298,8 +294,6 @@ describe("AgentComposer", () => {
     expect(input.style.height).toBe("400px");
     expect(input.classList.contains("is-scrollable")).toBe(true);
 
-    // A short view still allows six lines (the 20px fallback line height here,
-    // plus the field's vertical padding).
     Object.defineProperty(parent, "clientHeight", { configurable: true, value: 200 });
     type(input, "Many\nmore\nlines");
     const sixLines = Number.parseInt(input.style.height, 10);
@@ -310,7 +304,6 @@ describe("AgentComposer", () => {
     composer.setValue("");
     expect(input.style.height).toBe("24px");
 
-    // A view that isn't laid out yet keeps the natural one-line height.
     content = 0;
     composer.setValue("Typed while hidden");
     expect(input.style.height).toBe("");
@@ -364,7 +357,6 @@ describe("AgentComposer", () => {
     expect(input.selectionStart).toBe(0);
     key(input, { key: "ArrowUp" });
     expect(input.value).toBe("Summarize Plan.md");
-    // Nothing older: Up does nothing more.
     expect(key(input, { key: "ArrowUp" }).defaultPrevented).toBe(false);
 
     input.setSelectionRange(input.value.length, input.value.length);
@@ -373,7 +365,6 @@ describe("AgentComposer", () => {
     key(input, { key: "ArrowDown" });
     expect(input.value).toBe("");
 
-    // A typed draft keeps Up for the caret, and Alt+Up stays free for the review pill.
     type(input, "My own draft");
     input.setSelectionRange(0, 0);
     expect(key(input, { key: "ArrowUp" }).defaultPrevented).toBe(false);
@@ -382,7 +373,6 @@ describe("AgentComposer", () => {
     expect(key(input, { key: "ArrowUp", altKey: true }).defaultPrevented).toBe(false);
     expect(input.value).toBe("");
 
-    // Sent prompts join the history right away.
     composer.setValue("Third prompt");
     key(input, { key: "Enter" });
     await idle(composer);
@@ -405,7 +395,6 @@ describe("AgentComposer", () => {
     key(toolLine, { key: "Escape" });
     expect(document.activeElement).toBe(input);
 
-    // Space activates the focused control; shortcuts and cards keep their keys.
     toolLine.focus();
     expect(key(toolLine, { key: " " }).defaultPrevented).toBe(false);
     expect(key(toolLine, { key: "k", metaKey: true }).defaultPrevented).toBe(false);
@@ -414,7 +403,6 @@ describe("AgentComposer", () => {
     approve.focus();
     expect(key(approve, { key: "1" }).defaultPrevented).toBe(false);
     expect(document.activeElement).toBe(approve);
-    // Header chrome is outside the conversation.
     const header = parent.createDiv({ cls: "systemsculpt-agent-header" });
     const more = header.createEl("button");
     more.focus();
@@ -464,7 +452,6 @@ describe("AgentComposer", () => {
     await idle(composer);
     expect(document.activeElement).toBe(query('[data-testid="chat.composer.add"]'));
 
-    // A click elsewhere closes the menu without pulling focus back.
     query('[data-testid="chat.composer.add"]')!.click();
     const elsewhere = document.body.createEl("button");
     elsewhere.focus();
@@ -550,7 +537,6 @@ describe("AgentComposer", () => {
     expect(ghost.getAttribute("aria-label")).toBe("Add current note: Plan");
     expect(composer.getMessageAttachments()).toEqual([]);
 
-    // Typing fades the ghost out of reach but keeps its row: the composer doesn't jump.
     type(input, "Hello");
     expect(ghost.hidden).toBe(false);
     expect(ghost.classList.contains("is-reserved")).toBe(true);
@@ -611,7 +597,6 @@ describe("AgentComposer", () => {
     expect(input.value).toBe("Tighten [[Plan]] and [[Planning notes]] ");
     expect(composer.getMessageAttachments()).toHaveLength(2);
 
-    // Escape closes the popover without stopping or clearing anything.
     composer.setRunning(true);
     type(input, `${input.value}@pl`);
     expect(popover.hidden).toBe(false);

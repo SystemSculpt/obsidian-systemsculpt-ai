@@ -893,11 +893,8 @@ describe("PluginLogger", () => {
 
       logger.info("Message without storage");
 
-      // Advance timers to allow flush scheduling to work
       jest.advanceTimersByTime(3000);
 
-      // Should not throw - but we can't fully test flushNow without storage
-      // as it waits for storage to become available
       expect(() => logger.info("Another message")).not.toThrow();
     });
   });
@@ -1363,9 +1360,6 @@ describe("PluginLogger", () => {
     });
   });
 
-  // #214/#158: once the plugin is unloading the logger must stop buffering and
-  // stop its self-rescheduling flush timer, so diagnostics never keep writing
-  // to disk after the plugin is disabled.
   describe("inert once the plugin is unloading (#214, #158)", () => {
     it("drains pending entries exactly once before the unload guard and then stays inert", async () => {
       mockPlugin.settings.debugMode = true;
@@ -1411,7 +1405,7 @@ describe("PluginLogger", () => {
     it("dispose() cancels the pending flush timer so nothing writes after disable", async () => {
       mockPlugin.settings.debugMode = true;
 
-      logger.info("buffered before disable"); // schedules a flush timer
+      logger.info("buffered before disable");
       logger.dispose();
 
       jest.advanceTimersByTime(3000);
@@ -1425,8 +1419,8 @@ describe("PluginLogger", () => {
       let unloading = false;
       mockPlugin.isPluginUnloading = jest.fn(() => unloading);
 
-      logger.info("buffered while active"); // schedules a flush timer
-      unloading = true;                      // plugin disabled before the timer fires
+      logger.info("buffered while active");
+      unloading = true;
 
       jest.advanceTimersByTime(3000);
       await Promise.resolve();
@@ -1438,8 +1432,6 @@ describe("PluginLogger", () => {
       mockPlugin.settings.debugMode = true;
       let unloading = false;
       mockPlugin.isPluginUnloading = jest.fn(() => unloading);
-      // The append step is where unload begins; enforceSizeLimit runs next and
-      // must not perform its direct (keystone-bypassing) adapter stat/write.
       mockStorage.appendToFile.mockImplementation(async () => {
         unloading = true;
       });

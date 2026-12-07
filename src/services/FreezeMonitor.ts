@@ -1,11 +1,3 @@
-/**
- * FreezeMonitor - reports long main-thread stalls without polling.
- *
- * Observes `long-animation-frame` entries, or `longtask` on hosts without
- * them, through a PerformanceObserver. Unlike a polling timer it costs nothing
- * while the app is idle, and Chromium's timer throttling in hidden or occluded
- * windows cannot masquerade as a freeze (#325, #337).
- */
 export type FreezeEntryType = "long-animation-frame" | "longtask";
 
 export type FreezeReport = Readonly<{
@@ -22,7 +14,6 @@ export type FreezeMonitorOptions = Readonly<{
   onFreeze: (report: FreezeReport) => void;
   thresholdMs?: number;
   minReportIntervalMs?: number;
-  /** Defaults to the host PerformanceObserver. */
   observerConstructor?: PerformanceObserverConstructor;
   now?: () => number;
 }>;
@@ -66,7 +57,6 @@ export class FreezeMonitor {
     this.now = options.now ?? (() => performance.now());
   }
 
-  /** Starts observing and returns the entry type, or null when the host cannot report long frames. */
   start(): FreezeEntryType | null {
     if (this.observer) return this.entryType;
     const Observer = this.observerConstructor;
@@ -90,7 +80,6 @@ export class FreezeMonitor {
     try {
       observer?.disconnect();
     } catch {
-      // A stale observer must not block diagnostics teardown.
     }
   }
 
@@ -112,7 +101,6 @@ export class FreezeMonitor {
       this.lastReportAt = now;
       this.onFreeze({ durationMs: Number(longestMs.toFixed(1)), entryType });
     } catch {
-      // Freeze reporting must never affect the monitored UI thread.
     }
   }
 }

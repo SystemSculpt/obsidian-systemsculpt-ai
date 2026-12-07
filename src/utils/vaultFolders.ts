@@ -1,6 +1,5 @@
 import { TFile, TFolder, normalizePath, type App } from "obsidian";
 
-/** Create every missing ancestor through the Vault API, without decoding filenames. */
 export async function ensureVaultFolder(app: App, folderPath: string): Promise<void> {
   const normalized = normalizePath(String(folderPath ?? ""));
   if (!normalized || normalized === "/" || normalized === ".") return;
@@ -17,16 +16,6 @@ export async function ensureVaultFolder(app: App, folderPath: string): Promise<v
   }
 }
 
-/**
- * Create one vault folder, treating an existing folder as success.
- *
- * Obsidian's createFolder rejects with "Folder already exists." whenever the
- * path exists on disk, including when the in-memory vault tree cannot resolve
- * it: during onload before indexing settles, for dot-folders the vault never
- * indexes, for a case-only mismatch on a case-insensitive filesystem, or after
- * a concurrent create. The adapter is authoritative in each case. Any other
- * failure, including a file occupying the path, still rejects.
- */
 export async function createVaultFolder(app: App, path: string): Promise<void> {
   try {
     await app.vault.createFolder(path);

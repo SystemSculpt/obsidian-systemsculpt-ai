@@ -1,31 +1,3 @@
-/**
- * The one exclusion policy shared by embeddings, the search modal, and the
- * agent vault tools.
- *
- * - `patterns` are globs matched without case. `*` stays inside one path
- *   segment, `**` spans segments, and `?` is one character. A pattern without
- *   `/` matches the file name; a pattern with `/` matches the vault path.
- * - Obsidian's "Excluded files" (`userIgnoreFilters`) match exactly as
- *   Obsidian does: `/regex/` entries are case-insensitive regexes, and any
- *   other entry is a case-insensitive path prefix.
- * - Folder rules come from the user's excluded folders and, while chat history
- *   is excluded, the configured chat directories. Chat history also covers
- *   `Chats` and `Saved Chats` folders on any path that mentions SystemSculpt,
- *   so transcripts left behind after a directory change stay excluded.
- * - Search surfaces also hide the configured plugin working folders
- *   (recordings, attachments, extractions), the Obsidian config folder, and
- *   node_modules. Embeddings only index notes the user can exclude directly.
- * - A folder is excluded only when a rule is guaranteed to exclude every
- *   path beneath it: an excluded or working folder, the chat-folder rule, an
- *   Obsidian prefix entry such as `Archive/`, or a glob ending in `/**` such as
- *   `Daily/**` and the node_modules rule. Rules that can leave a descendant
- *   eligible (`Daily/*`, a name glob such as `*`, an Obsidian `/regex/`) never
- *   hide a folder, so listings and find still reach the notes they allow.
- *
- * Rules compile once per distinct settings revision. Every input that changes
- * matching is part of the signature, including Obsidian's filters, which
- * change without a plugin settings event.
- */
 
 import { normalizeVaultRelativePath } from "../../utils/vaultPathUtils";
 
@@ -66,7 +38,6 @@ type ExclusionHost = Readonly<{
 }>;
 
 export interface VaultExclusions {
-  /** Changes whenever an input that affects matching changes. */
   readonly signature: string;
   isExcluded(path: string): boolean;
   isFolderExcluded(path: string): boolean;
@@ -116,7 +87,6 @@ export function resolveVaultExclusions(
   return compiled;
 }
 
-/** Search modal and agent vault tool policy for the plugin's current settings. */
 export function searchVaultExclusions(plugin: ExclusionHost): VaultExclusions {
   return resolveVaultExclusions({
     exclusions: plugin.settings?.embeddingsExclusions,
@@ -134,7 +104,6 @@ function compileVaultExclusions(
 ): VaultExclusions {
   const prefixes = [...new Set(directories.map((directory) => directory.toLowerCase()))];
   const globs = patterns.map(compileGlob);
-  // `X/**` excludes every path under any folder that X matches.
   const subtreeGlobs = patterns
     .filter((pattern) => pattern.endsWith("/**") && pattern.length > 3)
     .map((pattern) => compileGlob(pattern.slice(0, -3)).regex);
@@ -162,8 +131,6 @@ function compileVaultExclusions(
       const normalized = normalizeVaultRelativePath(path, { trim: false, preserveCharacters: true });
       if (!normalized) return false;
       if (inPrefixDirectory(normalized.toLowerCase())) return true;
-      // Every descendant path starts with `folder/`. The chat-folder substrings
-      // and Obsidian's prefix entries that match it match every descendant.
       const contents = `${normalized}/`;
       if (inChatFolder(contents.toLowerCase())) return true;
       if (filters.some((filter) => filter.isPrefix && filter.regex.test(contents))) return true;
@@ -185,14 +152,12 @@ function compileGlob(pattern: string): CompiledGlob {
   return { regex: new RegExp(`^${source}$`, "i"), matchesPath: pattern.includes("/") };
 }
 
-/** Mirrors Obsidian's MetadataCache.updateUserIgnoreFilters (1.13). */
 function compileUserIgnoreFilter(filter: string): CompiledIgnoreFilter[] {
   try {
     return [filter.length > 2 && filter.startsWith("/") && filter.endsWith("/")
       ? { regex: new RegExp(filter.slice(1, -1), "i"), isPrefix: false }
       : { regex: new RegExp(`^${filter.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "i"), isPrefix: true }];
   } catch {
-    // Obsidian skips filters that are not valid regexes too.
     return [];
   }
 }

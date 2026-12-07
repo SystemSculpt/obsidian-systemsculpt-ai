@@ -101,7 +101,6 @@ describe("find", () => {
     const response = await find(vault(paths), ["budget"]);
     const scores = new Map(response.results.map((result) => [result.path, result.score]));
 
-    // "Golden" and "Household" contain "old"; "Archive/Old" is an archive folder.
     expect(scores.get("Household/Golden Retriever/budget.md")).toBe(scores.get("Notes/budget.md"));
     expect(scores.get("Archive/Old/budget-2019.md")).toBe(scores.get("Notes/budget.md"));
 

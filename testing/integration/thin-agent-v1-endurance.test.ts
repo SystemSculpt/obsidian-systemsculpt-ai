@@ -542,7 +542,7 @@ class FakeStreamingServer {
   private openTurn(command: Frame, acknowledgement: unknown): Response {
     for (const existing of [...this.turnStreams]) {
       if (!existing.settled) continue;
-      try { existing.controller.close(); } catch { /* The stream already ended. */ }
+      try { existing.controller.close(); } catch {}
       this.turnStreams.delete(existing);
     }
     let stream: FakeTurnStream | null = null;
@@ -566,7 +566,7 @@ class FakeStreamingServer {
 
   private endTurn(): void {
     for (const stream of this.turnStreams) {
-      try { stream.controller.close(); } catch { /* The stream already ended. */ }
+      try { stream.controller.close(); } catch {}
     }
     this.turnStreams.clear();
   }

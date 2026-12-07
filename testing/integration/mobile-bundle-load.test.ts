@@ -188,8 +188,6 @@ describe("built bundle in Obsidian Mobile", () => {
     expect(document.body.classList.contains("ss-mobile-layout")).toBe(true);
     settingsTab.hide();
 
-    // Studio's view code is evaluated only when something first opens Studio:
-    // until then the factory returns a placeholder that opens the real view.
     const studioLeaf = createObsidianLeaf(host, plugin.app, (type) => plugin._views.get(type), (view: any) => {
       view.contentEl.onWindowMigrated = () => () => {};
     });

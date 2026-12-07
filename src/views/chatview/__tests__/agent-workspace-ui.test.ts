@@ -49,12 +49,6 @@ async function expandHistoricalOverflow(
   await historyHydrationFor(renderer).hydrate(overflow);
 }
 
-/**
- * Waits until every requested live-Markdown revision has committed through
- * the renderer's own stream throttle. That interval stretches to the previous
- * parse's wall-clock duration, so a fixed sleep loses the race whenever a
- * loaded machine stalls a parse.
- */
 async function settleLiveMarkdown(renderer: AgentConversationRenderer): Promise<void> {
   const liveMarkdown = (renderer as unknown as {
     liveMarkdown: {
@@ -172,7 +166,6 @@ describe("AgentWorkspace", () => {
           summary: "Pinned 0 files. 0 paths succeeded, 2 failed.",
         },
       },
-      // Item outcomes, not a stale partial code, own the visible state.
       error: { code: "TOOL_PARTIAL_FAILURE", message: privateFailure },
     });
     expect(failed.classList.contains("is-failed")).toBe(true);
@@ -484,7 +477,6 @@ describe("AgentWorkspace", () => {
     expect(transcript.classList.contains("systemsculpt-agent-transcript")).toBe(true);
     expect(parent.querySelector('[aria-label="Jump to latest"]')?.parentElement).toBe(transcript);
     expect(transcript.contains(parent.querySelector(".systemsculpt-agent-composer"))).toBe(false);
-    // Credits live in the run line now, and only for hosted chat (spec 4.2).
     expect(parent.querySelector(".systemsculpt-agent-credits")).toBeNull();
     for (const label of ["Chat history", "New chat", "More", "Add files and notes", "Jump to latest"]) {
       expect(parent.querySelector(`[aria-label="${label}"]`)?.hasAttribute("title")).toBe(false);
@@ -493,7 +485,6 @@ describe("AgentWorkspace", () => {
       .toBe("heading");
     const title = parent.querySelector<HTMLElement>(".systemsculpt-agent-header-title")!;
     const conversation = parent.querySelector<HTMLElement>(".systemsculpt-agent-conversation")!;
-    // Spec 6.3: the log is "Conversation"; the scroll region carries the chat title.
     expect(conversation.getAttribute("role")).toBe("log");
     expect(conversation.getAttribute("aria-label")).toBe("Conversation");
     expect(conversation.getAttribute("aria-live")).toBe("off");
@@ -869,7 +860,6 @@ describe("AgentWorkspace", () => {
     const pre = host.querySelector("pre")!;
     const copy = host.querySelector<HTMLButtonElement>(".systemsculpt-agent-code-copy")!;
     expect(pre.classList.contains("systemsculpt-agent-code-block")).toBe(true);
-    // R3 keeps Obsidian's own copy button and restyles it, so there is exactly one.
     expect(host.querySelectorAll(".copy-code-button")).toHaveLength(1);
     expect(host.querySelector(".copy-code-button")).toBe(copy);
     expect(copy.textContent).toContain("Copy");
@@ -1801,17 +1791,11 @@ describe("AgentWorkspace", () => {
     });
     observer.observe(parent, { childList: true, subtree: true });
 
-    // The session commits its final completed frame; the completed-run settle
-    // then lands before the debounced snapshot render fires. The queued frame
-    // must still render — settling the streamed text in place — and the live
-    // turn must stay mounted until the settled history render replaces it.
     void workspace.setAgentSnapshot({
       ...runningSnapshot,
       status: "completed",
       parts: [toolPart, { ...textPart, state: "complete" as const }],
     });
-    // Let the debounced snapshot render enqueue and enter its delay so the
-    // settle below lands inside the race window, as it does in the live app.
     await new Promise((resolve) => setTimeout(resolve, 0));
     const savedCall = {
       id: callId,
@@ -1856,9 +1840,6 @@ describe("AgentWorkspace", () => {
 
     const firstHistory = mutationOrder.indexOf("history-turn-added");
     expect(firstHistory).toBeGreaterThanOrEqual(0);
-    // The queued final frame must have rendered before the settle replaced the
-    // turn: the streamed text part received its settled render rather than
-    // being frozen mid-stream one markdown flush short of the final content.
     expect(liveText.classList.contains("is-streaming")).toBe(false);
     const historicalTools = parent.querySelectorAll<HTMLElement>(
       ".systemsculpt-agent-history .systemsculpt-agent-part.is-tool",
@@ -1949,7 +1930,6 @@ describe("AgentWorkspace", () => {
     deny("a");
     await new Promise((resolve) => window.setTimeout(resolve, 0));
     expect(onApprove).toHaveBeenCalledWith("a", false);
-    // Another card still waits: no steering yet.
     expect(input.placeholder).not.toContain("what to do instead");
 
     await workspace.setAgentSnapshot({
@@ -1965,7 +1945,6 @@ describe("AgentWorkspace", () => {
       runId: "run-1", turnId: "user-1", status: "completed" as const, phase: "complete" as const,
       messages: [], parts: [],
     };
-    // Same-turn updates and history settlement must not clear the invitation.
     await workspace.setAgentSnapshot({ ...settled, status: "running", phase: "working" });
     expect(input.placeholder).toBe("Tell Claude Code what to do instead…");
     await workspace.setAgentSnapshot(settled);
@@ -1973,9 +1952,6 @@ describe("AgentWorkspace", () => {
     expect(input.placeholder).toBe("Tell Claude Code what to do instead…");
 
     workspace.setInputText("Keep my unsent draft");
-    // Queue promotion claims the next turn before finishing the previous one.
-    // Only successful admission clears the old projection; a failed queue save
-    // never reaches this boundary and must leave steering/draft state alone.
     workspace.setRunPending(true, "user-queued");
     expect(input.placeholder).toBe("Tell Claude Code what to do instead…");
     await workspace.setAgentSnapshot(null);
@@ -2620,7 +2596,6 @@ describe("AgentWorkspace", () => {
         expect(drawer.querySelector<HTMLElement>("[data-agent-activity-row]")?.dataset.partKey).toBe(
           latestPart.kind === "tool" ? `tool:${latestPart.callId}` : latestPart.id,
         );
-        // Spec 3.4: while the turn runs, the newest line stays visible under the group line.
         expect(drawer.hasAttribute("hidden")).toBe(false);
         expect(drawer.querySelectorAll("[data-agent-activity-row]")).toHaveLength(1);
         expect(current.querySelectorAll("[data-agent-activity-row]")).toHaveLength(0);
@@ -2886,7 +2861,6 @@ describe("AgentWorkspace", () => {
       return activity;
     };
 
-    // Spec 3.3: the row names the newest activity; here the answer text is streaming.
     const activity = await assertPhase(snapshot("thinking", "Working"), "Writing");
     await assertPhase(snapshot("working", "Working", {
       id: "tool-search",
@@ -3348,8 +3322,6 @@ describe("AgentWorkspace", () => {
       currentSnapshot = snapshot(formattedStream);
       await workspace.setAgentSnapshot(currentSnapshot);
       await settleLiveMarkdown(workspace.renderer);
-      // The completed leading blocks are parsed once on their own; the open
-      // code fence is the only part later frames parse again.
       expectedMarkdownCalls += 2;
       expect(textPart.firstChild).toBe(streamedTextNode);
       streamedTextNode = textPart.firstChild;
@@ -3395,8 +3367,6 @@ describe("AgentWorkspace", () => {
       expect(parent.querySelector('[data-part-key="text-token-stream"]')).toBe(textPart);
       expect(textPart.firstChild).not.toBeNull();
       expect(textPart.textContent).toBe(correctedFormattedStream);
-      // Resolving the focused approval returns to the composer, whose native
-      // textarea focus replaces the document selection.
       expect(document.activeElement).toBe(workspace.composer.element.querySelector("textarea"));
       expect(markdownRender).toHaveBeenCalledTimes(expectedMarkdownCalls);
       expect(parent.querySelector(".systemsculpt-agent-tail-status")).toBeNull();
@@ -4047,7 +4017,6 @@ describe("AgentWorkspace", () => {
       expect(toolNode.querySelector<HTMLElement>(
         ".systemsculpt-agent-tool-state-icon",
       )?.dataset.iconState).toBe("loader-circle");
-      // The visible action icon spins (static under reduced motion via CSS).
       expect(toolNode.querySelector(".systemsculpt-agent-tool-icon")?.classList)
         .toContain("is-animated");
 
@@ -4189,7 +4158,6 @@ describe("AgentWorkspace", () => {
     expect(selection.toString()).toBe("Reading");
     expect(selection.anchorNode).toBe(bodyText);
     expect(selection.focusNode).toBe(bodyText);
-    // Completed blocks and the open code fence are parsed separately.
     expect(markdownRender).toHaveBeenCalledTimes(3);
 
     header.focus();
@@ -4343,7 +4311,6 @@ describe("AgentWorkspace", () => {
     stop.click();
     expect(onStop).toHaveBeenCalledTimes(1);
 
-    // The snapshot, not an outer submission/stop promise, owns composer state.
     workspace.setRunPending(true, "user-recovered");
     await workspace.setAgentSnapshot({
       runId: null, turnId: null, status: "idle", elapsedMs: 5_000, messages: [], parts: [],
@@ -4648,7 +4615,6 @@ describe("AgentWorkspace", () => {
     expect(parent.querySelector(".systemsculpt-agent-composer")?.classList.contains("is-running"))
       .toBe(false);
 
-    // The terminal reconcile committed the same turn into the transcript.
     workspace.setRunPending(false);
     await workspace.settleUnfinishedRun([
       user,
@@ -4675,8 +4641,6 @@ describe("AgentWorkspace", () => {
     active.querySelector<HTMLButtonElement>(".systemsculpt-agent-error-retry")!.click();
     expect(onRetryFailedTurn).toHaveBeenCalledWith(user.message_id);
 
-    // A late re-publish of the same failed snapshot must not resurrect the
-    // duplicated content either.
     await workspace.setAgentSnapshot(failed);
     expect(parent.textContent?.match(/Partial final answer/g)).toHaveLength(1);
     expect(active.querySelectorAll(".systemsculpt-agent-part.is-error")).toHaveLength(1);
@@ -5036,8 +5000,6 @@ describe("AgentWorkspace", () => {
           expect(rawDetails.querySelector("pre")?.textContent).toBe(JSON.stringify(pending.input, null, 2));
           shell.querySelector<HTMLElement>(":scope > summary")!.click();
           expect(shell.open).toBe(true);
-          // A subsequent native update may rebuild support rows. The reviewed
-          // content remains the same nodes, and is never read from disk again.
           await workspace.setAgentSnapshot({
             ...resolvedSnapshot,
             parts: [{ ...resolved, error: { code: "native-action-error", message: "Action ended", retryable: false } }],
@@ -6126,11 +6088,10 @@ describe("AgentWorkspace", () => {
     const stateIcons = [
       ...parent.querySelectorAll<HTMLElement>(".systemsculpt-agent-tool-state-icon"),
     ].map((element) => element.dataset.iconState);
-    // Spec 3.4: denied `ban`, withdrawn/stopped `minus`, uncertain stays `x`.
     expect(stateIcons).toEqual(["ban", "minus", "x"]);
     const groupLabel = parent.querySelector("details[data-agent-turn-fold] > summary")!.textContent!;
     expect(groupLabel).toContain("Denied");
-    expect(groupLabel).toMatch(/\s·\sUncertain$/u); // Only the uncertain outcome, not the denial, and not called failed.
+    expect(groupLabel).toMatch(/\s·\sUncertain$/u);
     expect(groupLabel).not.toContain("failed");
     expect(groupLabel).not.toContain("2 failed");
     const tools = [...parent.querySelectorAll<HTMLElement>(".systemsculpt-agent-part.is-tool")];

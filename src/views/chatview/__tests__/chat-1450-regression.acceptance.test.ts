@@ -72,8 +72,6 @@ function legacyReadPart(
     input: call.input,
     state: "failed",
     output: { data: call.result.data },
-    // Preserve the stale response-wide code present in the regression shape.
-    // Item-level outcomes must remain authoritative for display state.
     error: call.result.error,
   };
 }

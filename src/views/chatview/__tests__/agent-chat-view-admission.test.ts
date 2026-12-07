@@ -177,8 +177,6 @@ function createHarness(failure: "before-start" | "before-commit" | "after-commit
     setPlanOfferVisible: jest.fn(),
     setHistory: jest.fn(async () => {
       setHistoryCalls += 1;
-      // Call order: (1) baseline history, (2) optimistic user bubble at
-      // admission, (3) durable render after commitUserTurn.
       if (failure === "after-commit" && setHistoryCalls === 3) {
         throw new Error("render failed after durable commit");
       }
@@ -510,8 +508,6 @@ async function createPersistentHistoricalResubmitHarness(
       context_ref: "ctx1_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
     })),
     start: jest.fn((input: AgentRunInput) => (async (): Promise<AgentRunResult> => {
-      // This is the exact fork bootstrap that produced the screenshot failure:
-      // editing the first user turn means the validated server prefix is empty.
       await (view as any).reconcileAgentHistory([]);
       if (options.failBeforeCommit) {
         return failedRun(
@@ -1382,7 +1378,6 @@ describe("AgentChatView composer admission", () => {
     ["an on-machine agent runs", true],
     ["hosted chat stops at the plan gate", false],
   ])("without a SystemSculpt plan, %s", async (_label, native) => {
-    // Starting the run proves admission passed the hosted plan gate.
     const harness = createHarness("before-commit");
     harness.view.plugin.settings.licenseKey = "";
     if (native) {
@@ -1468,9 +1463,6 @@ describe("AgentChatView composer admission", () => {
     expect(harness.restoreRejectedSubmission).not.toHaveBeenCalled();
     expect(harness.composer.getValue()).toBe("Newer draft");
     expect(harness.composer.getMessageAttachments()).toEqual([NEWER_ATTACHMENT]);
-    // A failed run whose user turn is durable settles the live turn against
-    // the reconciled transcript instead of leaving its snapshot mounted to
-    // repeat the committed content.
     expect(harness.workspace.settleUnfinishedRun).toHaveBeenCalledWith(
       harness.durableMessages,
     );
@@ -1524,8 +1516,6 @@ describe("AgentChatView composer admission", () => {
       { anchorSubmittedPrompt: true },
     );
 
-    // Completing the older render and its finally block must not clear the
-    // newer submission owner or return its composer to idle.
     firstSettlement.resolve();
     await Promise.resolve();
     await Promise.resolve();
@@ -1805,9 +1795,6 @@ describe("AgentChatView composer admission", () => {
     harness.runGate.resolve();
     await harness.runFinished.promise;
 
-    // With nothing pinned there is nothing to stage: the turn body omits
-    // context_ref entirely (and never carries web-search preferences), and
-    // the staging round trip is skipped.
     expect(harness.builtBodies).toEqual([undefined]);
     expect(harness.agent.stageContext).not.toHaveBeenCalled();
     harness.composer.unload();
@@ -1904,8 +1891,6 @@ describe("AgentChatView composer admission", () => {
       expect(limit.data_url.startsWith("data:image/png;base64,")).toBe(true);
       expect(Buffer.from(limit.data_url.split(",")[1], "base64").byteLength)
         .toBe(DEFAULT_THIN_AGENT_INPUT_LIMITS.maxImageBytes);
-      // Server-parity check: the untrusted-input parser accepts exactly what
-      // the view built, so skipping the client-side re-parse loses nothing.
       expect(parseThinAgentContextRequest({
         contract_version: "thin-agent-v1",
         root_message_id: "user-large-images",
@@ -1936,8 +1921,6 @@ describe("AgentChatView composer admission", () => {
         totalImageBytes: 5 * 1024 * 1024,
         imageMimeTypes: ["image/png", "image/jpeg"],
       });
-      // Accepted under the limits it was read against; a server that
-      // negotiates a lower image limit gets it refused before upload.
       expect(isThinAgentContextWithinLimits(context, DEFAULT_THIN_AGENT_INPUT_LIMITS)).toBe(true);
       expect(isThinAgentContextWithinLimits(context, {
         ...DEFAULT_THIN_AGENT_INPUT_LIMITS,
@@ -2891,7 +2874,6 @@ describe("AgentChatView composer admission", () => {
       expect.stringMatching(/^user-/),
       { anchorSubmittedPrompt: true },
     );
-    // A mode change during a run applies from the next message (spec 4.1).
     Object.assign(view, { app: { workspace: { requestSaveLayout: jest.fn() } }, chatId: "" });
     await expect(view.setApprovalMode("full-access")).resolves.toBeUndefined();
     expect(view.approvalMode).toBe("full-access");
@@ -3212,7 +3194,6 @@ describe("AgentChatView composer admission", () => {
       transcript,
       agent: {
         start: jest.fn(async (input: AgentRunInput): Promise<AgentRunResult> => {
-          // Hosted execution continues after a local cache failure.
           await input.beforeSend?.().catch(() => undefined);
           const response = { ...assistant, message_id: `${input.turnId}_assistant` };
           completedAssistants.push(response);
@@ -3312,7 +3293,6 @@ describe("AgentChatView composer admission", () => {
       unsavedCompletedHistory: { originToken: "origin-resubmit", conversationId: oldId, turnId: "old-user", messages: oldHistory },
     });
     expect((view as any).historyForDisplay(forkHistory, newId)).toEqual(forkHistory);
-    // A rejected fork has not retired the outgoing display-only copy.
     expect((view as any).historyForDisplay([], oldId)).toEqual(oldHistory);
     Object.assign(view, { conversationOriginToken: "different-chat" });
     expect((view as any).historyForDisplay([], oldId)).toEqual([]);
@@ -3757,8 +3737,6 @@ describe("AgentChatView controls", () => {
       markdown: "Recovered old document",
     });
     await new Promise((resolve) => window.setTimeout(resolve, 0));
-    // The late conversion stays with the processor for the next attach of
-    // that PDF; only removing the attachment gives it up.
     expect(complete).not.toHaveBeenCalled();
     expect(discard).not.toHaveBeenCalled();
 
@@ -3956,8 +3934,6 @@ describe("AgentChatView controls", () => {
     const banner = parent.querySelector<HTMLElement>(".systemsculpt-agent-banner")!;
     const empty = parent.querySelector<HTMLElement>('[data-testid="chat.empty"]')!;
 
-    // Spec 3.1 D: the signed-out card replaces the old sign-in banner, with
-    // T-36's free-start offer verbatim.
     const previousDesktop = Platform.isDesktopApp, previousMobile = Platform.isMobileApp;
     try {
       Platform.isDesktopApp = false; Platform.isMobileApp = true;
@@ -3969,7 +3945,6 @@ describe("AgentChatView controls", () => {
       );
       expect(empty.querySelector('[data-testid="chat.empty.start-free"]')?.textContent).toBe("Start free");
       expect(empty.querySelector('[data-testid="chat.empty.sign-in"]')?.textContent).toBe("Sign in");
-      // Mobile shows no desktop-only install hints.
       expect(empty.querySelector('[data-testid="chat.empty.detect-again"]')).toBeNull();
 
       settings.userEmail = "free@user.test";
@@ -4258,7 +4233,6 @@ describe("AgentChatView controls", () => {
 
     expect((view as any)["turns"].isQueueDrainSuppressed()).toBe(true);
     expect((view as any)["turns"].queuedFollowUps).toEqual([remaining]);
-    // This is the exact completion-side guard used by executeSubmission.
     const automaticPromotion = !(view as any)["turns"].isQueueDrainSuppressed()
       ? (view as any)["turns"].queuedFollowUps.shift()
       : null;
@@ -5093,7 +5067,6 @@ describe("AgentChatView thin conversation lifecycle", () => {
     releaseFirstDetach.resolve(undefined);
     await Promise.all([firstLoad, finalLoad]);
 
-    // The superseded load never creates an intermediate session to detach.
     expect(harness.createAgentSession).toHaveBeenCalledTimes(1);
     expect(harness.transcript.load).toHaveBeenCalledTimes(1);
     expect(harness.transcript.load).toHaveBeenCalledWith("final-chat");
@@ -5407,7 +5380,6 @@ describe("AgentChatView thin conversation lifecycle", () => {
       messages: [],
       parts: [],
     });
-    // Loading clears any earlier banner; R3's skeleton shows progress.
     expect(harness.workspace.setBanner).toHaveBeenLastCalledWith(null);
 
     releaseHydrate.resolve(undefined);
@@ -5496,8 +5468,6 @@ describe("AgentChatView thin conversation lifecycle", () => {
       "error",
     );
 
-    // Simulate cancelling the abandoned inline edit, then accepting an
-    // ordinary authoritative history update for the saved chat.
     (harness.view as any)["turns"].pendingRetry = null;
     await (harness.view as any).reconcileAgentHistory(initialMessages);
 
@@ -5608,8 +5578,6 @@ describe("AgentChatView thin conversation lifecycle", () => {
       detach: jest.fn(async () => undefined),
       disconnect: jest.fn(),
       subscribe: jest.fn(() => jest.fn()),
-      // A settled saved chat loads entirely from cache: the session must not
-      // reconnect, and the persisted FIFO still promotes exactly once.
       hydrate: jest.fn(async () => undefined),
     };
     Object.assign(view, {

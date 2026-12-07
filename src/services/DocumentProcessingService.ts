@@ -150,12 +150,8 @@ export class DocumentProcessingService {
         }
         return { ...createVaultFileSource(this.app, file), filename: file.name, contentType };
       });
-      // Conversions of one file take turns through their local commit, so a
-      // second one of the same bytes commits the result the first delivered.
       const receipt = await this.adapter().processAndCommit(source, {
         signal,
-        // A replacement conversion is a new server job: say so even when the
-        // caller shows its own progress instead of notices.
         onNotice: (message) => new Notice(`${file.name}: ${message}`, 10_000),
         onProgress: (progress, status) => {
           if (signal.aborted) return;
@@ -433,14 +429,10 @@ export class DocumentProcessingService {
     const title = typeof data.metadata.title === "string" && data.metadata.title.length > 0
       ? data.metadata.title
       : "Document Extraction";
-    // Preserve the admitted empty-result representation: retries compare these
-    // exact Markdown bytes against already-staged or committed local effects.
     const content = data.content || JSON.stringify(data, null, 2);
     let imageNote = "";
     const imageCount = Object.keys(data.images).length;
     if (imageCount > 0) {
-      // Keep the first-delivery text stable across retries and prior conversions:
-      // the folder comes from the file's name, never from session metadata.
       imageNote = `\n\n> [!note] Images\n> ${imageCount} image${imageCount > 1 ? "s were" : " was"} extracted from this document and saved in the '${imagesFolder}' folder.\n`;
     }
     return `# ${title}\n\n${content}${imageNote}\n\n---\nExtracted with SystemSculpt\n`;

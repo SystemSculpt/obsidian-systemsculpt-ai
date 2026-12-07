@@ -11,36 +11,6 @@ import {
   type StudioGraphResizeZone,
 } from "./StudioGraphNodeResizeFrame";
 
-/**
- * Pure group-transform math for the multi-select resize frame (tldraw
- * parity): dragging one selection bounds box scales the whole selection.
- *
- * The group bounds resize with the same edge/corner anchoring rules as the
- * single-node frame (left/top zones anchor the opposite edge, corners scale
- * both axes, edges one axis). Each node's position then interpolates inside
- * the new bounds — group origin plus its normalized offset times the new
- * group size — so relative layout is preserved on every scaled axis.
- *
- * Per-node levers by resize semantics (x = group x-factor, y = y-factor):
- *
- * | mode         | horizontal drag | vertical drag        | corner drag          |
- * | ------------ | --------------- | -------------------- | -------------------- |
- * | box          | width ×x        | height ×y            | width ×x, height ×y  |
- * | min-height   | width ×x        | height floor ×y      | width ×x, floor ×y   |
- * | aspect-width | width ×x        | width ×y (aspect     | width ×x             |
- * |              |                 | keeps height synced) |                      |
- * | text         | wrap width ×x   | fontSize ×y          | width ×x, fontSize ×y|
- *
- * Clamp interaction: every lever passes through the node's own module
- * bounds AFTER group scaling, while positions always interpolate from the
- * raw (unclamped) group transform — a node that hits its min/max stops
- * shrinking/growing but keeps sliding with the layout, so the arrangement
- * compresses around clamped nodes exactly like tldraw.
- *
- * Interaction-locked nodes (busy placeholders) participate in the bounds
- * envelope but are excluded from the emitted patches — they stay put while
- * the rest of the selection transforms around them.
- */
 
 export type StudioSelectionRect = {
   left: number;
@@ -52,12 +22,9 @@ export type StudioSelectionRect = {
 export type StudioSelectionResizeNodeSnapshot = {
   nodeId: string;
   kind: string;
-  /** Canvas-space rect measured at gesture start. */
   rect: StudioSelectionRect;
-  /** Start fontSize (text nodes; ignored elsewhere). */
   fontSize: number;
   hasAspectMediaContent?: boolean;
-  /** Text that fills its box resizes as a box; its type follows. */
   textFillsBox?: boolean;
   interactionLocked?: boolean;
 };
@@ -93,7 +60,6 @@ function isFiniteRect(rect: StudioSelectionRect): boolean {
   );
 }
 
-/** Min/max envelope over node rects — the selection bounds box. */
 export function computeStudioSelectionBounds(
   rects: Iterable<StudioSelectionRect>
 ): StudioSelectionRect | null {
@@ -157,10 +123,6 @@ export function resolveStudioSelectionGroupResize(params: {
   };
 }
 
-/**
- * Full group transform: new bounds plus one geometry patch per unlocked
- * node (position always; size/fontSize levers per the mode table above).
- */
 export function resolveStudioSelectionResizePatches(params: {
   zone: StudioGraphResizeZone;
   deltaX: number;
@@ -205,8 +167,6 @@ export function resolveStudioSelectionResizePatches(params: {
         );
       }
     } else if (mode === "aspect-width") {
-      // Width is the single lever; on pure vertical drags the y-factor
-      // routes onto it (rendered height follows the intrinsic aspect).
       const factor = xActive ? group.scaleX : group.scaleY;
       patch.size = {
         width: clampStudioNodeDimension(
@@ -216,8 +176,6 @@ export function resolveStudioSelectionResizePatches(params: {
         ),
       };
     } else {
-      // "box" (explicit height) and "min-height" (height floor) share the
-      // same lever math; the DOM/persist layer interprets height per mode.
       const size: NonNullable<StudioGraphNodeResizePatch["size"]> = {};
       if (xActive) {
         size.width = clampStudioNodeDimension(
@@ -238,8 +196,6 @@ export function resolveStudioSelectionResizePatches(params: {
       }
     }
 
-    // Positions interpolate from the RAW group transform (normalized start
-    // offset × new group size), never from clamped node sizes.
     patch.position = {
       x: Math.round(group.bounds.left + (node.rect.left - startBounds.left) * group.scaleX),
       y: Math.round(group.bounds.top + (node.rect.top - startBounds.top) * group.scaleY),

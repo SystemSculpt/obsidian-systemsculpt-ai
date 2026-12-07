@@ -18,24 +18,9 @@ import { startStudioPointerGesture } from "../StudioPointerGesture";
 import { getStudioOwnerWindow } from "../StudioDomContext";
 import { isStudioCardLocked, watchStudioCardLock, type StudioCardLockState } from "./StudioCardLock";
 
-/**
- * tldraw-style 8-zone resize frame: four edge strips plus four corner zones
- * on every resizable node card. One shared implementation for every card
- * type — per-kind behavior comes from the geometry module's declarative
- * resize semantics (resolveStudioNodeResizeSemantics), never from per-card
- * branching here.
- *
- * Interaction hardening carried over from the single-handle era (#284):
- * pointer capture with window-listener fallback, rAF-batched application
- * with synchronous-rAF (jsdom) tolerance, local last-applied tracking
- * instead of stale model reads, start-clamp to bounds, continuous commits
- * with history captured on the first mutating frame only, and a discrete
- * commit on release.
- */
 
 export type StudioGraphResizeZone = "n" | "s" | "e" | "w" | "nw" | "ne" | "sw" | "se";
 
-/** Edges first, corners last: corners stack above edges. */
 export const STUDIO_GRAPH_RESIZE_ZONES: readonly StudioGraphResizeZone[] = [
   "n",
   "s",
@@ -58,13 +43,10 @@ export const STUDIO_GRAPH_RESIZE_EDGE_HIT_PX = 6;
  */
 export const STUDIO_GRAPH_RESIZE_CORNER_HIT_PX = 12;
 
-/** Guard against inverted/degenerate scale factors on text drags. */
 const STUDIO_GRAPH_MIN_TEXT_SCALE = 0.05;
 
 export type StudioGraphResizeZoneDirection = {
-  /** -1 = west edge participates, 1 = east edge, 0 = neither. */
   x: -1 | 0 | 1;
-  /** -1 = north edge participates, 1 = south edge, 0 = neither. */
   y: -1 | 0 | 1;
 };
 
@@ -81,23 +63,12 @@ const ZONE_DIRECTIONS: Readonly<Record<StudioGraphResizeZone, ZoneDirection>> = 
   se: { x: 1, y: 1 },
 };
 
-/**
- * The one zone→axis mapping. The single-node frame and the multi-select
- * selection frame both derive their edge/corner anchoring from this map so
- * the two affordances can never disagree about what a zone means.
- */
 export function resolveStudioGraphResizeZoneDirection(
   zone: StudioGraphResizeZone
 ): StudioGraphResizeZoneDirection {
   return ZONE_DIRECTIONS[zone];
 }
 
-/**
- * Zone hit geometry, declared as data so tests can prove the carving:
- * edge strips are inset by the corner hit size on both ends, so corners take
- * precedence over edges by construction — the zones never overlap and no
- * z-index tie-breaking is needed for correctness.
- */
 export function resolveStudioGraphResizeZoneLayout(
   zone: StudioGraphResizeZone
 ): Record<string, string> {
@@ -126,10 +97,6 @@ export function resolveStudioGraphResizeZoneLayout(
 
 type StudioGraphResizeFrameSize = {
   width: number;
-  /**
-   * Explicit height to apply, or null when the card's height is not an
-   * explicit lever for this drag (text reflow / aspect-driven media).
-   */
   height: number | null;
 };
 
@@ -140,33 +107,24 @@ type MountStudioGraphNodeResizeFrameOptions = {
   ariaLabel: string;
   interactionLocked: StudioCardLockState;
   getGraphZoom: () => number;
-  /**
-   * True when the card body is an image/video media preview whose rendered
-   * height follows the intrinsic aspect ratio (`height: auto` CSS).
-   */
   hasAspectMediaContent?: boolean;
-  /** Pure fontSize commits (text bottom-edge drags) ride the config path. */
   onNodeConfigValueChange: (
     nodeId: string,
     key: string,
     value: string | number,
     options?: StudioGraphNodeMutationOptions
   ) => void;
-  /** Atomic geometry commits: size and/or position and/or fontSize. */
   onNodeResize: (
     nodeId: string,
     patch: StudioGraphNodeResizePatch,
     options?: StudioGraphNodeMutationOptions
   ) => void;
-  /** Visual edge guides; the host never adjusts resize geometry. */
   showResizeGuides?: (
     moving: { left: number; top: number; right: number; bottom: number },
     edges: StudioGraphResizeZoneDirection
   ) => void;
-  /** Called when the gesture ends so the host can clear its guide lines. */
   onResizeGuidesEnd?: () => void;
   applySize: (size: StudioGraphResizeFrameSize) => void;
-  /** Live fontSize preview while a text drag is in flight. */
   applyFontSize?: (fontSizePx: number) => void;
   readInitialSize: () => { width: number; height: number };
   readFontSize?: () => number;
@@ -276,8 +234,6 @@ export function mountStudioGraphNodeResizeFrame(
     }
 
     if (dragMode === "aspect-width") {
-      // Width is the single lever; vertical travel converts through the
-      // rendered aspect measured at drag start.
       const widthDeltaFromX = dw;
       const widthDeltaFromY = dh * dragAspect;
       const widthDelta =
@@ -307,11 +263,9 @@ export function mountStudioGraphNodeResizeFrame(
       };
     }
 
-    // dragMode === "text"
     const safeStartWidth = startWidth > 0 ? startWidth : 1;
     const safeStartHeight = startHeight > 0 ? startHeight : 1;
     if (direction.x !== 0 && direction.y === 0) {
-      // Side drag: wrap width only — height reflows intrinsically.
       const width = clampStudioNodeDimension(startWidth + dw, bounds.minWidth, bounds.maxWidth);
       return {
         width,
@@ -328,7 +282,6 @@ export function mountStudioGraphNodeResizeFrame(
 
     const scaleY = Math.max((safeStartHeight + dh) / safeStartHeight, STUDIO_GRAPH_MIN_TEXT_SCALE);
     if (direction.x === 0) {
-      // Vertical drag: scale the type by the rendered-height ratio.
       const fontSize = clampStudioNodeDimension(
         startFontSize * scaleY,
         STUDIO_GRAPH_TEXT_NODE_MIN_FONT_SIZE,
@@ -348,8 +301,6 @@ export function mountStudioGraphNodeResizeFrame(
       };
     }
 
-    // Corner drag: proportional visual zoom — fontSize and wrap width scale
-    // by the same factor so the wrap layout is preserved.
     const scaleX = Math.max((safeStartWidth + dw) / safeStartWidth, STUDIO_GRAPH_MIN_TEXT_SCALE);
     const rawScale = Math.abs(scaleX - 1) >= Math.abs(scaleY - 1) ? scaleX : scaleY;
     const fontSize = clampStudioNodeDimension(
@@ -445,8 +396,6 @@ export function mountStudioGraphNodeResizeFrame(
       return;
     }
     if (options.showResizeGuides) {
-      // Candidate rect with raw deltas applied to the DRAGGED edges only;
-      // the anchored edges stay put during a resize.
       options.showResizeGuides(
         {
           left: startX + (activeDirection.x === -1 ? pendingDeltaX : 0),
@@ -518,7 +467,6 @@ export function mountStudioGraphNodeResizeFrame(
   };
 
   const startDrag = (zone: StudioGraphResizeZone, zoneEl: HTMLElement, event: PointerEvent): void => {
-    // A locked card's zones stay inert: the press goes on to the card as if they weren't there.
     if (isStudioCardLocked(options.interactionLocked) || event.button !== 0 || activePointerId !== null) {
       return;
     }
@@ -551,8 +499,6 @@ export function mountStudioGraphNodeResizeFrame(
 
     dragMode = semanticsMode;
     if (dragMode === "aspect-width") {
-      // Measure the rendered card at drag start; without a usable
-      // measurement (jsdom, detached layout) degrade to generic semantics.
       const measuredWidth = nodeEl.offsetWidth;
       const measuredHeight = nodeEl.offsetHeight;
       if (measuredWidth > 0 && measuredHeight > 0) {
@@ -596,7 +542,6 @@ export function mountStudioGraphNodeResizeFrame(
 
   return () => {
     nodeEl.removeEventListener("pointerdown", onPointerDown);
-    // Teardown must not replay stale geometry over the replacement card.
     cancelPointerGesture?.();
     stopTracking(false);
     removeFrame();

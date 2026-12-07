@@ -22,15 +22,12 @@ export type ClaudeCallbacks = {
   session: (sessionId: string) => void | Promise<void>;
   log: (text: string) => void;
   notice?: (text: string) => void;
-  /** Tail snapshot plus its absolute character offset in this turn's text. */
   text?: (text: string, offset?: number) => void;
   tool?: (activity: ClaudeToolActivity) => void;
   supportsQuestions?: boolean;
-  /** Studio may return a boolean; chat can additionally choose a native session-scoped grant. */
   permission: (request: ClaudePermissionRequest, signal: AbortSignal) => Promise<ClaudePermissionDecision>;
 };
 
-/** Exact reusable native suggestions, redirected only to in-memory session scope. */
 export function claudeSessionPermissionUpdates(request: ClaudePermissionRequest): Record<string, unknown>[] {
   return request.permissionSuggestions?.filter(suggestion => !(suggestion.type === 'setMode' && ['bypassPermissions', 'dontAsk'].includes(String(suggestion.mode)))).map(suggestion => ({ ...suggestion, destination: 'session' })) ?? [];
 }
@@ -71,7 +68,6 @@ export function claudeLaunchArgs(options: ClaudeExecutionOptions, sessionId?: st
   if (sessionId !== undefined && !SESSION_PATTERN.test(sessionId)) throw new Error('Invalid saved Claude Code session identity.');
   return ['-p', '--output-format', 'stream-json', '--input-format', 'stream-json', '--verbose', '--include-partial-messages',
     '--permission-prompt-tool', 'stdio',
-    // "settings" leaves the mode to Claude Code's own configuration.
     ...(permissionMode === 'settings' ? [] : ['--permission-mode', permissionMode]),
     ...(model ? ['--model', model] : []),
     ...(sessionId ? ['--resume', sessionId] : []),
@@ -102,7 +98,6 @@ type ClaudeLiveConnection = {
 };
 const claudeConnectionKey = (input: ClaudeRequest) => JSON.stringify([input.workingDirectory, resolveClaudeOptions(input), Boolean(input.tools)]);
 
-/** A chat owns its live native permission context. Nothing is replayed from the transcript. */
 export class ClaudeChatTransport {
   connection?: ClaudeLiveConnection;
   closing: Promise<void> = Promise.resolve();
@@ -119,7 +114,6 @@ export class ClaudeChatTransport {
       if (!this.connection && this.used) this.notice?.('Claude Code started a new native session. Previous session approvals no longer apply.');
       this.used = true;
       const result = await runLocalClaude(input, signal, callbacks, this);
-      // Compare the selected settings, not an effective native fallback mode, on the next turn.
       if (this.connection) this.connection.key = claudeConnectionKey(input);
       return result;
     } finally { this.running = false; }
@@ -127,7 +121,6 @@ export class ClaudeChatTransport {
   async close(): Promise<void> { const connection = this.connection; this.connection = undefined; if (connection) this.closing = connection.close(); await this.closing; }
 }
 
-/** One turn by default (Studio); chat may explicitly retain the native stdio session. */
 export async function runLocalClaude(input: ClaudeRequest, signal: AbortSignal, callbacks: ClaudeCallbacks, owner?: ClaudeChatTransport): Promise<ClaudeResult> {
   try { return await runClaudeAttempt(input, signal, callbacks, owner); }
   catch (error) {
@@ -147,13 +140,9 @@ async function runClaudeAttempt(input: ClaudeRequest, signal: AbortSignal, callb
   if (!path.isAbsolute(input.workingDirectory) || !(await fs.stat(input.workingDirectory)).isDirectory()) throw new Error('Claude Code requires an existing absolute working directory.');
   const launch = await readLocalAgentLaunchConfig('claude', 'Claude Code');
   const binary = launch.setting('binary', 'claude');
-  // A plugin turn is a top-level session even when Obsidian was opened from a Claude Code terminal.
   const environment = { ...launch.environment }; delete environment.CLAUDECODE;
-  // Native idle includes background agents and their notification turns, but not long-lived shell servers.
-  // A result alone only ends the main agent's current turn, not a resumed subagent's work.
   environment.CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS = '1';
   environment.CLAUDE_CODE_BG_TASKS_REPORT_RUNNING = '1';
-  // A new session gets its identity up front, so every event can be checked against it.
   const sessionId = input.sessionId || window.crypto.randomUUID();
   if (!input.sessionId) args.push('--session-id', sessionId);
   const command = await resolveLocalAgentCommand(binary, args, environment, input.workingDirectory);
@@ -171,7 +160,6 @@ async function runClaudeAttempt(input: ClaudeRequest, signal: AbortSignal, callb
       let initialized = false, activityStarted = false, pipeFailure = false, fallbackRequestId: string | undefined;
       const auto = resolveClaudeOptions(input).permissionMode === 'auto';
       const text = new NativeTurnText({ mode: owner ? 'offsets' : 'snapshot', snapshot: 'joined-segments' }, (...update) => callbacks.text?.(...update));
-      // A new identity is saved once Claude Code confirms it, so a launch that never started cannot leave a chat resuming a missing session.
       let saving: Promise<void> | undefined = input.sessionId ? Promise.resolve() : undefined;
       let outcome: { result?: ClaudeResult; error?: Error } | undefined;
       let nativeState: 'running' | 'requires_action' | 'idle' | undefined;
@@ -185,7 +173,7 @@ async function runClaudeAttempt(input: ClaudeRequest, signal: AbortSignal, callb
           closing = true;
           if (owner) { if (owner.connection === connection) owner.connection = undefined; owner.closing = closed; }
           killTimer = window.setTimeout(() => child.kill('SIGKILL'), 5000);
-          try { child.stdin.end(); } catch { /* already closed */ }
+          try { child.stdin.end(); } catch {}
         }
         return closed;
       };
@@ -196,12 +184,10 @@ async function runClaudeAttempt(input: ClaudeRequest, signal: AbortSignal, callb
         for (const prompt of prompts.values()) prompt.abort(); prompts.clear();
         for (const call of toolCalls.values()) call.abort(); toolCalls.clear();
         if (owner && value.result && saving) {
-          // Keep native session grants alive between successful chat turns. Studio still closes below.
           void saving.then(() => resolve(value.result!), error => { outcome = { error }; void closeProcess(); });
         } else void closeProcess();
       };
       const finishWhenIdle = () => {
-        // Older CLIs without state events retain the result-only protocol.
         if (pendingResult && (nativeState === undefined || nativeState === 'idle')) finish({ result: pendingResult });
       };
       const abort = () => {
@@ -212,12 +198,10 @@ async function runClaudeAttempt(input: ClaudeRequest, signal: AbortSignal, callb
       child.on('error', (error: Error & { code?: string }) => finish({ error: new Error(error.code === 'ENOENT'
         ? `Claude Code is not installed or not on PATH. Install Claude Code, then run \`claude\` and type /login. If it is installed elsewhere, set "binary" in ${launch.configPath}.`
         : `Unable to start the installed Claude Code CLI: ${error.message}`) }));
-      // Close, unlike exit, fires after stdout is drained, so a final result written just before exit still counts.
       child.on('close', () => {
         const error = auto && !initialized && !activityStarted && rejectsAutoMode(stderr)
           ? new ClaudeAutoUnavailable('Claude Code rejected Auto mode before starting.')
           : new Error(signedOut ? CLAUDE_SIGN_IN_MESSAGE : `Claude Code stopped before finishing.${stderr ? ` ${stderr.slice(-2000)}` : ''}`);
-        // A rejected CLI option can close stdin before its diagnostic reaches stderr.
         if (error instanceof ClaudeAutoUnavailable && pipeFailure) outcome = { error };
         finish({ error });
         if (killTimer !== undefined) window.clearTimeout(killTimer);
@@ -234,7 +218,6 @@ async function runClaudeAttempt(input: ClaudeRequest, signal: AbortSignal, callb
       const answer = (requestId: string, request: Record<string, unknown>) => {
         const toolName = String(request.tool_name || 'tool'), toolInput = isRecord(request.input) ? request.input : {};
         const deny = (reason: string) => write({ type: 'control_response', response: { subtype: 'success', request_id: requestId, response: { behavior: 'deny', message: reason } } });
-        // Studio's modal remains approval-only; chat supplies the inline question surface.
         if (toolName === 'AskUserQuestion' && !callbacks.supportsQuestions) { deny('This chat cannot show interactive questions. Ask the question in your reply instead.'); return; }
         prompts.get(requestId)?.abort();
         const controller = new AbortController(); prompts.set(requestId, controller);
@@ -279,7 +262,6 @@ async function runClaudeAttempt(input: ClaudeRequest, signal: AbortSignal, callb
           callbacks.log(`Connected to on-machine Claude Code${typeof event.model === 'string' ? ` · ${event.model}` : ''}`);
           if (auto && typeof event.permissionMode === 'string' && event.permissionMode !== 'auto') {
             callbacks.notice?.(CLAUDE_AUTO_FALLBACK_NOTICE); callbacks.log(CLAUDE_AUTO_FALLBACK_NOTICE);
-            // Change the live session instead of replaying a prompt that may already be running.
             if (event.permissionMode !== 'acceptEdits') {
               fallbackRequestId = `systemsculpt-mode-${++nextRequest}`;
               write({ type: 'control_request', request_id: fallbackRequestId, request: { subtype: 'set_permission_mode', mode: 'acceptEdits' } });
@@ -291,7 +273,6 @@ async function runClaudeAttempt(input: ClaudeRequest, signal: AbortSignal, callb
           fallbackRequestId = undefined;
           return;
         }
-        // The tool server handshake runs at startup; only model activity counts.
         if (event.type === 'assistant' || event.type === 'stream_event' || event.type === 'control_request' && !(isRecord(event.request) && event.request.subtype === 'mcp_message')) activityStarted = true;
         if (event.type === 'control_request' && typeof event.request_id === 'string' && isRecord(event.request)) {
           if (event.request.subtype === 'can_use_tool') answer(event.request_id, event.request);
@@ -304,7 +285,6 @@ async function runClaudeAttempt(input: ClaudeRequest, signal: AbortSignal, callb
           toolCalls.get(event.request_id)?.abort(); toolCalls.delete(event.request_id);
           return;
         }
-        // Native ids match tool results even when the tool belongs to a subagent. Only main-conversation text becomes the reply.
         if ((event.type === 'assistant' || event.type === 'user') && isRecord(event.message)) {
           for (const block of Array.isArray(event.message.content) ? event.message.content : []) {
             if (!isRecord(block)) continue;
@@ -313,8 +293,6 @@ async function runClaudeAttempt(input: ClaudeRequest, signal: AbortSignal, callb
           }
         }
         if (event.parent_tool_use_id) return;
-        // A notification can start another native turn after an interim result. Its idle and result
-        // can arrive in either order; never settle that turn with the previous turn's result.
         if (event.type === 'assistant' || event.type === 'stream_event'
           || event.type === 'user' && isRecord(event.origin) && event.origin.kind === 'task-notification') pendingResult = undefined;
         if (event.type === 'stream_event' && isRecord(event.event)) {
@@ -336,7 +314,7 @@ async function runClaudeAttempt(input: ClaudeRequest, signal: AbortSignal, callb
             const block = toolBlocks.get(Number(streamed.index));
             if (block) {
               let parsed: unknown;
-              try { parsed = JSON.parse(block.inputText); } catch { /* The complete assistant tool_use supplies the canonical input. */ }
+              try { parsed = JSON.parse(block.inputText); } catch {}
               callbacks.tool?.({ id: block.id, name: block.name, ...(parsed === undefined ? {} : { input: parsed }), state: 'running' });
               toolBlocks.delete(Number(streamed.index));
             }
@@ -350,7 +328,6 @@ async function runClaudeAttempt(input: ClaudeRequest, signal: AbortSignal, callb
           if (event.error === 'rate_limit' || event.error === 'billing_error') {
             const content = Array.isArray(event.message.content) ? event.message.content : [];
             const notice = content.filter(block => isRecord(block) && block.type === 'text' && typeof block.text === 'string').map(block => String(block.text)).join('\n\n');
-            // Retract only text matching the native notice, not genuine unfinished output.
             const partial = text.partialText, partialLength = text.partialLength;
             const noticeLength = partial && notice
               ? partialLength === partial.length && notice.startsWith(partial) ? partialLength : partial.endsWith(notice) ? notice.length : 0
@@ -371,7 +348,6 @@ async function runClaudeAttempt(input: ClaudeRequest, signal: AbortSignal, callb
           }
           return;
         }
-        // The result holds the complete final answer; the streamed text also holds commentary and is capped.
         if (event.type === 'result') {
           if (signedOut) finish({ error: new Error(CLAUDE_SIGN_IN_MESSAGE) });
           else if (event.is_error === true || event.subtype !== 'success') {
@@ -380,8 +356,6 @@ async function runClaudeAttempt(input: ClaudeRequest, signal: AbortSignal, callb
               ? new ClaudeAutoUnavailable('Claude Code rejected Auto mode before starting.')
               : new Error(`Claude Code did not finish: ${detail.slice(0, 2000)}`) });
           } else {
-            // Batched task notifications emit zero-turn placeholders before the result
-            // carrying their shared answer. Even an idle event must not settle on one.
             if (event.num_turns === 0 && event.result === '' && isRecord(event.origin) && event.origin.kind === 'task-notification') {
               pendingResult = undefined;
               return;
@@ -392,7 +366,6 @@ async function runClaudeAttempt(input: ClaudeRequest, signal: AbortSignal, callb
         }
       };
       child.stdout.on('data', (chunk: string) => {
-        // After cancellation or failure, buffered output must not reach the chat or open approval prompts.
         if (settled) return;
         buffer += chunk;
         if (buffer.length > MAX_LINE) { finish({ error: new Error('A Claude Code message exceeded 16 MiB.') }); return; }

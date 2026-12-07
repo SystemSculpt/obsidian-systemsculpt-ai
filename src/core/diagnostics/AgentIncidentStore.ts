@@ -113,11 +113,6 @@ interface AgentIncidentStoreIncident {
   readonly http_status?: number;
 }
 
-/**
- * The store only owns persistence. The recorder owns the closed, privacy-safe
- * report schema. This structural boundary keeps the store independent of the
- * recorder while retaining the fields needed for identity and retention.
- */
 export interface AgentIncidentStoreReport {
   readonly schema_version: typeof AGENT_INCIDENT_SCHEMA_VERSION;
   readonly report_id: string;
@@ -127,7 +122,6 @@ export interface AgentIncidentStoreReport {
 
 export interface StoredAgentIncidentReport<TReport extends AgentIncidentStoreReport = AgentIncidentStoreReport> {
   readonly report: TReport;
-  /** Canonical JSON bytes persisted to disk. */
   readonly serialized: string;
   readonly sizeBytes: number;
 }
@@ -230,18 +224,12 @@ interface ScanResult {
   skippedCandidates: number;
 }
 
-/**
- * Persists frozen client incident reports without network access. The store
- * never reads logs or chat content and never derives report fields.
- */
 export class AgentIncidentStore {
   private readonly now: () => number;
   private readonly limits: StoreLimits;
   private readonly coordination: AdapterCoordination;
   private readonly yieldToHost: () => Promise<void>;
   private initialized = false;
-  // Cache only validated bytes from the bounded retention inventory. Every
-  // disk read still compares exact bytes; filesystem stamps never prove validity.
   private readonly verifiedReports = new Map<string, ValidatedReportBytes>();
 
   constructor(
@@ -270,7 +258,6 @@ export class AgentIncidentStore {
     return this.exclusive(() => this.ensureInitialized());
   }
 
-  /** Return canonical JSON without writing it. */
   public serialize(report: AgentIncidentStoreReport): string {
     return this.canonicalize(report).serialized;
   }
@@ -280,8 +267,6 @@ export class AgentIncidentStore {
   ): Promise<AgentIncidentStoreSaveResult<TReport>> {
     const stored = this.canonicalize<TReport>(report);
     return this.exclusive(async () => {
-      // The post-commit scan also performs initial retention. Scanning before
-      // the first save would read and validate the same inventory twice.
       if (!this.initialized) await this.ensureDirectoryWithRetry();
       const path = this.reportPath(stored.report.report_id);
       const created = await this.persistWithRetry(path, stored);
@@ -296,7 +281,6 @@ export class AgentIncidentStore {
     });
   }
 
-  /** Verify a saved report without trusting a transcript's reserved ID. */
   public async hasReport(reportId: string): Promise<boolean> {
     try {
       const path = this.reportPath(reportId);
@@ -315,7 +299,6 @@ export class AgentIncidentStore {
 
   private async ensureInitialized(): Promise<AgentIncidentRetentionResult> {
     if (this.initialized) return emptyRetentionResult();
-    // All callers hold the adapter queue, so no second initialization lock is needed.
     await this.ensureDirectoryWithRetry();
     const result = await this.enforceRetentionInternal();
     this.initialized = true;
@@ -328,7 +311,6 @@ export class AgentIncidentStore {
         await this.ensureDirectory();
         return;
       } catch {
-        // Retry bounded transient adapter failures.
       }
     }
     throw new AgentIncidentStoreError("persistence_unavailable", "The local incident directory is unavailable.");
@@ -709,12 +691,6 @@ export class AgentIncidentStore {
     return this.canonicalize<TReport>(parsed);
   }
 
-  /**
-   * Encode with the shared canonical serializer, then validate the persistence
-   * envelope on the parsed bytes. Those bytes are the only projection: the
-   * store never walks the caller's object itself, so recorder and store bytes
-   * agree by construction.
-   */
   private canonicalize<TReport extends AgentIncidentStoreReport>(value: unknown): StoredAgentIncidentReport<TReport> {
     let serialized: string;
     try {
@@ -755,7 +731,6 @@ export class AgentIncidentStore {
         await this.adapter.rename(path, corruptPath);
         return artifactFromStat(corruptPath, stat, this.limits.maxTotalBytes, reportCreatedAtMs);
       } catch {
-        // Try a bounded alternate name before leaving the source isolated in place.
       }
     }
     await this.removePath(path);
@@ -797,7 +772,6 @@ export class AgentIncidentStore {
     try {
       if (await this.adapter.exists(path)) await this.adapter.remove(path);
     } catch {
-      // A later persistence attempt verifies every candidate and final file.
     }
   }
 

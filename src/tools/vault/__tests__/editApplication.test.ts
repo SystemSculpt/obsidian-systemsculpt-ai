@@ -197,7 +197,6 @@ describe("applyNonStrictEdits", () => {
       const edits: FileEdit[] = [
         { oldText: "", newText: "" },
       ];
-      // Empty oldText matches at every position, behavior depends on implementation
       expect(typeof applyNonStrictEdits(original, edits)).toBe("string");
     });
   });

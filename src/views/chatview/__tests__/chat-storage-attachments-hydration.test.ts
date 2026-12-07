@@ -228,11 +228,6 @@ describe("ChatStorageService attachment hydration", () => {
   });
 });
 
-/**
- * An in-memory vault shared by every "session". Attachment-store claims are
- * per adapter object, so `nextSession()` hands out a fresh adapter identity
- * over the same files: cleanup there is protected only by what it scans.
- */
 function memoryVault() {
   const notes = new Map<string, string>();
   const binaries = new Map<string, Uint8Array>();
@@ -270,7 +265,6 @@ function memoryVault() {
     },
     mkdir: async (path: string) => { addFolders(path); },
     remove: async (path: string) => { binaries.delete(path); notes.delete(path); },
-    // Every payload is far past the orphan grace period.
     stat: async (path: string) => (binaries.has(path) || notes.has(path) ? { mtime: 0, ctime: 0 } : null),
   };
   const nextSession = () => {
@@ -303,7 +297,6 @@ function memoryVault() {
   return { notes, binaries, failingLists, nextSession };
 }
 
-/** The slice of the plugin storage reads, with an appending settings manager. */
 function pluginStub(settings: { chatsDirectory: string; knownChatsDirectories?: string[] }) {
   const plugin = {
     settings,
@@ -348,14 +341,11 @@ describe("ChatStorageService after the chats folder setting changes", () => {
     await transcript.persistAssistant({ role: "assistant", message_id: "assistant-1", content: "Hi" });
     await transcript.saveMetadata();
 
-    // No second transcript: the chat did not fork into the new folder.
     expect([...vault.notes.keys()]).toEqual([chatPath]);
     expect(transcript.chatPath(created.chatId)).toBe(chatPath);
     expect(ChatMarkdownSerializer.parseMarkdown(vault.notes.get(chatPath)!)?.messages
       .map((message) => message.message_id)).toEqual(["user-1", "assistant-1"]);
 
-    // Reopened later (a restored leaf), the chat is found in the folder it
-    // stayed in and keeps saving there.
     const reopened = new AgentTranscriptRepository(storage, () => ({}));
     await expect(reopened.load(created.chatId)).resolves.toMatchObject({ version: 3 });
     await reopened.persistAssistant({ role: "assistant", message_id: "assistant-1", content: "Hi again" });
@@ -370,8 +360,6 @@ describe("ChatStorageService after the chats folder setting changes", () => {
 
   it("keeps attachments referenced only by a chat left in an earlier chats folder", async () => {
     const vault = memoryVault();
-    // Seeded while the default folder was configured; the user then moved
-    // chats to Old/Chats before creating this chat.
     const { plugin, updateSettings } = pluginStub({
       chatsDirectory: "Old/Chats",
       knownChatsDirectories: ["SystemSculpt/Chats"],
@@ -436,7 +424,6 @@ describe("ChatStorageService after the chats folder setting changes", () => {
       `.systemsculpt/chat-attachments/${orphan.contentRef.sha256.slice(0, 2)}/${orphan.contentRef.sha256}.bin`,
     ]);
 
-    // Gone/Chats no longer exists: it holds no chats and is skipped.
     vault.failingLists.clear();
     await expect(storage.collectAttachmentRefKeys()).resolves.toEqual(new Set());
   });
@@ -450,7 +437,6 @@ describe("ChatStorageService after the chats folder setting changes", () => {
     });
     const storage = liveStorage(app, plugin);
 
-    // The default folder is always scanned; it needs no entry.
     await storage.createChatExclusive("chat-default", [{ role: "user", message_id: "u1", content: "a" }]);
     expect(updateSettings).not.toHaveBeenCalled();
 

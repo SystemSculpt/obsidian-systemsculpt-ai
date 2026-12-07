@@ -1,11 +1,6 @@
 import type { StudioProjectEntities } from "./StudioProjectEntities";
 import { isStudioProseFieldPath, mergeStudioText } from "./StudioTextMerge";
 
-/**
- * Hybrid logical clock stamps: wall milliseconds, a counter, then the device
- * ID, each fixed width, so plain string order is causal-then-wall order. The
- * empty string is older than every stamp and marks an unknown or pruned time.
- */
 const WALL_DIGITS = 9, COUNTER_DIGITS = 4, MAX_COUNTER = 36 ** COUNTER_DIGITS - 1;
 /** @internal Tests assert against this value. */
 export const STUDIO_MERGE_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
@@ -14,7 +9,6 @@ const NESTED_FIELDS = new Set(["config", "nodes", "shapes"]);
 const RESERVED_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 const STAMP = "[0-9a-z]{13}[0-9a-z_-]{0,32}";
 const STAMP_PATTERN = new RegExp(`^${STAMP}$`);
-/** A field's stamp and, after "/", the common-base stamp before its local edit sequence. */
 const FIELD_STAMP_PATTERN = new RegExp(`^${STAMP}(/${STAMP})?$`);
 
 /** @internal Unit-tested directly. */
@@ -23,7 +17,6 @@ export function studioStamp(wall: number, counter = 0, device = ""): string {
 }
 const stampWall = (stamp: string): number => stamp ? parseInt(stamp.slice(0, WALL_DIGITS), 36) : 0;
 const later = (left: string, right: string): string => left > right ? left : right;
-/** The stamp of a field entry, without the stamp of the value it replaced. */
 const stampOf = (entry: string | undefined): string => entry ? entry.split("/", 1)[0] : "";
 const stampWriter = (entry: string): string => stampOf(entry).slice(WALL_DIGITS + COUNTER_DIGITS);
 const fieldStamp = (stamp: string, replaced: string): string => replaced ? `${stamp}/${replaced}` : stamp;
@@ -36,11 +29,9 @@ export class StudioHybridClock {
   now(): string {
     const time = this.time();
     if (time > this.wall) { this.wall = time; this.counter = 0; } else this.counter++;
-    // The counter has a fixed width so string order stays clock order: past it, the clock moves on a millisecond.
     if (this.counter > MAX_COUNTER) { this.wall++; this.counter = 0; }
     return studioStamp(this.wall, this.counter, this.device);
   }
-  /** Stamps seen from other devices order this device's later stamps after them. */
   observe(stamp: string): void {
     const wall = stampWall(stamp), counter = parseInt(stamp.slice(WALL_DIGITS, WALL_DIGITS + COUNTER_DIGITS), 36);
     if (!Number.isFinite(wall) || !Number.isFinite(counter) || wall > this.time() + MAX_FUTURE_MS) return;
@@ -48,21 +39,11 @@ export class StudioHybridClock {
   }
 }
 
-/**
- * Per entity key: "" is when it was created or restored; other keys stamp its
- * fields, each as "stamp" or "stamp/replaced", where `replaced` stamps the
- * value that change replaced.
- */
 type StudioEntityStamps = Record<string, string | Record<string, string>>;
 export type StudioDocumentClockState = {
   stamps: Record<string, StudioEntityStamps>;
-  /** Entity key to deletion stamp. */
   deleted: Record<string, string>;
 };
-/**
- * The merge record a published file carries: when it was written, the agent
- * revision of its canvas, and the stamps and tombstones its writer knew then.
- */
 export type StudioMergeBlock = StudioDocumentClockState & {at: string; canvas: string};
 
 export function emptyStudioClock(): StudioDocumentClockState {
@@ -77,7 +58,6 @@ function stampMap(value: unknown, pattern: RegExp, accept: (key: string) => bool
   return map;
 }
 
-/** A damaged or foreign merge record only removes merge information; it never blocks opening the canvas. */
 export function readStudioMergeBlock(value: unknown): StudioMergeBlock | null {
   if (!record(value) || !isStamp(value.at) || typeof value.canvas !== "string" || !/^[0-9a-f]{64}$/.test(value.canvas)) return null;
   const block: StudioMergeBlock = {...emptyStudioClock(), at: value.at, canvas: value.canvas};
@@ -97,7 +77,6 @@ export function readStudioMergeBlock(value: unknown): StudioMergeBlock | null {
   return block;
 }
 
-/** The merge record for a file this device publishes, with keys sorted so equal state writes equal bytes. */
 export function studioMergeBlock(clock: StudioDocumentClockState, at: string, canvas: string): StudioMergeBlock {
   const sorted = <T>(value: T): T => (record(value)
     ? Object.fromEntries(Object.keys(value).sort().map(key => [key, sorted(value[key])]))
@@ -110,7 +89,6 @@ export function cloneStudioClock(clock: StudioDocumentClockState): StudioDocumen
   return {stamps: JSON.parse(JSON.stringify(clock.stamps), revive), deleted: JSON.parse(JSON.stringify(clock.deleted), revive)};
 }
 
-/** The newest stamp a clock carries. */
 export function newestStudioClockStamp(clock: StudioDocumentClockState): string {
   let newest = "";
   for (const stamp of Object.values(clock.deleted)) newest = later(newest, stamp);
@@ -118,17 +96,12 @@ export function newestStudioClockStamp(clock: StudioDocumentClockState): string 
   return newest;
 }
 
-/** Tombstones from both sides; the later deletion time wins. */
 export function mergeStudioTombstones(left: Record<string, string>, right: Record<string, string>): Record<string, string> {
   const merged: Record<string, string> = Object.assign(Object.create(null), left);
   for (const [key, stamp] of Object.entries(right)) merged[key] = later(merged[key] || "", stamp);
   return merged;
 }
 
-/**
- * Keep the record small: stamps and tombstones expire by age, stamps of
- * entities no longer present go with them, and tombstones keep the newest 1,000.
- */
 export function pruneStudioClock(clock: StudioDocumentClockState, present: ReadonlySet<string>, nowWall: number): void {
   const expired = (entry: string) => nowWall - stampWall(stampOf(entry)) > STUDIO_MERGE_RETENTION_MS;
   for (const [key, fields] of Object.entries(clock.stamps)) {
@@ -154,16 +127,14 @@ const canonical = (value: unknown): string => value === undefined ? "\u0000" : J
 const copy = <T>(value: T): T => value === undefined ? value : JSON.parse(JSON.stringify(value)) as T;
 function record(value: unknown): value is Record<string, Json> { return !!value && typeof value === "object" && !Array.isArray(value); }
 
-/** Entity fields at merge granularity: config keys and group members individually, everything else whole. */
 function leaves(entity: Entity | undefined, stamps?: StudioEntityStamps): Map<string, {leaf: Leaf; value: Json | undefined}> {
   const result = new Map<string, {leaf: Leaf; value: Json | undefined}>();
   for (const [top, value] of Object.entries(entity || {})) {
     if (NESTED_FIELDS.has(top) && record(value)) for (const [sub, item] of Object.entries(value)) result.set(`${top}\u0000${sub}`, {leaf: {top, sub}, value: item});
     else result.set(top, {leaf: {top}, value});
   }
-  // A missing field still has history: its removal can be newer than a stale value.
   for (const [top, stamp] of Object.entries(stamps || {})) {
-    if (!top) continue; // Entity presence is merged separately.
+    if (!top) continue;
     if (typeof stamp === "string") {
       if (!result.has(top)) result.set(top, {leaf: {top}, value: entity?.[top]});
     } else for (const sub of Object.keys(stamp)) {
@@ -183,16 +154,13 @@ const presence = (stamps: StudioDocumentClockState["stamps"], key: string): stri
   const value = stamps[key]?.[""];
   return typeof value === "string" ? value : "";
 };
-/** A field's own entry ("stamp" or "stamp/replaced"), if it has one. */
 function fieldEntry(stamps: StudioDocumentClockState["stamps"], key: string, leaf: Leaf): string | undefined {
   const value = stamps[key]?.[leaf.top];
   return leaf.sub === undefined ? (typeof value === "string" ? value : undefined) : (value && typeof value === "object" ? value[leaf.sub] : undefined);
 }
-/** When a field's value was set: its own stamp, or else when its entity was created. */
 function leafStamp(stamps: StudioDocumentClockState["stamps"], key: string, leaf: Leaf): string {
   return stampOf(fieldEntry(stamps, key, leaf)) || presence(stamps, key);
 }
-/** The stamp of the value a field's latest change replaced; "" when it replaced an undated value. */
 function replacedStamp(stamps: StudioDocumentClockState["stamps"], key: string, leaf: Leaf): string {
   const entry = fieldEntry(stamps, key, leaf) || "", slash = entry.indexOf("/");
   return slash < 0 ? "" : entry.slice(slash + 1);
@@ -211,19 +179,9 @@ function newestOf(stamps: StudioDocumentClockState["stamps"], key: string): stri
   return newest;
 }
 
-/**
- * A field this device changed since the last merge of another device's file,
- * as it was before: the common base for diff3, with the stamp of that value.
- */
 export type StudioPendingBase = {value: Json | undefined; stamp: string};
 const pendingKey = (key: string, leaf: Leaf) => `${key}\u0000${leaf.top}\u0000${leaf.sub ?? ""}`;
 
-/**
- * Stamp what this device changed between two accepted states: new or restored
- * entities, changed fields, and deletions. Each changed field also records the
- * stamp of the value it replaced, and its first change since the last merge
- * remembers the prior value for diff3.
- */
 export function recordStudioChanges(
   clock: StudioDocumentClockState,
   before: StudioProjectEntities,
@@ -247,41 +205,22 @@ export function recordStudioChanges(
       if (canonical(previous.get(id)?.value) === canonical(next.get(id)?.value)) continue;
       const slot = pendingKey(key, leaf);
       if (!pending.has(slot)) pending.set(slot, {value: copy(previous.get(id)?.value), stamp: leafStamp(clock.stamps, key, leaf)});
-      // All autosaves in this edit retain the same common base as the saved text.
       const replaced = pending.get(slot)!.stamp;
       setLeafStamp(clock.stamps, key, leaf, fieldStamp(now(), replaced));
     }
   }
 }
 
-/** Who wrote an incoming file, and so how its values are dated. */
 export type StudioIncomingWriter =
-  /** A published file's merge record: its stamps date each value as its writer knew it. */
   | {kind: "stamped"; stamps: StudioDocumentClockState["stamps"]; at: string}
-  /** A file from SystemSculpt 6.10, which dates nothing: whatever this device dated stays. */
   | {kind: "undated"};
 
 export type StudioExternalMerge = {
-  /** Null when the incoming entities are the result unchanged. */
   entities: StudioProjectEntities | null;
-  /** Local fields or entities kept over the incoming file's values. */
   kept: number;
-  /** Deleted entities the incoming file still contained. */
   dropped: number;
 };
 
-/**
- * Merge another writer's file into this device's accepted state, field by
- * field. The newer stamp wins. When this device changed a field back to its
- * earlier value, the other change stands; when both sides changed the same
- * earlier value of a prose field, separate changes combine with diff3.
- *
- * Every deletion leaves a tombstone, so an entity the file lacks is deleted
- * only when a tombstone newer than its creation says so; otherwise the file was
- * written before its writer knew the entity. An entity only the file has is
- * dropped when a tombstone is newer than its writer's creation or restore stamp.
- * Updates `clock` with the stamps of adopted values and the tombstones applied.
- */
 export function mergeStudioExternalEntities(options: {
   local: StudioProjectEntities;
   incoming: StudioProjectEntities;
@@ -301,8 +240,6 @@ export function mergeStudioExternalEntities(options: {
       for (const id of new Set([...a.keys(), ...b.keys()])) {
         const leaf = (a.get(id) || b.get(id))!.leaf, ours = a.get(id)?.value, other = b.get(id)?.value;
         if (canonical(ours) === canonical(other)) {
-          // Equal values can arrive with newer history (for example, an edit followed by Undo).
-          // Adopt that history too, or an intermediate stale copy can replace the accepted value.
           if (writer.kind === "stamped" && leafStamp(writer.stamps, key, leaf) > leafStamp(clock.stamps, key, leaf)) {
             setLeafStamp(clock.stamps, key, leaf, fieldEntry(writer.stamps, key, leaf) || presence(writer.stamps, key));
           }
@@ -314,18 +251,15 @@ export function mergeStudioExternalEntities(options: {
         }
         const theirEntry = fieldEntry(writer.stamps, key, leaf) || presence(writer.stamps, key);
         const base = pending.get(pendingKey(key, leaf));
-        // Undo on either side yields to an independent edit of the same base, never a superseded echo.
         if (base && replacedStamp(writer.stamps, key, leaf) === base.stamp
           && stampWriter(theirEntry) !== stampWriter(leafStamp(clock.stamps, key, leaf))) {
           const revertedHere = canonical(ours) === canonical(base.value), revertedThere = canonical(other) === canonical(base.value);
           if (revertedHere || revertedThere) {
             if (revertedThere) { setLeaf(merged[key], leaf, ours); kept++; }
-            // This resolution supersedes both histories; an old echo cannot undo it later.
             setLeafStamp(clock.stamps, key, leaf, fieldStamp(now(), stampOf(theirEntry)));
             continue;
           }
         }
-        // Both sides changed the same earlier value of prose: combine separate changes.
         if (base && typeof base.value === "string" && typeof ours === "string" && typeof other === "string" && ours !== base.value && other !== base.value
           && replacedStamp(writer.stamps, key, leaf) === base.stamp && isStudioProseFieldPath(leaf.sub ?? leaf.top)) {
           const text = mergeStudioText(base.value, ours, other);
@@ -341,7 +275,6 @@ export function mergeStudioExternalEntities(options: {
       if (writer.kind === "undated") { merged[key] = copy(mine); kept++; continue; }
       const tombstone = tombstones[key];
       if (!tombstone || tombstone <= presence(clock.stamps, key)) { merged[key] = copy(mine); kept++; continue; }
-      // The deletion keeps its own time, so a later restore on any device still wins.
       clock.deleted[key] = later(clock.deleted[key] || "", tombstone);
       delete clock.stamps[key];
     } else if (theirs) {

@@ -34,7 +34,6 @@ const MAX_ACTIVE = 8, MAX_PENDING = 100;
  * @internal Tests assert against this value.
  */
 export const MAX_LOADED_AGENT_RUNS = 1000;
-/** Saves after a state change; streamed text and activity wait longer, so a long turn isn't rewritten per delta. */
 const STATE_SAVE_DELAY_MS = 400, STREAM_SAVE_DELAY_MS = 5000;
 /**
  * An active run this machine isn't executing is shown as stale once its saved
@@ -52,7 +51,6 @@ const tools: CodexJson[] = [
   { type: 'function', name: 'studio_start_run', description: 'Start an independent instance of an existing role in this Studio project with a concrete objective. Use only within the owner-authorized task. Return and retain the new run ID; use messages for follow-up.', inputSchema: { type: 'object', properties: { nodeId: { type: 'string' }, objective: { type: 'string' }, assignmentId: { type: 'string', description: 'Required in orchestrated workflows: stable plan step ID; repeated dispatch returns the original child.' } }, required: ['nodeId','objective'], additionalProperties: false } },
 ];
 
-/** Native turns plus owner-started workflow handoffs. Codex decides the plan and completion. */
 export class StudioAgentRuns {
   private readonly dispatches = new Map<string, Promise<StudioAgentRunView>>();
   private readonly workflowWaiters = new Map<string, () => void>();
@@ -60,16 +58,11 @@ export class StudioAgentRuns {
   private readonly controls = new Map<string, Control>();
   private readonly listeners = new Set<(projectId: string) => void>();
   private readonly loaded = new Map<string, Promise<void>>();
-  /** Refresh makes older in-flight page reads obsolete before they can publish. */
   private readonly pageGeneration = new Map<string, number>();
-  /** Per project: the oldest loaded run ID and how many older records remain on disk. */
   private readonly older = new Map<string, { before: string; remaining: number }>();
-  /** Projects whose older loaded runs were evicted to keep the cache bounded. */
   private readonly capped = new Set<string>();
   private readonly timers = new Map<string, { timer: number; due: number }>();
-  /** When to read each run executing elsewhere again: as it would turn stale, then every STALE_AGENT_RUN_MS. */
   private readonly staleChecks = new Map<string, number>();
-  /** Runs this device marked stopped; they stay watched, so a later save from their machine shows them again. */
   private readonly markedStopped = new Set<string>();
   private staleTimer: { timer: number; due: number } | null = null;
   private readonly delivering = new Set<string>();
@@ -82,7 +75,6 @@ export class StudioAgentRuns {
   private active = 0;
   private admissions = 0;
   private disposed = false;
-  /** This machine's stable ID ('' when the host keeps none across sessions) and its current hostname. */
   private machineId = '';
   private hostname = '';
 
@@ -91,17 +83,11 @@ export class StudioAgentRuns {
   subscribe(listener: (projectId: string) => void): () => void { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; }
   list(projectId: string, nodeIds?: readonly string[]): readonly StudioAgentRunView[] {
     const allowed = nodeIds?.length ? new Set(nodeIds) : null;
-    // Every loaded run, including older pages; pruneAndNotify() keeps the cache at MAX_LOADED_AGENT_RUNS.
     return [...this.records.values()].filter(run => run.projectId === projectId && (!allowed || allowed.has(run.nodeId))).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
   get(id: string): StudioAgentRunView | undefined { return this.records.get(id); }
   canControl(id: string): boolean { const run = this.records.get(id); return !!run && hasHostCapability('local-cli') && this.isOwn(run); }
   hasRequest(id: string): boolean { return !!this.controls.get(id)?.reviews.length; }
-  /**
-   * An active run this machine isn't executing whose saved record hasn't
-   * changed for STALE_AGENT_RUN_MS, or an open workflow between turns whose
-   * active assignments are all stale.
-   */
   isStale(id: string, now = Date.now()): boolean {
     const run = this.records.get(id);
     if (!run || this.controls.has(id)) return false;
@@ -109,17 +95,10 @@ export class StudioAgentRuns {
     const active = workflowOpen(run.workflow) ? this.children(run).filter(child => isActiveAgentRun(child.status)) : [];
     return active.length > 0 && active.every(child => this.isStale(child.id, now));
   }
-  /** Runs, or open workflows, that stay active on record although this machine can't stop them. */
   canMarkStopped(id: string): boolean {
     const run = this.records.get(id);
     return !!run && !this.controls.has(id) && !this.canControl(id) && (isActiveAgentRun(run.status) || workflowOpen(run.workflow));
   }
-  /**
-   * Settle a run this machine can't stop, such as one another machine left
-   * active when it closed or crashed. It settles the latest saved copy, so
-   * anything that machine saved since is kept, and reaches no other machine:
-   * if that machine is still working, its next save shows the run again.
-   */
   async markStopped(id: string): Promise<void> {
     const loaded = this.records.get(id);
     if (!loaded || !this.canMarkStopped(id)) return;
@@ -134,14 +113,12 @@ export class StudioAgentRuns {
     this.changed(record); this.watchElsewhere(record, Date.now()); this.scheduleStaleCheck();
     await this.persist(record);
   }
-  /** Whether this machine executes a run: its stable ID matches, or, on records saved before machines had one, its current hostname does. */
   private isOwn(run: StudioAgentRun): boolean {
     return !!this.hostname && (run.machineId ? run.machineId === this.machineId : run.machine === this.hostname);
   }
   private async identifyMachine(): Promise<void> {
     if (this.hostname || !hasHostCapability('local-cli')) return;
     const device = studioDevice(this.plugin.app), hostname = (await desktopHost.os()).hostname();
-    // A per-session ID would disown this machine's runs at the next launch; the hostname alone is steadier.
     this.machineId = device.persistent ? device.id : ''; this.hostname = hostname;
   }
   async refresh(projectPath: string, projectId: string): Promise<void> {
@@ -150,13 +127,7 @@ export class StudioAgentRuns {
     this.loaded.delete(projectPath); this.older.delete(projectPath); this.capped.delete(projectPath);
     await this.load(projectPath, projectId);
   }
-  /** True once paging this project evicted older runs; older pages are then no longer offered. */
   isCapped(projectPath: string): boolean { return this.capped.has(projectPath); }
-  /**
-   * Keep the cache at MAX_LOADED_AGENT_RUNS by evicting the least recently
-   * changed runs. Live runs stay: controlled runs and their ancestors, active
-   * runs, open workflows and their assignments.
-   */
   private pruneAndNotify(projectId: string): void {
     const affectedProjects = new Set([projectId]);
     if (this.records.size <= MAX_LOADED_AGENT_RUNS) { this.emit(projectId); return; }
@@ -179,7 +150,6 @@ export class StudioAgentRuns {
       const page = await this.store.list(projectPath, projectId);
       if (this.disposed || generation !== (this.pageGeneration.get(projectPath) ?? 0)) return;
       this.adopt(page);
-      // Repeated loads keep their cursor; an explicit Refresh clears it before loading.
       const cursor = this.older.get(projectPath);
       if (!cursor || !page.before || page.before <= cursor.before) this.older.set(projectPath, { before: page.before ?? '', remaining: page.olderRemaining });
       this.pruneAndNotify(projectId);
@@ -192,7 +162,6 @@ export class StudioAgentRuns {
     await this.loaded.get(projectPath);
   }
   hasOlder(projectPath: string): boolean { return !this.capped.has(projectPath) && (this.older.get(projectPath)?.remaining ?? 0) > 0; }
-  /** Read the next page of older records for the run board. */
   async loadOlder(projectPath: string, projectId: string): Promise<void> {
     const generation = this.pageGeneration.get(projectPath) ?? 0;
     await this.load(projectPath, projectId);
@@ -216,12 +185,6 @@ export class StudioAgentRuns {
     }
     this.scheduleStaleCheck();
   }
-  /**
-   * Read a run executing elsewhere again when it would turn stale, then every
-   * STALE_AGENT_RUN_MS while it stays active, so a run its machine saves again
-   * comes back live. `changedAt` defaults to its last save; a save dated in
-   * the future (a fast clock) counts as now.
-   */
   private watchElsewhere(run: StudioAgentRun, changedAt = Date.parse(run.updatedAt)): void {
     if (this.controls.has(run.id) || (!isActiveAgentRun(run.status) && !this.markedStopped.has(run.id))) { this.staleChecks.delete(run.id); return; }
     const now = Date.now(), from = Number.isFinite(changedAt) ? Math.min(changedAt, now) : now;
@@ -234,7 +197,6 @@ export class StudioAgentRuns {
     if (this.staleTimer) window.clearTimeout(this.staleTimer.timer);
     this.staleTimer = { due, timer: window.setTimeout(() => { this.staleTimer = null; void this.checkStale(); }, Math.max(0, due - Date.now())) };
   }
-  /** Read each due run again: a newer save from its machine shows it live; otherwise it is checked again later. */
   private async checkStale(): Promise<void> {
     const now = Date.now(), due = [...this.staleChecks].filter(([, at]) => at <= now).map(([id]) => id), projects = new Set<string>();
     for (const id of due) this.staleChecks.delete(id);
@@ -250,7 +212,6 @@ export class StudioAgentRuns {
     for (const projectId of projects) this.emit(projectId);
     this.scheduleStaleCheck();
   }
-  /** Bound the on-disk records once per project per session, without delaying the board. */
   private retainOnDisk(projectPath: string, projectId: string): void {
     if (this.disposed) return;
     const pass = this.store.prune(projectPath, projectId, new Set(this.records.keys())).then(() => {});
@@ -302,7 +263,6 @@ export class StudioAgentRuns {
     const completion = new Promise<CodexResult>((yes, no) => { resolve = yes; reject = no; }); void completion.catch(() => {});
     const control: Control = { controller: new AbortController(), reviews: [], completion, resolve, reject };
     this.controls.set(record.id, control); record.owner = this.owner; record.status = 'queued'; record.error = ''; record.result = ''; record.currentActivity = 'Queued'; delete record.finishedAt;
-    // A record saved before machines had a stable ID takes this machine's now.
     record.machine = this.hostname; if (this.machineId) record.machineId = this.machineId; this.staleChecks.delete(record.id);
     this.changed(record);
     const task = async () => {
@@ -319,7 +279,6 @@ export class StudioAgentRuns {
             record.turnId = native.turnId; control.send = native.send; record.currentActivity = 'Codex is working';
             if (initialMessage) { initialMessage.status = 'delivered'; this.messageChanged(initialMessage); }
             this.changed(record);
-            // Native acceptance is a delivery receipt, not ordinary debounced presentation.
             void this.persist(record).catch(() => {});
             for (const pending of record.messages.filter(item => item.to === record.id && item.status === 'pending')) void this.deliver(record, pending).catch(() => {});
           },
@@ -436,7 +395,6 @@ export class StudioAgentRuns {
       if (!this.controls.has(target.id)) {
         if (!target.threadId) { message.status = 'failed'; message.error = 'This run has no native thread to resume.'; this.messageChanged(message); return message; }
         if (this.disposed || this.controls.size + this.admissions >= MAX_PENDING) { message.status = 'failed'; message.error = 'The run queue is unavailable.'; this.messageChanged(message); return message; }
-        // The explicit message starts one native turn; no completion heuristic schedules another.
         this.admit(target, `Message from ${sender?.title || 'the owner'} (${fromId}):\n${text}`, undefined, message);
       } else await this.deliver(target, message);
       return message;
@@ -448,7 +406,6 @@ export class StudioAgentRuns {
   private async deliver(target: StudioAgentRun, message: AgentRunMessage): Promise<void> {
     const send = this.controls.get(target.id)?.send;
     if (!send || message.status !== 'pending' || this.delivering.has(message.id)) return;
-    // Prevent a readiness notification and the sender from delivering the same message twice.
     this.delivering.add(message.id);
     try { await send(`Studio message from ${message.from}:\n${message.text}`); message.status = 'delivered'; }
     catch (error) { message.status = 'failed'; message.error = error instanceof Error ? error.message : 'Codex did not accept the message.'; }
@@ -532,7 +489,7 @@ export class StudioAgentRuns {
       if (!this.unseenChildren(root).length && this.children(root).some(child => isActiveAgentRun(child.status))) {
         workflow.status = 'waiting'; root.status = 'waiting'; root.currentActivity = 'Waiting for child results'; this.changed(root); await this.persist(root);
         const control = this.controls.get(root.id)!;
-        this.releaseSlot(control); // An idle coordinator must not prevent its queued children from running.
+        this.releaseSlot(control);
         await new Promise<void>((resolve, reject) => {
           const cleanup = () => { this.workflowWaiters.delete(root.id); signal.removeEventListener('abort', abort); };
           const wake = () => { cleanup(); resolve(); };
@@ -587,7 +544,6 @@ export class StudioAgentRuns {
     for (const run of this.records.values()) {
       if (run.projectId !== projectId || !this.isOwn(run) || !run.threadId || this.controls.has(run.id)) continue;
       for (const message of run.messages.filter(message => message.to === run.id && message.status === 'pending')) {
-        // A pending local receipt cannot prove that native turn/start or turn/steer failed.
         message.status = 'failed'; message.error = deliveryError; this.messageChanged(message);
         uncertain.add(run.id); changed.add(run);
         const sender = this.records.get(message.from); if (sender) changed.add(sender);
@@ -600,13 +556,12 @@ export class StudioAgentRuns {
       root.workflow!.status = 'needs_input'; root.workflow!.outcome = deliveryError;
       root.currentActivity = deliveryError; this.changed(root); changed.add(root);
     }
-    // Save the pause and uncertain receipts before admitting any recovery turn.
     await Promise.all([...changed].map(record => this.persist(record)));
     if (this.disposed) return;
     for (const root of roots.filter(root => workflowOpen(root.workflow))) {
       for (const run of [...this.children(root), root]) {
         if (!this.isOwn(run) || this.controls.has(run.id) || run.status !== 'interrupted') continue;
-        if (run.workflow) run.workflow.received = {}; // Replaying evidence is safe; assignment IDs prevent repeated dispatch.
+        if (run.workflow) run.workflow.received = {};
         this.admit(run, run.threadId ? `Obsidian reloaded during this owner-authorized workflow. Resume the existing assignment from native thread history. Inspect existing work before taking further action; do not repeat completed operations or create duplicate assignments.\n${run.workflow ? 'Use studio_workflow_wait for outstanding child results.' : run.request.prompt}` : run.request.prompt,
           run.preparationPending && this.callbacks.prepare ? () => this.callbacks.prepare!(run) : undefined, undefined, !!run.threadId);
       }
@@ -627,7 +582,6 @@ export class StudioAgentRuns {
     this.timers.set(record.id, { due, timer: window.setTimeout(() => { this.timers.delete(record.id); void this.persist(record).catch(() => {}); }, due - Date.now()) });
   }
   private async persist(record: StudioAgentRun): Promise<void> {
-    // The write serializes the record now, so it covers any save still scheduled.
     const pending = this.timers.get(record.id);
     if (pending) { window.clearTimeout(pending.timer); this.timers.delete(record.id); }
     try { await this.store.write(record); delete record.persistenceError; }

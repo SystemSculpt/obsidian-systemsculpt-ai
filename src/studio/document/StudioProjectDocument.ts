@@ -17,38 +17,26 @@ import {
 import { studioDocumentFileStamp, writeStudioDocumentAtomically } from "./StudioDocumentAtomicWrite";
 
 type Accepted = {
-  /** The file bytes this state was imported from or published as. */
   source: string;
-  /** Canonical v2 text of `project`, without the merge record; its SHA-256 is the agent revision. */
   text: string;
   project: StudioProjectV1;
   entities: StudioProjectEntities;
-  /** Stamps for the accepted values and every tombstone known here. */
   clock: StudioDocumentClockState;
-  /** The merge record's `at` in the file this state came from or was published as; "" when it had none. */
   at: string;
-  /** Values this device changed since it last merged another writer's file, as they were before: the diff3 base. */
   pending: Map<string, StudioPendingBase>;
-  /** `source` is a pre-v2 dialect or embeds 6.10 merge state; its first rewrite keeps a backup. */
   legacy: boolean;
   documentState: boolean;
-  /** The import changed the file's content or its merge record, so the file must be rewritten. */
   rewrite: boolean;
-  /** Migration is readable in memory, but its original must be preserved before editing. */
   readOnlyReason?: string;
-  /** The file's modification time and size once this device published `source` to it directly. */
   fileStamp?: string;
 };
 const accepted = new WeakMap<object, Map<string, Accepted>>();
 const revisions = new WeakMap<object, Map<string, Map<string, string>>>();
 const tails = new WeakMap<object, Map<string, Promise<unknown>>>();
-/** Recent agent revisions stay resolvable; the newest is always kept. */
 const MAX_REVISIONS = 16, MAX_REVISION_CHARS = 4_000_000;
 export type StudioDocumentEdit = {entityId: string; kind?: "set" | "create" | "delete" | "restore"; path?: string[]; value?: unknown; remove?: boolean};
-/** Accepted content and its exact published bytes belong to the same file version. */
 export type StudioDocumentReconciliation = StudioProjectReconciliation & {source: string; readOnlyReason?: string};
 export type StudioDocumentEditResult = StudioDocumentReconciliation & {revision: string};
-/** The untouched bytes of an older file, kept before Studio first republishes it as plain v2. */
 export type StudioLegacyOriginalCopy = Readonly<{projectPath: string; copyPath: string; retiredNodes: readonly Readonly<{title: string; kind: string}>[]}>;
 const LEGACY_ORIGINAL_SUFFIX = "-v1-original.json";
 const DOCUMENT_STATE_ORIGINAL_SUFFIX = "-document-state-original.json";
@@ -56,19 +44,13 @@ const RESERVED_KEYS = ["__proto__", "constructor", "prototype"];
 class StudioWriteRace extends Error {}
 class StudioOriginalCopyError extends Error {}
 
-/** Full node IDs take precedence over port suffixes in the compatibility reader. */
 function hasAmbiguousStudioEndpoints(project: StudioProjectV1): boolean {
   const ids = new Set(project.graph.nodes.map(node => node.id));
   return project.graph.edges.some(edge => ids.has(`${edge.fromNodeId}.${edge.fromPortId}`) || ids.has(`${edge.toNodeId}.${edge.toPortId}`));
 }
 
-/**
- * The project a file's text opens as, older dialects migrated: the gate every import passes.
- * Throws when Studio can't open it. It reads and writes nothing.
- */
 export function readStudioProjectFile(raw: string, projectPath: string): {record: Record<string, unknown>; project: StudioProjectV1} {
   const { record, project } = admitStudioProjectText(raw, { projectPath });
-  // Grants belong to the file's own location; an authored reference cannot select another project's policy.
   project.permissionsRef = {...project.permissionsRef, policyPath: deriveStudioPolicyPath(projectPath)};
   return { record, project };
 }
@@ -81,19 +63,10 @@ export async function studioDocumentRevision(text: string): Promise<string> {
   return sha256HexFromArrayBuffer(new TextEncoder().encode(text).buffer);
 }
 
-/**
- * One readable file and one shared mutation service. UI saves and agent edits
- * merge by entity and field against the state each was based on. Every
- * published file carries a `merge` record: the hybrid-clock stamps of its
- * recently changed fields and its deletion tombstones. A whole-file copy from
- * another device is merged field by field by the stamps it carries, so it can
- * neither revert newer edits here nor delete entities its writer never saw.
- */
 export class StudioProjectDocument {
   private readonly cache: Map<string, Accepted>;
   private readonly clock: StudioHybridClock;
   private readonly onLegacyOriginalCopied?: (copy: StudioLegacyOriginalCopy) => void;
-  /** Reported the moment a merge is accepted, whichever path read the file. */
   private readonly onMergeNotice?: (projectPath: string, message: string) => void;
   constructor(private readonly adapter: DataAdapter, private readonly path: string, options: {
     clock: StudioHybridClock;
@@ -114,10 +87,9 @@ export class StudioProjectDocument {
   private exclusive<T>(operation: () => Promise<T>): Promise<T> {
     let paths = tails.get(this.adapter); if (!paths) {paths = new Map(); tails.set(this.adapter, paths);}
     const queues = paths;
-    // An entry file and its linked projection publish the same physical document: queue on that path.
     const run = async (): Promise<T> => {
       let key = this.path;
-      try { key = (await this.entry()).path; } catch { /* Missing files queue on their own path. */ }
+      try { key = (await this.entry()).path; } catch {}
       const task = (queues.get(key) || Promise.resolve()).catch(() => undefined).then(async () => {
         for (let attempt = 0; ; attempt++) {
           try { return await operation(); } catch (error) { if (!(error instanceof StudioWriteRace) || attempt >= 7) throw error; }
@@ -133,7 +105,6 @@ export class StudioProjectDocument {
     let texts = paths.get(this.path); if (!texts) {texts = new Map(); paths.set(this.path, texts);}
     return texts;
   }
-  /** Revisions handed to agents stay resolvable while recently used. */
   private async handOut(text: string): Promise<string> {
     const revision = await studioDocumentRevision(text), texts = this.revisions();
     texts.delete(revision); texts.set(revision, text);
@@ -155,16 +126,11 @@ export class StudioProjectDocument {
     const reason = this.getReadOnlyReason();
     if (reason) throw new Error(reason);
   }
-  /**
-   * The file this document publishes. While it keeps the file stamp of this device's last write it holds
-   * those bytes, so it is not read again; anything else changed it and it is read and merged.
-   */
   private async entry(): Promise<StudioEntryResolution> {
     const value = this.cache.get(this.path);
     if (value?.fileStamp && await studioDocumentFileStamp(this.adapter, this.path) === value.fileStamp) return {path: this.path, raw: value.source};
     return resolveStudioEntry(this.adapter, this.path);
   }
-  /** Every write replaces the resolved file; an older format first keeps its original bytes. */
   private async publish(entry: StudioEntryResolution, value: Accepted, published: Accepted): Promise<boolean> {
     const next = published.source;
     if (next !== entry.raw) {
@@ -179,18 +145,11 @@ export class StudioProjectDocument {
     }
     const written = await writeStudioDocumentAtomically(this.adapter, entry.path, entry.raw, next, entry.raw === value.source ? value.fileStamp : undefined);
     if (!written) return false;
-    // A linked projection is read through its entry file, whose file stamp is not this write's.
     published.fileStamp = entry.entryRaw === undefined ? written.fileStamp ?? undefined : undefined;
     return true;
   }
-  /**
-   * v1 migration retires node kinds and drops their configuration, so its bytes are copied once per
-   * distinct original. Dropping 6.10 merge state loses only history (the readable canvas is the
-   * content), so the first such file of a project is copied once.
-   */
   private async keepOriginal(entry: StudioEntryResolution, suffix: string): Promise<boolean> {
     const original = await this.adapter.readBinary(entry.path), bytes = new Uint8Array(original);
-    // Copy only the bytes that were imported; a concurrent writer makes the caller retry.
     if (await this.adapter.read(entry.path) !== entry.raw) return false;
     const folder = `${deriveStudioAssetsDir(this.path)}/legacy`;
     if (await this.adapter.exists(folder)) {
@@ -202,7 +161,6 @@ export class StudioProjectDocument {
       }
     }
     await this.ensureFolder(folder);
-    // JSON, not .systemsculpt: the copy must never be listed, opened, or migrated as a project itself.
     const stamp = new Date().toISOString().replace(/[:.]/g, "-");
     let copyPath = `${folder}/${stamp}${suffix}`;
     for (let index = 2; await this.adapter.exists(copyPath); index++) copyPath = `${folder}/${stamp}-${index}${suffix}`;
@@ -217,41 +175,28 @@ export class StudioProjectDocument {
     let current = "";
     for (const part of folder.split("/")) { current = current ? `${current}/${part}` : part; if (!await this.adapter.exists(current)) { try { await this.adapter.mkdir(current); } catch (error) { if (!await this.adapter.exists(current)) throw error; } } }
   }
-  /** The bytes that publish `project`: its canonical canvas, then the merge record other devices read. */
   private async bytes(project: StudioProjectV1, text: string, clock: StudioDocumentClockState, at: string): Promise<string> {
     return serializeStudioProject(project, studioMergeBlock(clock, at, await studioDocumentRevision(text)));
   }
-  /** The accepted state that follows `from` once `project` is published, with this device's changes stamped. */
   private async successor(from: Accepted, project: StudioProjectV1, text: string): Promise<Accepted> {
     const entities = projectToEntities(project), clock = cloneStudioClock(from.clock), now = () => this.clock.now();
-    // A compare-and-swap retry must start from accepted history, not this tentative edit.
     const pending = new Map(from.pending);
     recordStudioChanges(clock, from.entities, entities, now, pending);
     pruneStudioClock(clock, new Set(Object.keys(entities)), this.clock.wallNow());
     const at = now();
     return {source: await this.bytes(project, text, clock, at), text, project, entities, clock, at, pending, legacy: false, documentState: false, rewrite: false};
   }
-  /** UI drafts and post-reconciliation cleanup still require authored normalization. */
   private canonical(template: StudioProjectV1, content: StudioProjectV1): {project: StudioProjectV1; text: string} {
     return this.validatedContent(template, parseStudioProject(serializeStudioProject(content)));
   }
-  /** A normalized projection skips the round trip unless the legacy edge grammar would reinterpret it. */
   private normalizedContent(template: StudioProjectV1, content: StudioProjectV1): {project: StudioProjectV1; text: string} {
     return hasAmbiguousStudioEndpoints(content) ? this.canonical(template, content) : this.validatedContent(template, content);
   }
-  /** Validate already normalized authored content, retaining the file's runtime fields. */
   private validatedContent(template: StudioProjectV1, content: StudioProjectV1): {project: StudioProjectV1; text: string} {
     const project = {...template, name: content.name, graph: content.graph, diagram: content.diagram};
     validateStudioProjectDocument(project);
     return {project, text: serializeStudioProject(project)};
   }
-  /**
-   * Accept file bytes this device did not just write. Against the state this device accepted before:
-   * - a publication from any device merges field by field by the stamps its merge record carries;
-   * - that publication, or a file without a merge record, edited outside Studio's merge (an agent's
-   *   file tools, a text editor) is this device's own edit, deletions included;
-   * - a file from SystemSculpt 6.10 carries no stamps, so whatever this device dated stays.
-   */
   private async import(raw: string): Promise<Accepted> {
     const previous = this.cache.get(this.path);
     if (previous && previous.source === raw) return previous;
@@ -266,12 +211,8 @@ export class StudioProjectDocument {
     let clock: StudioDocumentClockState, merged: StudioProjectEntities | null = null, rewrite = false;
     let pending = new Map<string, StudioPendingBase>();
     if (!previous) {
-      // The first read here: the file is what this device has.
       clock = block ? cloneStudioClock(block) : emptyStudioClock();
     } else if (block ? block.at === previous.at : !documentState) {
-      // The publication this device accepted, or a file without a merge record, edited outside Studio's merge
-      // (an agent's file tools, a text editor): its differences are this device's edits, deletions included.
-      // They are stamped here and published with the next save, so the editor's file is not rewritten under it.
       clock = cloneStudioClock(previous.clock);
       pending = previous.pending;
       recordStudioChanges(clock, previous.entities, incoming, () => this.clock.now(), pending);
@@ -297,17 +238,12 @@ export class StudioProjectDocument {
         notices.push("Studio could not combine this device's changes with a copy of this file from elsewhere and kept the file's version.");
       }
     }
-    // Ordinary current-format admission already normalized and validated the
-    // canvas. Keep the old normalization stage for legacy imports and edge
-    // strings whose port suffix can also name a complete node ID.
     const {project, text} = legacy || hasAmbiguousStudioEndpoints(result)
       ? this.canonical(candidate, result)
       : {project: result, text: serializeStudioProject(result)};
     const entities = projectToEntities(project);
     pruneStudioClock(clock, new Set(Object.keys(entities)), this.clock.wallNow());
     if (previous && block && block.at !== previous.at) {
-      // A merge can retain a deletion or a newer stamp without changing the incoming canvas.
-      // Publish that knowledge in the same file so it survives restart and reaches other devices.
       rewrite ||= JSON.stringify(studioMergeBlock(clock, block.at, block.canvas)) !== JSON.stringify(studioMergeBlock(block, block.at, block.canvas));
     }
     const next: Accepted = {source: raw, text, project, entities, clock, at: block?.at ?? "", pending, rewrite, legacy, documentState};
@@ -315,7 +251,6 @@ export class StudioProjectDocument {
     for (const notice of notices) this.onMergeNotice?.(this.path, notice);
     return next;
   }
-  /** Publish `value` with a fresh merge record, so other devices receive what this device accepted. */
   private async republish(entry: StudioEntryResolution, value: Accepted): Promise<Accepted> {
     const at = this.clock.now();
     const next: Accepted = {...value, source: await this.bytes(value.project, value.text, value.clock, at), at, legacy: false, documentState: false, rewrite: false, readOnlyReason: undefined, fileStamp: undefined};
@@ -324,7 +259,6 @@ export class StudioProjectDocument {
     return next;
   }
   private async refreshLocked(): Promise<{value: Accepted; conflicts: string[]}> {
-    // The file itself is imported, never an older watcher copy of it: a delayed event cannot roll back state.
     const entry = await this.entry();
     let value: Accepted;
     try { value = await this.import(entry.raw); }
@@ -333,12 +267,9 @@ export class StudioProjectDocument {
       if (!previous) throw new Error(`Studio couldn't read this project file: ${error instanceof Error ? error.message : String(error)}`);
       return {value: previous, conflicts: ["Studio is waiting for a complete valid file edit. Your open document remains intact."]};
     }
-    // Older dialects are upgraded at once, and a merge is published so the other writer receives it.
-    // Formatting and 6.10 merge state alone are only rewritten by the next edit.
     if (value.legacy || value.rewrite) {
       try { value = await this.republish(entry, value); }
       catch (error) {
-        // Validation already succeeded. Only a failed original copy may fall back to an in-memory preview.
         if (!(error instanceof StudioOriginalCopyError)) throw error;
       }
     }
@@ -350,28 +281,20 @@ export class StudioProjectDocument {
       return {project: cloneStudioProjectSnapshot(value.project), conflicts, source: value.source, readOnlyReason: value.readOnlyReason};
     });
   }
-  /** Support files belong to the accepted project, independently of later canvas arrivals. */
   async assertIdentity(id?: string): Promise<void> {
     const value = this.cache.get(this.path) || (await this.exclusive(() => this.refreshLocked())).value;
     this.assertWritable();
     if (id !== undefined && value.project.projectId !== id) throw new Error("Studio project identity mismatch.");
   }
-  /** Last accepted or published bytes, used to recognize this document's watcher events. */
   async source(): Promise<string> {
     return this.cache.get(this.path)?.source ?? this.exclusive(async () => (await this.refreshLocked()).value.source);
   }
-  /** The current document and its agent revision. */
   async read(): Promise<StudioProjectReconciliation & {revision: string}> {
     return this.exclusive(async () => {
       const {value, conflicts} = await this.refreshLocked();
       return {project: cloneStudioProjectSnapshot(value.project), conflicts, revision: await this.handOut(value.text)};
     });
   }
-  /**
-   * A save carries canvas intent against `baseProject`, the file state the session last accepted.
-   * Changes made to the file since then merge by entity and field; a field changed on both sides
-   * keeps the file's value and is reported, so the session preserves its own version.
-   */
   async save(project: StudioProjectV1, options?: {onBeforeProjectWrite?: (raw: string) => void; baseProject?: StudioProjectV1}): Promise<StudioProjectReconciliation> {
     return this.exclusive(async () => {
       const entry = await this.entry();
@@ -389,11 +312,6 @@ export class StudioProjectDocument {
       return {project: cloneStudioProjectSnapshot(saved), conflicts: merged.conflicts};
     });
   }
-  /**
-   * Agent edits are scoped and serialized with UI writes; never replace the file yourself. The batch
-   * applies to the revision the agent read. Changes made since then merge by entity and field; a
-   * conflict with one of them rejects the whole batch so the agent can read again.
-   */
   async edit(revision: string, edits: StudioDocumentEdit[]): Promise<StudioDocumentEditResult> {
     return this.exclusive(async () => {
       const entry = await this.entry();
@@ -413,8 +331,6 @@ export class StudioProjectDocument {
         if (merged.conflicts.length) throw new Error(`Studio changed ${merged.conflicts.join(", ")} after this revision. Read the document again and retry.`);
         content = merged.project;
       }
-      // Reconciliation cleans orphan outputs after parsing, so its result
-      // still needs normalization of references before publication.
       const {project, text} = latest
         ? this.normalizedContent(current.project, content)
         : this.canonical(current.project, content);

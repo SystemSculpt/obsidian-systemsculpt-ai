@@ -85,7 +85,6 @@ describe("DocumentContextManager", () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    // Reset singleton
     (DocumentContextManager as any).instance = null;
 
     mockApp = new App();
@@ -104,7 +103,6 @@ describe("DocumentContextManager", () => {
 
     mockContextManager = createMockContextManager();
 
-    // Default mock behaviors
     mockProcessDocument.mockImplementation(async (_file: TFile, options: any) => {
       const receipt = documentReceipt("Extractions/document/document.md");
       await options.commitContextEffect?.(receipt, new AbortController().signal);
@@ -143,8 +141,6 @@ describe("DocumentContextManager", () => {
       projectionMutated, notificationAcknowledged,
     });
 
-    // The ledger lives in its own vault file, never in data.json. These tests
-    // back the mock adapter with an in-memory file map.
     let files: Map<string, string>;
     let dirs: Set<string>;
     const adapter = () => mockApp.vault.adapter as unknown as Record<string, jest.Mock>;
@@ -221,7 +217,6 @@ describe("DocumentContextManager", () => {
       expect(mockContextManager.pinFile).not.toHaveBeenCalled();
       expect(mockContextManager.triggerContextChange).not.toHaveBeenCalled();
       expect(adapter().write).not.toHaveBeenCalled();
-      // The vault ledger is authoritative once it exists; data.json is not consulted.
       expect(mockPlugin.loadData).not.toHaveBeenCalled();
       expect(mockPlugin.saveData).not.toHaveBeenCalled();
     });

@@ -225,17 +225,17 @@ describe("createLineCalculator", () => {
   it("returns correct line for each line start", () => {
     const content = "line1\nline2\nline3";
     const calc = createLineCalculator(content);
-    expect(calc(0)).toBe(1); // Start of line 1
-    expect(calc(6)).toBe(2); // Start of line 2
-    expect(calc(12)).toBe(3); // Start of line 3
+    expect(calc(0)).toBe(1);
+    expect(calc(6)).toBe(2);
+    expect(calc(12)).toBe(3);
   });
 
   it("returns correct line for positions within lines", () => {
     const content = "abc\ndef\nghi";
     const calc = createLineCalculator(content);
-    expect(calc(1)).toBe(1); // 'b' on line 1
-    expect(calc(5)).toBe(2); // 'e' on line 2
-    expect(calc(9)).toBe(3); // 'h' on line 3
+    expect(calc(1)).toBe(1);
+    expect(calc(5)).toBe(2);
+    expect(calc(9)).toBe(3);
   });
 
   it("handles single line content", () => {
@@ -360,7 +360,6 @@ describe("resolveAdapterPath", () => {
     expect(result).not.toContain("\\\\");
   });
 
-  // Path traversal security tests
   describe("path traversal prevention", () => {
     it("throws on simple path traversal with ../", () => {
       const adapter = { getBasePath: () => "/vault" };
@@ -413,8 +412,6 @@ describe("resolveAdapterPath", () => {
 
     it("prevents prefix attack (vault-escape vs vault)", () => {
       const adapter = { getBasePath: () => "/vault" };
-      // If base is /vault, an attacker might try /vault-escape which starts with /vault
-      // but is not actually inside /vault. Our check uses path separator to prevent this.
       expect(() => resolveAdapterPath(adapter, "../vault-escape/secret")).toThrow(
         "Path traversal detected"
       );
@@ -939,7 +936,6 @@ describe("listAdapterFiles with fs.readdir error", () => {
 
     const result = await listAdapterFiles(adapter, "folder");
 
-    // Should not throw, just return what it can
     expect(Array.isArray(result)).toBe(true);
   });
 });
@@ -950,7 +946,6 @@ describe("createLineCalculator additional coverage", () => {
   it("returns line count for index at end", () => {
     const content = "line1\nline2\nline3";
     const calc = createLineCalculator(content);
-    // Index at the very end
     expect(calc(content.length)).toBe(3);
   });
 
@@ -982,9 +977,6 @@ describe("normalizeLineEndings additional coverage", () => {
   });
 });
 
-// Robust folder creation for the agent write path (#142). A note write must
-// create every missing ancestor through the Vault API alone, never a fragile
-// single `createFolder` whose errors are swallowed.
 describe("ensureVaultFolder", () => {
   const { ensureVaultFolder } = require("../utils");
   const { TFolder, TFile } = require("obsidian");
@@ -1052,13 +1044,11 @@ describe("ensureVaultFolder", () => {
   });
 });
 
-// Hidden (.systemsculpt) paths must move through the adapter fallback whenever
-// there is no Node `fs` fast-path and no adapter base path (#142).
 describe("renameAdapterPath (adapter without base path)", () => {
   const { renameAdapterPath } = require("../utils");
 
   it("renames via the adapter API using normalized vault paths", async () => {
-    const adapter = { rename: jest.fn(async () => {}) }; // no getBasePath → adapter fallback
+    const adapter = { rename: jest.fn(async () => {}) };
     await renameAdapterPath(adapter, "\\Notes\\a.md", "/Notes/b.md");
     expect(adapter.rename).toHaveBeenCalledWith("Notes/a.md", "Notes/b.md");
   });
@@ -1070,9 +1060,6 @@ describe("renameAdapterPath (adapter without base path)", () => {
 
 
 
-// Some adapter fallbacks expose non-recursive mkdir, so a missing mid-level
-// folder used to abort the whole create. ensureAdapterFolder must build each
-// ancestor.
 describe("ensureAdapterFolder (adapter without base path)", () => {
   const { ensureAdapterFolder } = require("../utils");
   const mkdirPaths = (mkdir: jest.Mock) => mkdir.mock.calls.map((c) => c[0]);

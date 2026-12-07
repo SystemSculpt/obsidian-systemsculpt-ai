@@ -10,11 +10,8 @@ import { PlatformRequestClient } from "./PlatformRequestClient";
 
 const RELEASE_CONTRACT = "plugin-release-v1" as const;
 const PLUGIN_ID = "systemsculpt-ai" as const;
-/** Background checks run at most once per window; releases ship a few times a week. */
 const CHECK_INTERVAL_MS = 6 * 60 * 60_000;
-/** Longest wait a server cache or retry header can impose before the next check. */
 const MAX_CHECK_DELAY_MS = 24 * 60 * 60_000;
-/** First retry after a failed background check; doubles up to CHECK_INTERVAL_MS. */
 const FAILURE_RETRY_BASE_MS = 15 * 60_000;
 const REQUEST_TIMEOUT_MS = 8_000;
 const UPDATE_URI = "obsidian://show-plugin?id=systemsculpt-ai";
@@ -33,10 +30,6 @@ export type PluginUpdateCheckResult =
   | Readonly<{ outcome: "up_to_date"; release: PluginReleaseInfo }>
   | Readonly<{ outcome: "unavailable" }>;
 
-/**
- * One release read. freshForMs carries the server's Cache-Control max-age so
- * a longer server cache lifetime can stretch the next background check.
- */
 export type PluginReleaseFetch = Readonly<{ body: unknown; freshForMs?: number }>;
 
 /**
@@ -50,7 +43,6 @@ export class PluginReleaseRequestError extends Error {
   }
 }
 
-/** The one follow-up a manual check's result can offer. */
 type PluginUpdateNoticeAction = Readonly<{ label: string; onSelect: () => void }>;
 
 type PluginUpdateServiceOptions = Readonly<{
@@ -117,18 +109,6 @@ export function parsePluginReleaseInfo(value: unknown): PluginReleaseInfo | null
   };
 }
 
-/**
- * Discovers published releases. Obsidian Community Plugins owns installation.
- *
- * A background check only updates the passive status-bar action; nothing
- * opens or announces itself. A manual check reports one result.
- *
- * Checks run once at launch, then at most once per CHECK_INTERVAL_MS. A single
- * timeout is armed only while the window is visible and the host is online;
- * returning to the app or reconnecting resumes a due check. Failed background
- * checks back off from FAILURE_RETRY_BASE_MS to the normal interval, and
- * server cache or Retry-After headers can only lengthen the wait.
- */
 export class PluginUpdateService {
   private readonly request: NonNullable<PluginUpdateServiceOptions["request"]>;
   private readonly notify: NonNullable<PluginUpdateServiceOptions["notify"]>;
@@ -137,7 +117,6 @@ export class PluginUpdateService {
   private statusBarEl: HTMLElement | null = null;
   private scheduledCheck: number | null = null;
   private started = false;
-  /** The next background check may not run before this time. */
   private nextCheckAt = 0;
   private consecutiveFailures = 0;
   private pendingCheck: Promise<PluginUpdateCheckResult> | null = null;
@@ -170,7 +149,6 @@ export class PluginUpdateService {
   public start(): void {
     if (this.started) return;
     this.started = true;
-    // A scheduled check can never outlive an unload that skipped stop().
     this.plugin.register(() => this.stop());
     this.prepareStatusBar();
     if (typeof document !== "undefined") {
@@ -213,10 +191,6 @@ export class PluginUpdateService {
     }
   }
 
-  /**
-   * Runs a due background check, or arms one timeout for the next due time.
-   * Nothing is armed while the window is hidden or the host is offline.
-   */
   private checkIfDue(): void {
     if (!this.started || this.pendingCheck) return;
     if (this.isPaused()) {

@@ -38,11 +38,9 @@ export interface IncidentResourceWindowOptions {
 }
 
 interface MonitorOptions {
-  /** Periodic sampling interval while recording; values below one minute are raised to one minute. */
   intervalMs?: number;
   metricsFileName?: string;
   sessionId?: string;
-  /** Defaults to the host PerformanceObserver. */
   freezeObserverConstructor?: FreezeMonitorOptions["observerConstructor"];
 }
 
@@ -76,14 +74,6 @@ const ALERT_COOLDOWN_MS: Record<string, number> = {
   freeze: 5_000,
 };
 
-/**
- * Samples runtime resource metrics for support snapshots and incident reports.
- *
- * On-demand samples are always available and stay in memory. Periodic
- * sampling, long-frame observation and the metrics file run only while
- * diagnostics recording is on (#337): at most one sample per minute, paused
- * while the window is hidden, appended in batches to a size-capped file.
- */
 export class ResourceMonitorService {
   private readonly plugin: SystemSculptPlugin;
   private readonly logger: PluginLogger;
@@ -94,7 +84,6 @@ export class ResourceMonitorService {
   private readonly samples: ResourceSample[] = [];
   private readonly maxSamples = 120;
   private readonly pendingWrites: ResourceSample[] = [];
-  /** Samples captured while recording; only these may ever reach the metrics file. */
   private readonly persistableSamples = new WeakSet<ResourceSample>();
   private samplesSinceFlush = 0;
   private recording = false;
@@ -124,7 +113,6 @@ export class ResourceMonitorService {
     });
   }
 
-  /** Starts periodic recording. Idempotent. */
   start(): void {
     if (this.recording) {
       return;
@@ -149,7 +137,6 @@ export class ResourceMonitorService {
     }
   }
 
-  /** Stops periodic recording. Queued samples stay pending until flushPending(). */
   stop(): void {
     this.recording = false;
     this.stopSampling();
@@ -162,7 +149,6 @@ export class ResourceMonitorService {
     return this.recording;
   }
 
-  /** Appends every queued sample. Never rejects. */
   flushPending(): Promise<void> {
     if (this.activeFlush) {
       return this.activeFlush.then(() => this.flushPending());
@@ -184,17 +170,12 @@ export class ResourceMonitorService {
     return this.recordSample(note);
   }
 
-  /**
-   * Captures the terminal resource state without delaying incident handling on diagnostics storage.
-   * The returned projection contains only allowlisted scalar metrics and never exposes the internal note.
-   */
   captureIncidentTerminalSample(): IncidentResourceSample {
     const sample = this.collectSample(INCIDENT_TERMINAL_NOTE);
     this.bufferAndCheckSample(sample);
     try {
       this.enqueueWrite(sample);
     } catch {
-      // Resource diagnostics must stay observational.
     }
     return projectIncidentResourceSample(sample) ?? Object.freeze({ captured_at: sample.iso });
   }
@@ -203,9 +184,6 @@ export class ResourceMonitorService {
     return this.samples.slice(-limit);
   }
 
-  /**
-   * Returns a count-bounded and time-bounded incident-safe window in chronological order.
-   */
   getIncidentResourceSamplesAround(
     timestamp: number,
     options: IncidentResourceWindowOptions = {},
@@ -317,8 +295,6 @@ export class ResourceMonitorService {
       return;
     }
     if (this.visibilityDocument?.hidden) {
-      // Hidden windows get no samples: nothing changes that a user can see,
-      // and a sleeping laptop should not wake just to record it.
       this.stopSampling();
       void this.flushPending();
     } else {
@@ -348,8 +324,6 @@ export class ResourceMonitorService {
       return;
     }
     this.unloadCleanupRegistered = true;
-    // One registration ties the timer, observer and listener to plugin unload,
-    // even when a teardown path never reaches stop().
     this.plugin.register(() => this.stop());
   }
 
@@ -364,7 +338,6 @@ export class ResourceMonitorService {
     try {
       this.recordSample(note);
     } catch {
-      // Periodic diagnostics must never add a failure to the host event loop.
     }
   }
 
@@ -378,14 +351,12 @@ export class ResourceMonitorService {
       try {
         memoryUsage = { ...this.readMemoryUsage() };
       } catch {
-        // A failed platform metric must not suppress the remaining freeze evidence.
       }
 
       let cpuPercent: number | undefined;
       try {
         cpuPercent = this.captureCpuPercent(timestamp);
       } catch {
-        // CPU APIs differ across Electron versions and can fail independently.
       }
 
       const sample: ResourceSample = {
@@ -400,11 +371,9 @@ export class ResourceMonitorService {
       try {
         this.bufferAndCheckSample(sample);
       } catch {
-        // Buffer and threshold logging failures must not block best-effort persistence.
       }
       this.enqueueWrite(sample);
     } catch {
-      // Freeze reporting must never add a second failure to the application event loop.
     }
   }
 
@@ -417,11 +386,6 @@ export class ResourceMonitorService {
     this.checkThresholds(sample);
   }
 
-  /**
-   * Queues a sample for the metrics file. A sample taken while not recording
-   * stays in memory only and is never written later, including by the size-cap
-   * rewrite after recording is turned on.
-   */
   private enqueueWrite(sample: ResourceSample): void {
     if (!this.recording) {
       return;
@@ -431,8 +395,6 @@ export class ResourceMonitorService {
     if (this.pendingWrites.length > MAX_PENDING_WRITES) {
       this.pendingWrites.shift();
     }
-    // Count new samples, not queue length: a batch kept after a failed write
-    // must not turn every later sample into another write attempt.
     this.samplesSinceFlush += 1;
     if (this.samplesSinceFlush >= FLUSH_BATCH_SIZE) {
       void this.flushPending();
@@ -542,8 +504,6 @@ export class ResourceMonitorService {
     if (!storage) {
       return;
     }
-    // The batch leaves the queue only after the append succeeds, so a failed
-    // write is retried by the next flush instead of dropping its samples.
     const batch = this.pendingWrites.slice();
     const payload = batch.map((sample) => this.serializeSample(sample)).join("");
     try {
@@ -561,26 +521,17 @@ export class ResourceMonitorService {
     }
   }
 
-  /**
-   * Caps the in-session metrics file like the plugin log's 1 MB cap: past the
-   * limit it is rewritten with the newest in-memory samples. Only the first
-   * batch of a session stats the file; later batches count appended bytes.
-   */
   private async enforceMetricsFileCap(appended: string): Promise<void> {
     const storage = this.plugin.storage;
     if (!storage) {
       return;
     }
-    // Samples serialize to ASCII JSON, so string length is the byte count.
     this.metricsFileBytes = this.metricsFileBytes === null
       ? (await this.readMetricsFileBytes()) ?? appended.length
       : this.metricsFileBytes + appended.length;
     if (this.metricsFileBytes <= MAX_METRICS_FILE_BYTES) {
       return;
     }
-    // Samples still queued (captured during this append, or kept after a
-    // failed one) reach the file with a later append; writing them here too
-    // would record them twice.
     const queued = new Set(this.pendingWrites);
     const retained = this.samples
       .filter((sample) => this.persistableSamples.has(sample) && !queued.has(sample))
@@ -607,7 +558,6 @@ export class ResourceMonitorService {
         source: "ResourceMonitor",
       });
     } catch {
-      // Resource diagnostics must stay observational, including logger failures.
     }
   }
 
@@ -677,8 +627,6 @@ export function projectIncidentResourceSample(sample: unknown): IncidentResource
     }
 
     const candidate = sample as Record<string, unknown>;
-    // Read every allowlisted property once. A getter cannot pass validation
-    // with one value and then place a different value in the report.
     const raw = {
       iso: candidate.iso,
       heapUsedMB: candidate.heapUsedMB,

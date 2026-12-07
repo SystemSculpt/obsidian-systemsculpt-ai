@@ -36,17 +36,11 @@ type ServerRequest = Readonly<{
   body: any;
 }>;
 
-/** Real fetch Responses for the host: jsdom has none and the shared shim has no body stream. */
 const hostFetch = vm.runInThisContext("({ Response, Headers })") as {
   Response: typeof Response;
   Headers: typeof Headers;
 };
 
-/**
- * The SystemSculpt API as a new account meets it: sign-up completes with a
- * starter license, and the first turn streams an answer. A test queues a
- * one-shot reply on a path, or takes the network offline, to fail one step.
- */
 class FakeSystemSculpt {
   readonly requests: ServerRequest[] = [];
   readonly unexpected: string[] = [];
@@ -56,7 +50,6 @@ class FakeSystemSculpt {
   reportsSubscriptionStatus = true;
   balanceUnknown = false;
   subscriptionStatus: "active" | "past_due" | "unpaid" | null = null;
-  /** Holds each answer after its first words until `finishAnswer`. */
   holdAnswers = false;
   phoneHandoff = false;
   private handoffVault = "";
@@ -198,7 +191,6 @@ class FakeSystemSculpt {
     }
   }
 
-  /** The server's turn stream: acknowledgement, the run, the answer in two snapshots, and the end. */
   async *answerFrames(command: Record<string, any>): AsyncGenerator<Record<string, unknown>> {
     this.turns += 1;
     const user = command.user_message;
@@ -236,7 +228,6 @@ function jsonBody(body: unknown): unknown {
   return typeof body === "string" && body ? JSON.parse(body) : undefined;
 }
 
-/** Obsidian's network edges, both answered by `server`. */
 function installNetwork(server: FakeSystemSculpt): void {
   jest.mocked(requestUrl).mockImplementation((async (input: any) => {
     const reply = server.answer({
@@ -247,7 +238,6 @@ function installNetwork(server: FakeSystemSculpt): void {
       body: jsonBody(input.body),
     });
     if (!reply) throw new Error("net::ERR_INTERNET_DISCONNECTED");
-    // requestUrl buffers a turn stream: the whole answer arrives at once.
     let text = JSON.stringify(reply.json ?? {});
     if (reply.stream) {
       text = "";
@@ -292,7 +282,6 @@ function installNetwork(server: FakeSystemSculpt): void {
   });
 }
 
-/** An in-memory vault with this plugin installed in its config folder. */
 function installVault(app: any, pluginId: string): Map<string, string | ArrayBuffer> {
   const bundle = readFileSync(BUNDLE_PATH);
   const files = new Map<string, string | ArrayBuffer>([[
@@ -354,7 +343,6 @@ function installVault(app: any, pluginId: string): Map<string, string | ArrayBuf
   return files;
 }
 
-/** Obsidian delivers workspace events and opens views in leaves; the base mock only records calls. */
 function installWorkspace(app: any, views: () => Map<string, (leaf: unknown) => any>): any[] {
   const leaves: any[] = [];
   const handlers = new Map<string, Set<(...args: unknown[]) => unknown>>();
@@ -425,13 +413,11 @@ describe.each(["desktop", "mobile"])("a new user's first run in the built bundle
 
     const bundle = require(BUNDLE_PATH);
     plugin = new (bundle.default ?? bundle)(app, manifest);
-    // A fresh install: Obsidian has no saved data for the plugin yet.
     expect(await plugin.loadData()).toBeNull();
     const startupIdentity = captureStartupIdentity();
     plugin.load();
     await jest.advanceTimersByTimeAsync(1_500);
     expectProductionStartupIdentity(startupIdentity, manifest.version);
-    // Nothing opens for a new install.
     await jest.advanceTimersByTimeAsync(10_000);
     expect(document.querySelectorAll("[role='dialog']")).toHaveLength(0);
     expect(plugin.settings.licenseKey).toBe("");
@@ -468,7 +454,6 @@ describe.each(["desktop", "mobile"])("a new user's first run in the built bundle
     return leaves[0].view.containerEl;
   }
 
-  /** The conversation's messages as the user reads them, live turn included. */
   function turns(): string[] {
     const scroller = control("chat.scroller", chat());
     return Array.from(scroller.querySelectorAll(".systemsculpt-agent-turn")).flatMap((turn) => {
@@ -500,7 +485,6 @@ describe.each(["desktop", "mobile"])("a new user's first run in the built bundle
     await jest.advanceTimersByTimeAsync(5_000);
   }
 
-  /** The composer takes input and offers Send for it. */
   async function expectComposerUsable(): Promise<void> {
     const draft = composer().value;
     expect(composer().disabled).toBe(false);
@@ -515,7 +499,6 @@ describe.each(["desktop", "mobile"])("a new user's first run in the built bundle
     expect(composer().value).toBe("");
   }
 
-  /** The new user's way in: open chat, take its free-start offer, finish in the browser. */
   async function signUpFromChat(): Promise<void> {
     const ribbon = plugin._ribbons.filter((entry: { title: string }) => entry.title === "Open chat");
     expect(ribbon).toHaveLength(1);
@@ -546,7 +529,6 @@ describe.each(["desktop", "mobile"])("a new user's first run in the built bundle
       licenseValid: true,
       userEmail: "new-user@example.test",
     });
-    // The open chat follows the new account without a reload.
     expect(chat().querySelector('[data-testid="chat.empty.start-free"]')).toBeNull();
     expect(control("chat.run.detail", chat()).textContent).toBe(`${STARTER_CREDITS} credits`);
   }
@@ -567,8 +549,6 @@ describe.each(["desktop", "mobile"])("a new user's first run in the built bundle
     expect([...files.keys()].some(value => value.startsWith("SystemSculpt/Handoffs/"))).toBe(false);
     const capability = server.requests.find(value => value.path === "/api/plugin/handoffs/capabilities");
     expect(capability?.body.agents).toEqual(["systemsculpt"]);
-    // An unrelated capture confirmation may remain pending indefinitely. Focus
-    // still polls handoffs instead of awaiting that batch's user decision.
     jest.spyOn(plugin.getPhoneCaptureInbox(), "maybeSync").mockReturnValue(new Promise(() => {}));
     const advertisements = server.paths().filter(value => value.endsWith("/handoffs/capabilities")).length;
     window.dispatchEvent(new Event("focus"));
@@ -595,7 +575,6 @@ describe.each(["desktop", "mobile"])("a new user's first run in the built bundle
     ]) {
       await expect(exists(unused)).resolves.toBe(false);
     }
-    // The first automatic backup and the copy of the last save, one file each.
     const backups = [...files.keys()].filter((name) => name.startsWith(".systemsculpt/settings")).sort();
     expect(backups).toEqual([
       expect.stringMatching(/^\.systemsculpt\/settings-backups\/settings-backup-\d{4}-\d{2}-\d{2}\.json$/),
@@ -612,7 +591,6 @@ describe.each(["desktop", "mobile"])("a new user's first run in the built bundle
     await type(QUESTION);
     control("chat.composer.send", chat()).click();
     await jest.advanceTimersByTimeAsync(1_000);
-    // The first words arrive while the server is still answering.
     expect(turns()).toEqual([`user: ${QUESTION}`, "assistant: Your vault has"]);
     expect(control("chat.composer.stop", chat()).hidden).toBe(false);
 
@@ -673,7 +651,7 @@ describe.each(["desktop", "mobile"])("a new user's first run in the built bundle
       cta: "plugin_hosted_chat_monthly", utm_campaign: "plugin_hosted_chat_nov2026",
     });
     await send(QUESTION);
-    expectAnswered(QUESTION); // The offer does not block the free starter's work.
+    expectAnswered(QUESTION);
   });
 
   it.each(["active", "missing-status", "unknown", "offline"])("stale hosted offer fails closed after fresh %s entitlement", async (status) => {
@@ -727,7 +705,6 @@ describe.each(["desktop", "mobile"])("a new user's first run in the built bundle
     expect(openedUrls.slice(checkoutOpens)).toEqual([LEGACY_MONTHLY_CHECKOUT, LEGACY_MONTHLY_CHECKOUT]);
     await expectComposerUsable();
 
-    // After buying credits, the run line reads the new balance instead of offering a second checkout.
     server.credits = 10_000;
     const opens = openedUrls.length;
     control("chat.run.detail", chat()).click();

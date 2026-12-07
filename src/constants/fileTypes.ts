@@ -1,6 +1,3 @@
-/**
- * File-type contracts shared by active managed conversion and local context UI.
- */
 
 const MANAGED_DOCUMENT_EXTENSIONS = ["pdf", "png", "jpg", "jpeg", "webp"] as const;
 const AUTO_DOCUMENT_EXTENSIONS = ["pdf"] as const;

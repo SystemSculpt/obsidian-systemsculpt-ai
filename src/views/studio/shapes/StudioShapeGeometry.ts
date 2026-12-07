@@ -2,25 +2,8 @@ import type { StudioShapeInstance } from "../../../studio/types";
 import type { LinkPoint } from "../connections/LinkGeometry";
 import { buildStudioShapeOutline } from "./StudioShapeOutline";
 
-/** Visual bounds only: a node card can anchor an arrow without becoming a shape. */
 export type StudioArrowAnchor = Pick<StudioShapeInstance, "id" | "shape" | "position" | "size">;
 
-/**
- * Diagram arrow geometry. Shapes have no ports, so an arrow has no pinned
- * anchor; it is derived from the two shapes every time either one moves.
- *
- * Deriving it well is what separates a diagram from a pile of line segments:
- *
- *   side snap  -> the dominant axis picks one side (N/S/E/W) for both ends, so
- *                 arrows leave and enter squarely instead of at a random angle
- *   ray cast   -> the anchor is where that ray leaves the kind's own outline,
- *                 so a diamond and a cylinder each get their true border
- *   straight   -> near-aligned shapes snap to one exact line; only a genuine
- *                 diagonal is drawn as a curve
- *   fan        -> arrows sharing a pair of shapes spread apart instead of
- *                 stacking on the same pixels
- *   end gap    -> the head stops just short of the border it points at
- */
 
 const STUDIO_SHAPE_ARROW_HEAD_LENGTH = 10;
 const STUDIO_SHAPE_ARROW_HEAD_HALF_WIDTH = 4.5;
@@ -29,10 +12,8 @@ const STUDIO_SHAPE_ARROW_FAN_SPACING = 16;
 const STUDIO_SHAPE_ARROW_STRAIGHT_SNAP_PX = 8;
 const STUDIO_SHAPE_ARROW_MIN_BEND = 24;
 const STUDIO_SHAPE_ARROW_MAX_BEND = 140;
-/** How far off-center an anchor may slide before it would leave the outline. */
 const STUDIO_SHAPE_ANCHOR_SPREAD_RATIO = 0.35;
 
-/** Position of one arrow inside the set of arrows joining the same two shapes. */
 export type StudioShapeArrowFan = { index: number; count: number };
 
 export type StudioShapeArrowPath = {
@@ -40,7 +21,6 @@ export type StudioShapeArrowPath = {
   head: string;
   start: LinkPoint;
   end: LinkPoint;
-  /** Point on the drawn line halfway along it; where a label sits. */
   mid: LinkPoint;
 };
 
@@ -63,7 +43,6 @@ function format(value: number): string {
   return value.toFixed(2);
 }
 
-/** The shape's outline in canvas coordinates. */
 function outlinePolygon(shape: StudioArrowAnchor): LinkPoint[] {
   return buildStudioShapeOutline(shape.shape, shape.size).polygon.map((point) => ({
     x: point.x + shape.position.x,
@@ -71,7 +50,6 @@ function outlinePolygon(shape: StudioArrowAnchor): LinkPoint[] {
   }));
 }
 
-/** Nearest crossing of the ray `origin + t·direction` (t > 0) with the outline. */
 function rayHit(polygon: LinkPoint[], origin: LinkPoint, direction: LinkPoint): LinkPoint | null {
   let nearest = Number.POSITIVE_INFINITY;
   for (let index = 0; index < polygon.length; index += 1) {
@@ -97,7 +75,6 @@ function rayHit(polygon: LinkPoint[], origin: LinkPoint, direction: LinkPoint): 
   return { x: origin.x + direction.x * nearest, y: origin.y + direction.y * nearest };
 }
 
-/** Bounding-box crossing: the fallback when an origin sits outside its outline. */
 function boundingBoxHit(
   shape: StudioArrowAnchor,
   origin: LinkPoint,
@@ -184,7 +161,6 @@ function curvedLine(
       `${format(secondX)} ${format(secondY)}`,
       `${format(end.x)} ${format(end.y)}`,
     ].join(" "),
-    // The cubic evaluated at t = 0.5, so the label sits on the drawn curve.
     mid: {
       x: (start.x + 3 * firstX + 3 * secondX + end.x) / 8,
       y: (start.y + 3 * firstY + 3 * secondY + end.y) / 8,
@@ -199,7 +175,6 @@ function fanOffset(fan: StudioShapeArrowFan | undefined): number {
   return (fan.index - (fan.count - 1) / 2) * STUDIO_SHAPE_ARROW_FAN_SPACING;
 }
 
-/** Slides an anchor origin off-center without letting it leave the outline. */
 function spreadOrigin(
   shape: StudioArrowAnchor,
   center: LinkPoint,
@@ -214,10 +189,6 @@ function spreadOrigin(
     : { x: center.x + applied, y: center.y };
 }
 
-/**
- * Arrow between two shapes. `fan` spreads arrows that share the same pair of
- * shapes — without it the two directions of a round trip draw the same pixels.
- */
 export function buildStudioShapeArrowPath(
   from: StudioArrowAnchor,
   to: StudioArrowAnchor,
@@ -236,8 +207,6 @@ export function buildStudioShapeArrowPath(
   let fromOrigin = spreadOrigin(from, fromCenter, horizontal, offset);
   let toOrigin = spreadOrigin(to, toCenter, horizontal, offset);
 
-  // Shapes that are within a few pixels of aligned are meant to be aligned:
-  // share one exact line rather than drawing a barely visible kink.
   const drift = horizontal ? fromOrigin.y - toOrigin.y : fromOrigin.x - toOrigin.x;
   const aligned = Math.abs(drift) <= STUDIO_SHAPE_ARROW_STRAIGHT_SNAP_PX;
   if (aligned) {
@@ -267,7 +236,6 @@ export function buildStudioShapeArrowPath(
   };
 }
 
-/** In-flight arrow: anchored on the source shape, chasing the cursor. */
 export function buildStudioShapeArrowPreviewPath(
   from: StudioArrowAnchor,
   cursor: LinkPoint

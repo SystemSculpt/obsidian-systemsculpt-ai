@@ -1,8 +1,3 @@
-/**
- * Server-owned managed tools never have a client-owned result row. The
- * execution marker is authoritative for current transcripts, while the tool
- * name fallback keeps older or imported saved chats safe after reload.
- */
 const SERVER_EXECUTED_MANAGED_TOOL_NAMES: ReadonlySet<string> = new Set([
   "web_search",
 ]);
@@ -39,10 +34,6 @@ function toolCallFunctionName(fn: Record<string, unknown>): string | null {
   return name || null;
 }
 
-/**
- * Reads current, older nested, and oldest flat persisted tool-call shapes
- * without making every historical consumer duplicate unsafe property access.
- */
 export function readManagedToolCallFunction(call: unknown): ManagedToolCallFunction | null {
   const record = recordValue(call);
   if (!record) return null;

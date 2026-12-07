@@ -20,7 +20,6 @@ const balancePayload = {
 };
 
 function createClient(payload: unknown, serverTiming?: string) {
-  // Keep non-JSON numbers intact so validation, not JSON.stringify, rejects them.
   const response = new Response(null, {
     headers: serverTiming === undefined ? {} : { "server-timing": serverTiming },
   });
