@@ -26,9 +26,6 @@ export default {
       },
     },
     {
-      // Containment, not byte equality: the recovery reply may wrap the unique
-      // marker in benign prose. The fenced cancelled stream (numbered lines)
-      // can never contain the marker, so containment still proves the fence.
       label: "late output stayed fenced after exact history reopen",
       action: "waitFor",
       params: {

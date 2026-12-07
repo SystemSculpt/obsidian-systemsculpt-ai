@@ -82,8 +82,6 @@ test("fast plugin checks stay on the measured Obsidian-native tier", () => {
 
   const fullOnly = source.slice(source.indexOf("if (!fast)"));
   assert.match(fullOnly, /npm run check:types/);
-  // check:ci no longer repeats test:release-script, so the release-script
-  // contracts must run in the default plugin tier.
   for (const guard of [
     "scripts/mobile-compatibility.test.mjs",
     "scripts/build-provenance.test.mjs",
@@ -156,8 +154,6 @@ test("bundle checks always emit structured inspection and provenance sidecars", 
 });
 
 test("focused Jest gates point at test files that exist", () => {
-  // Jest silently skips a testMatch entry that matches nothing, so a renamed
-  // or deleted suite would otherwise drop out of the gate without failing it.
   for (const configFile of [
     "jest.chatview-critical-risk.config.cjs",
     "jest.mobile-interactions.config.cjs",
@@ -223,13 +219,11 @@ test("Jest configs share transforms and setup without changing the bundle host",
   const integration = require(path.join(root, "jest.integration.config.cjs"));
   assert.equal(integration.transform, base.transform);
   assert.equal(integration.moduleNameMapper["^@/(.*)$"], base.moduleNameMapper["^@/(.*)$"]);
-  // The built bundle's host takes the shared setup minus its Node module loader.
   assert.deepEqual(integration.setupFilesAfterEnv, [...base.setupFilesAfterEnv, "<rootDir>/testing/integration/host-setup.ts"]);
   assert.equal(integration.moduleNameMapper["^obsidian$"], "<rootDir>/testing/integration/mocks/obsidian-host.js");
   assert.ok(integration.transformIgnorePatterns.includes("<rootDir>/main\\.js$"));
   assert.match(packageJson.scripts["lint:community"], /--cache --cache-location \.cache\/eslint\/community\.cache/);
   assert.match(source, /if \(!skipLint\) \{/);
-  // lint:obsidian runs the community scan in the same type-aware pass.
   assert.equal(packageJson.scripts["check:plugin:obsidian:ci"],
     "npm run lint:obsidian -- --no-cache && npm run lint:obsidian:meta -- --no-cache");
 });

@@ -420,7 +420,6 @@ test("DriverSession writes a valid handshake, accepts the driver, and round-trip
   const session = new DriverSession({ pluginDir, connectTimeoutMs: 5000, actionTimeoutMs: 5000 });
   try {
     const connected = session.connect();
-    // The handshake file must exist as soon as the server listens.
     await new Promise((resolve) => setTimeout(resolve, 100));
     const handshake = readHandshake(pluginDir);
     assert.equal(handshake.version, PROTOCOL_VERSION);

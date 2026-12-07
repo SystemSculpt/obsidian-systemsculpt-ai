@@ -1,11 +1,3 @@
-/**
- * Visible local-fixture acceptance for invalid client-tool arguments.
- *
- * The matching local Worker fixture, never this prompt, deterministically emits
- * invalid `read {}` and `list_items {}` calls and then the exact correction
- * marker. The plugin must not render, execute, send, or acknowledge either
- * rejected call.
- */
 
 import {
   LATEST_DURABLE_ASSISTANT_TEXT,

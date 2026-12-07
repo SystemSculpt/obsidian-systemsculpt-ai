@@ -21,38 +21,6 @@ import {
   validateScenario,
 } from "./driver-session.mjs";
 
-/**
- * SystemSculpt E2E CLI.
- *
- * Drives the real Obsidian GUI through the in-plugin test driver: every verb
- * becomes a synthesized user interaction (click, type, key press, file
- * attach, scroll) on the live DOM. Requires Obsidian running with a
- * development, staging, local-agent, or production-watch-e2e build of the
- * plugin. The default persistent watcher (production-watch) omits the driver;
- * install the QA watcher with `npm run dev:watch:install:e2e`.
- *
- *   npm run e2e -- status
- *   npm run e2e -- open-chat
- *   npm run e2e -- click chat.header.new
- *   npm run e2e -- type "Hello from the CLI" --submit
- *   npm run e2e -- press Enter
- *   npm run e2e -- attach ./notes/diagram.png
- *   npm run e2e -- scroll top
- *   npm run e2e -- snapshot chat
- *   npm run e2e -- wait chat.composer.send enabled
- *   npm run e2e -- settings --tab Chat
- *   npm run e2e -- query "css:.systemsculpt-agent-turn"
- *   npm run e2e -- command systemsculpt-ai:open-chat
- *   npm run e2e -- tool-lifecycle-start
- *   npm run e2e -- assert-tool-settled --tool-label "Read files" --text "Done" --require-command-ack --require-all-tool-result-acks --expected-all-tool-result-state succeeded
- *   npm run e2e -- assert-tool-results-completed --tool-label "Read files" --text "Done"
- *   npm run e2e -- assert-no-client-tools --text "INVALID-TOOLS-CORRECTED-V1"
- *   npm run e2e -- script testing/e2e/scenarios/chat-composer-journey.mjs
- *
- * Targets are canonical data-testid values (list them with
- * `npm run e2e -- targets`), plus css:, chat:, label:, setting:, and
- * settings.tab: prefixes. See src/testing/driver/locators.ts.
- */
 
 const MIME_BY_EXTENSION = {
   ".png": "image/png",

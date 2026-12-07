@@ -1,11 +1,6 @@
 import process from "node:process";
 import { execFileSync } from "node:child_process";
 
-// Git exports these to hooks and child commands. From a linked worktree
-// GIT_DIR is absolute, so a git command meant for a fixture or temp repository
-// would otherwise operate on the repository that launched it. Only variables
-// that can redirect or reconfigure the target repository are removed;
-// GIT_CEILING_DIRECTORIES stays because it can only narrow discovery.
 export const REPOSITORY_ROUTING_GIT_ENVIRONMENT_VARIABLES = Object.freeze([
   "GIT_ALTERNATE_OBJECT_DIRECTORIES",
   "GIT_COMMON_DIR",
@@ -44,7 +39,6 @@ export function createRepositoryScopedGitEnvironment(environment = process.env) 
   return result;
 }
 
-/** Runs git against the repository named by its arguments, never an inherited one. */
 export function execRepositoryGitSync(args, options = {}) {
   return execFileSync("git", args, {
     encoding: "utf8",

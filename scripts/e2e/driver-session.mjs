@@ -6,14 +6,6 @@ import path from "node:path";
 import { WebSocketServer } from "ws";
 import { extractPluginArtifactId } from "../plugin-artifact-identity.mjs";
 
-/**
- * CLI side of SystemSculptTestDriver/v1.
- *
- * The CLI hosts a localhost WebSocket server and writes a token handshake
- * file into the target plugin folder. The driver inside a development or
- * staging build of the plugin polls for that file and dials out; the plugin
- * never listens on a socket. One session drives one vault.
- */
 
 export const HANDSHAKE_FILE = "e2e-driver.json";
 export const PROTOCOL_VERSION = 1;
@@ -226,7 +218,6 @@ function boundedForbiddenStrings(value) {
   return value;
 }
 
-/** Validates canonical, persisted-copy bytes without returning report content. */
 export function validateIncidentReportCopy(serialized, { forbiddenStrings = [] } = {}) {
   if (typeof serialized !== "string") throw new Error("Incident report validation failed.");
   const bytes = Buffer.byteLength(serialized, "utf8");
@@ -429,7 +420,6 @@ function withHandshakeFileLock(filePath, operation) {
   }
 }
 
-/** Atomically installs a private regular handshake without following an old symlink. */
 export function writeHandshakeFileAtomically(filePath, handshake) {
   return withHandshakeFileLock(filePath, () => {
     const tempPath = temporarySibling(filePath, "tmp");
@@ -483,7 +473,6 @@ export function writeHandshakeFileAtomically(filePath, handshake) {
   });
 }
 
-/** Removes only the handshake written by this session, never a newer session's file. */
 export function removeOwnedHandshakeFile(filePath, { serverId, token }) {
   return withHandshakeFileLock(filePath, () => {
     try {
@@ -552,7 +541,6 @@ export function expectedBuildStampFromTarget(pluginDir) {
   return typeof id === "string" && id.length > 0 ? id : null;
 }
 
-/** Resolves the immutable identity compiled into the exact installed main.js. */
 export function expectedArtifactIdFromTarget(pluginDir) {
   let bundle;
   try {
@@ -563,7 +551,6 @@ export function expectedArtifactIdFromTarget(pluginDir) {
   return extractPluginArtifactId(bundle);
 }
 
-/** Resolves the one API route compiled into the exact installed main.js. */
 export function expectedApiBaseUrlFromTarget(pluginDir) {
   const mainPath = path.join(pluginDir, "main.js");
   let bundle;
@@ -611,13 +598,6 @@ function validateStepList(value, section, label) {
   });
 }
 
-/**
- * Normalizes legacy step arrays and cleanup-aware scenario objects.
- *
- * Arrays remain supported so every existing checked-in and ad-hoc scenario
- * keeps working. New scenarios can provide cleanup that the runner guarantees
- * from an outer finally block.
- */
 export function validateScenario(value, label = "A scenario") {
   if (Array.isArray(value)) {
     return { steps: validateStepList(value, "steps", label), cleanup: [] };
@@ -631,10 +611,6 @@ export function validateScenario(value, label = "A scenario") {
   };
 }
 
-/**
- * Resolves every supported ESM scenario shape without silently dropping a
- * separately exported cleanup journey.
- */
 export async function scenarioFromModule(module, label = "A scenario module") {
   const exported = module.default ?? module.scenario ?? module.steps;
   const resolvedExport = typeof exported === "function" ? await exported() : exported;
@@ -694,7 +670,6 @@ export class DriverSession {
     if (!fs.existsSync(this.pluginDir)) {
       throw new Error(`Plugin folder does not exist: ${this.pluginDir}`);
     }
-    // Capture executable provenance before granting the live process a socket.
     this.expectedArtifactId = expectedArtifactIdFromTarget(this.pluginDir);
     this.server = new WebSocketServer({ host: "127.0.0.1", port: 0 });
     await new Promise((resolve, reject) => {
@@ -845,8 +820,6 @@ export class DriverSession {
     if (!socket) return Promise.reject(new Error("The driver session is not connected."));
     const id = this.nextId;
     this.nextId += 1;
-    // A step may declare its own wait budget (waitFor timeoutMs); the session
-    // timeout must always outlast it or long waits die at the transport.
     const declaredMs = typeof params.timeoutMs === "number" ? params.timeoutMs : 0;
     const timeoutMs = declaredMs > 0
       ? Math.max(this.actionTimeoutMs, declaredMs + 5000)
@@ -861,7 +834,6 @@ export class DriverSession {
             socket.send(JSON.stringify(cancellation));
           }
         } catch {
-          // The timeout remains authoritative if cancellation cannot be sent.
         }
         reject(new Error(`Driver action "${action}" timed out after ${timeoutMs}ms.`));
       }, timeoutMs);
@@ -1024,12 +996,10 @@ export class DriverSession {
     try {
       if (this.socket) this.socket.close(1000, "session complete");
     } catch {
-      // Socket may already be closed.
     }
     try {
       if (this.server) this.server.close();
     } catch {
-      // Server may already be closed.
     }
     try {
       removeOwnedHandshakeFile(this.handshakePath, {
@@ -1037,19 +1007,10 @@ export class DriverSession {
         token: this.token,
       });
     } catch {
-      // Handshake cleanup is best-effort.
     }
   }
 }
 
-/**
- * Captures what the app can still say about a failure, at the moment it fails.
- *
- * Without this, a failed step reports only its own timeout text, and
- * diagnosing it means re-running separate log and notice commands against an
- * app whose state has already moved on. Best-effort by design: a diagnostics
- * failure must never replace the original error.
- */
 async function captureFailureDiagnostics(session) {
   const diagnostics = {};
   const collect = async (key, action, params) => {
@@ -1122,7 +1083,6 @@ async function runCleanupSteps(session, steps) {
   return { ok: !failed, steps: results };
 }
 
-/** Runs cleanup exactly once even when the primary runner throws unexpectedly. */
 export async function runScenario(session, value) {
   const scenario = validateScenario(value);
   let outcome;

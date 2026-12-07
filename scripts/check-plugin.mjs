@@ -1,13 +1,5 @@
 #!/usr/bin/env node
 
-/**
- * Plugin checks have two intentionally different tiers:
- * - --fast: the canonical Obsidian lint, a production artifact build, CSS,
- *   and cheap architecture/policy tests
- * - default: the fast tier plus TypeScript, mobile, and release guards
- *
- * Full unit and integration work belong to their dedicated commands.
- */
 
 import { exec, execSync } from "node:child_process";
 import fs from "node:fs";
@@ -27,8 +19,6 @@ const skipTests = args.includes("--skip-tests");
 const skipLint = args.includes("--skip-lint");
 const root = process.cwd();
 const defaultTimeoutMs = Number(process.env.SYSTEMSCULPT_CHECK_TIMEOUT_MS || "") || 20 * 60 * 1000;
-// The script suites create temp Git fixtures. Git hooks export GIT_DIR and
-// related variables, so child checks never inherit repository routing.
 const childEnvironment = createRepositoryScopedGitEnvironment();
 
 const FAST_SCRIPT_TESTS = [
@@ -147,7 +137,6 @@ function checkBundle() {
         : "unknown";
       writeBuildProvenance({ root, version, kind: "ci-build-failure" });
     } catch {
-      // The original build failure remains authoritative.
     }
     return {
       ok: false,
@@ -159,14 +148,8 @@ function checkBundle() {
 
 async function main() {
   const startedAt = Date.now();
-  // The Obsidian rules are type-aware, so running a second TypeScript program
-  // beside them makes the edit loop slower through CPU contention. The fast
-  // tier keeps the canonical Obsidian lint; the default/full tier adds tsc.
   const parallel = [];
-  // Compatibility lanes reuse the exhaustive lane's OS-independent ESLint pass.
   if (!skipLint) {
-    // ESLint's per-file cache cannot see type changes in imported files.
-    // Keep cached fast checks, but always re-lint the authoritative full gate.
     const lintCommand = fast ? "check:plugin:obsidian" : "check:plugin:obsidian:ci";
     parallel.push(
       runAsync(`npm run ${lintCommand}`).then((result) => ({ name: "obsidian", ...result })),

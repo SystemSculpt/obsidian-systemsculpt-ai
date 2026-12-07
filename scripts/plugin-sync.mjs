@@ -179,8 +179,6 @@ function assertTargetArtifactBytes(target, expectedArtifactBytes) {
 
 function copyPluginArtifacts(target, artifactBytes, replaceFile) {
   fs.mkdirSync(target.path, { recursive: true });
-  // Replace executable and style bytes first. The manifest is the final
-  // transaction marker and identifies the exact source artifact hashes.
   for (const fileName of ["main.js", "styles.css", "manifest.json"]) {
     replaceFile(path.join(target.path, fileName), artifactBytes.get(fileName));
   }
@@ -246,7 +244,6 @@ function inferVaultName(pluginPath) {
   return path.basename(vaultPath);
 }
 
-/** Reloads freshly copied plugin artifacts through Obsidian's official CLI. */
 export function reloadConfiguredTargets(options = {}) {
   const env = options.env || process.env;
   if (!booleanFlag(env.SYSTEMSCULPT_AUTO_RELOAD, true)) return { reloaded: [] };

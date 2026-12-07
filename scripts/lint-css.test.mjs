@@ -14,16 +14,9 @@ function writeCss(dir, name, contents) {
   fs.writeFileSync(path.join(dir, name), contents, "utf8");
 }
 
-// The CSS linter is wired into the plugin check
-// (scripts/check-plugin.mjs imports lintCssDirectory). These tests prove
-// the gate actually FAILS on a deliberate violation and PASSES on scoped CSS,
-// so the guard can never silently degrade into a no-op again.
 
 test("lintCssDirectory flags a bare Obsidian-override selector (the gate fails on a violation)", () => {
   const dir = createTempCssDir();
-  // This is the exact class of bug the linter exists to catch: an unscoped
-  // .workspace-leaf-content override that would leak into every workspace leaf
-  // (see the scoping contract in src/css/README.md).
   writeCss(
     dir,
     "bad-override.css",
@@ -138,10 +131,6 @@ test("lintCssDirectory passes properly scoped plugin selectors (the gate stays g
 
 test("lintCssDirectory errors on a bare non-prefixed top-level class", () => {
   const dir = createTempCssDir();
-  // A class with no ss-/systemsculpt- prefix leaks into every matching
-  // element in the vault (e.g. `.mermaid` restyled EVERY mermaid diagram).
-  // The migration finished — the whole tree is prefixed — so this is now a
-  // hard ERROR (permanent CI guard), no longer a gradual-migration warning.
   writeCss(
     dir,
     "bare-class.css",

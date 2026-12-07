@@ -123,8 +123,6 @@ export async function buildCssArtifact({
         name: "css-source-paths",
         setup(build) {
           build.onResolve({ filter: /.*/ }, (args) => {
-            // Preserve asset URLs as authored, as the concatenator did. Only
-            // stylesheets are build inputs; URLs must not read/embed local files.
             if (args.kind === "url-token") return { path: args.path, external: true };
             if (args.kind !== "import-rule") return;
             const resolvedPath = resolveCssImport(sourceRoot, args.path, args.resolveDir);

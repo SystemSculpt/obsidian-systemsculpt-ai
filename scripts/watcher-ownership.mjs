@@ -60,7 +60,6 @@ function withHandover(lockPath, releasing, operation) {
   try { fs.mkdirSync(handover, { mode: 0o700 }); }
   catch (error) {
     if (error.code !== "EEXIST") throw error;
-    // The next owner removes our old record after the child and shell exit.
     if (releasing) return;
     throw new Error("Watcher handover is busy; if no startup is running, inspect the handover directory manually.");
   }
@@ -90,7 +89,6 @@ function acquireUnlocked({ lockPath, pid, root, identity = processIdentity,
       if (record?.version !== 1 || record.root !== root || !record.identity || live !== record.identity || priorPid === pid) {
         throw new Error("Existing watcher process identity is ambiguous or changed; stop it manually before starting.");
       }
-      // Revalidate immediately before signaling; never escalate an uncertain PID to SIGKILL.
       if (identity(priorPid) !== live) throw new Error("Watcher process changed before handover; retry safely.");
       signal(priorPid);
       let remaining = attempts;
@@ -120,13 +118,10 @@ export async function runWatcher({ root, lockPath, command, args = [], spawnChil
   let requestedSignal;
   const stop = (signal) => {
     requestedSignal = signal;
-    // ChildProcess tracks exit/reaping; a saved shell PID cannot offer that guarantee.
     if (child && child.exitCode === null && child.signalCode === null) child.kill(signal);
   };
   const interrupt = () => stop("SIGINT");
   const terminate = () => stop("SIGTERM");
-  // Install before publishing ownership: a concurrent handover may stop us
-  // as soon as the lock exists, including while the child is being spawned.
   events.on("SIGINT", interrupt);
   events.on("SIGTERM", terminate);
   try {

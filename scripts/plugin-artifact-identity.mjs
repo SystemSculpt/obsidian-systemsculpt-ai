@@ -30,10 +30,6 @@ export function inspectPluginArtifactIdentity(bundle) {
   return Object.freeze({ prefixCount, validCount });
 }
 
-/**
- * Extracts the one immutable identity compiled into a driver-enabled bundle.
- * Errors intentionally contain neither bundle contents, identifiers, nor paths.
- */
 export function extractPluginArtifactId(bundle) {
   const text = typeof bundle === "string" ? bundle : String(bundle ?? "");
   const { prefixCount, validCount } = inspectPluginArtifactIdentity(text);
@@ -49,10 +45,6 @@ export function extractPluginArtifactId(bundle) {
   return text.match(VALID_ARTIFACT_PATTERN)[0];
 }
 
-/**
- * Provides a fresh, content-free artifact identity every time esbuild loads the
- * driver-only virtual module. esbuild invokes onLoad again for every rebuild.
- */
 export function createPluginArtifactIdentityPlugin({
   enabled = true,
   createArtifactId = createPluginArtifactId,
@@ -64,7 +56,6 @@ export function createPluginArtifactIdentityPlugin({
       build.onStart(() => {
         artifactId = enabled ? createArtifactId() : "";
         if (!enabled) return;
-        // Validate injected generators as strictly as production entropy.
         if (extractPluginArtifactId(artifactId) !== artifactId) {
           throw new Error("Plugin artifact identity generation returned an invalid identity.");
         }

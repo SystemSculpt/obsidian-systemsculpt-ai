@@ -263,8 +263,6 @@ test("full driver and release bundles enforce the executable provenance boundary
   });
 });
 
-// Modules a module evaluates with it: static imports, transitively. An import()
-// target is wrapped by esbuild and evaluated only when that call first runs.
 function evaluatedWith(metafile, entry) {
   const evaluated = new Set();
   const pending = [entry];
@@ -406,7 +404,6 @@ test("the everyday production watcher excludes the E2E driver unless QA opts in"
     }).define.__SS_TEST_DRIVER__,
     "true",
   );
-  // QA routes keep the driver: they never target the everyday vault by default.
   for (const name of ["development", "staging", "staging-watch", "local-agent", "local-agent-watch"]) {
     assert.equal(resolvePluginBuildTarget(name).testDriver, true, name);
   }

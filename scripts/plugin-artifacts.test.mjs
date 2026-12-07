@@ -855,11 +855,6 @@ test("release artifacts must exclude the E2E test driver; development artifacts 
 });
 
 test("non-production routes compile the real API module to exactly one route base", async () => {
-  // Regression guard for the local-agent/staging route-purity failure: a live
-  // (non-constant-foldable) reference to the production literal in
-  // src/constants/api.ts survives into every route's bundle, because esbuild
-  // keeps dead ternary branches in unminified output. Bundle the real module
-  // per route and require exactly the route's own API base.
   const esbuild = (await import("esbuild")).default;
   const { createPluginBuildOptions, resolvePluginBuildArguments } =
     await import("./plugin-build-options.mjs");

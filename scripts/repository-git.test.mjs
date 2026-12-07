@@ -12,7 +12,6 @@ import {
   REPOSITORY_ROUTING_GIT_ENVIRONMENT_VARIABLES,
 } from "./repository-git.mjs";
 
-// The fixtures below use bash hooks and POSIX Git worktrees.
 const test = process.platform === "win32" ? nodeTest.skip : nodeTest;
 const repositoryRoot = fileURLToPath(new URL("..", import.meta.url));
 const COMMIT_IDENTITY = ["-c", "user.name=Sentinel", "-c", "user.email=sentinel@example.invalid",
@@ -21,7 +20,6 @@ const COMMIT_IDENTITY = ["-c", "user.name=Sentinel", "-c", "user.email=sentinel@
 function tempRoot(t) {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "ss-repository-git-")));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  // Keep user and system Git configuration (hooksPath, templates) out of the fixtures.
   const globalConfig = path.join(root, "gitconfig");
   fs.writeFileSync(globalConfig, "");
   const isolation = { GIT_CONFIG_GLOBAL: globalConfig, GIT_CONFIG_NOSYSTEM: "1" };
@@ -37,8 +35,6 @@ function createSentinelRepository({ root, isolation }) {
   git(["-C", sentinel, ...COMMIT_IDENTITY, "commit", "--quiet", "-m", "sentinel"], { env });
   const gitDir = path.join(sentinel, ".git");
   fs.mkdirSync(path.join(gitDir, "hooks"), { recursive: true });
-  // What a hook launched from a linked worktree hands its children: absolute
-  // routing to the pushing repository, here a throwaway sentinel.
   const routedEnvironment = {
     ...createRepositoryScopedGitEnvironment(),
     ...isolation,
@@ -68,7 +64,6 @@ function snapshotRepository(repository, env) {
 
 function childEnvironment(environment) {
   const result = { ...environment };
-  // A nested `node --test` would otherwise report to this runner's protocol.
   delete result.NODE_TEST_CONTEXT;
   return result;
 }

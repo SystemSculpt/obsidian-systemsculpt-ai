@@ -100,8 +100,6 @@ export default {
       params: { until: "complete", timeoutMs: 180000 },
     },
     {
-      // Containment, not byte equality: the live model may wrap the unique
-      // marker in benign prose. The cancelled stream can never contain it.
       label: "recovery marker is durable",
       action: "waitFor",
       params: {
@@ -122,6 +120,5 @@ export default {
     },
     { label: "cancellation recovery transcript", action: "snapshot", params: { scope: "chat" } },
   ],
-  // Ownership intentionally survives the CLI-session boundary into phase two.
   cleanup: [],
 };

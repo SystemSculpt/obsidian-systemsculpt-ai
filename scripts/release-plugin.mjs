@@ -85,8 +85,6 @@ export function validateReleasePackage({
   if (problems.length > 0) throw new Error(problems.join("\n"));
 
   buildImpl({ root: resolvedRoot, stdio: "inherit" });
-  // Never trust a builder result as proof. Inspect the exact post-build bytes
-  // again before recording or packaging release provenance.
   const artifacts = assertProductionPluginArtifacts({ root: resolvedRoot });
   const provenance = provenanceImpl({
     root: resolvedRoot,

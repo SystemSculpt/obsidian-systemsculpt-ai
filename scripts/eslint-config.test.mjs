@@ -6,8 +6,6 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { ESLint } from "eslint";
 
-// eslint.config.mjs runs the repository policy and the community-directory
-// scan in one type-aware pass. These tests hold it to both.
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const REPOSITORY_RULES = [
@@ -24,7 +22,6 @@ function lintersFor(directory) {
 }
 
 async function inCommunityScan(community, file) {
-  // lint:community scans src/**/*.{ts,tsx}.
   return /\.tsx?$/.test(file) && !(await community.isPathIgnored(file));
 }
 
@@ -76,17 +73,12 @@ test("source outside the community scan keeps only the repository policy", async
 });
 
 test("one type-aware run reports the findings only each rule set catches", async () => {
-  // A copy of both configs over a two-file program keeps the run fast while
-  // linting with the exact configuration files the repository uses.
   const project = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "systemsculpt-eslint-")));
   try {
     for (const file of ["eslint.config.mjs", "eslint.community.config.mjs", "tsconfig.json", "manifest.json"]) {
       fs.copyFileSync(path.join(root, file), path.join(project, file));
     }
     fs.symlinkSync(path.join(root, "node_modules"), path.join(project, "node_modules"), "junction");
-    // Only the directory scan flags a floating promise. Only the repository's
-    // stricter sentence case lowercases the camelCase "NoteBook", and only its
-    // dialog ban flags a reference to confirm that is not a call.
     const probe = [
       'import { Notice } from "obsidian";',
       "",
@@ -115,13 +107,11 @@ test("one type-aware run reports the findings only each rule set catches", async
       "systemsculpt/no-restricted-globals",
       "systemsculpt/ui/sentence-case",
     ]);
-    // Outside the directory scan, only the repository policy runs.
     assert.deepEqual(ruleIds(mergedResults, "src/mocks/probe.ts"), [
       "systemsculpt/no-restricted-globals",
       "systemsculpt/ui/sentence-case",
     ]);
 
-    // The standalone directory scan finds only its own half.
     const communityResults = await community.lintFiles(["src/**/*.ts"]);
     assert.deepEqual(
       communityResults.map((result) => path.relative(project, result.filePath).replace(/\\/g, "/")),
