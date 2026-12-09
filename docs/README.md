@@ -14,6 +14,7 @@ Current user and engineering references for the Obsidian plugin.
 - [Audio and transcription](user/audio-transcription.md)
 - [Audio Processor](user/audio-processor.md)
 - [Troubleshooting](user/troubleshooting.md)
+- [Privacy, network, and local access](user/privacy-and-network.md)
 
 ## Engineering references
 
