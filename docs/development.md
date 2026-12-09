@@ -102,8 +102,10 @@ integration suite. The job logs every always-run money suite.
 After merge on main, and on manual dispatch, CI runs check:ci on Ubuntu/Node 22
 and check:compat on Node 22.18, Node 24, macOS/Node 22 and Windows/Node 22.
 These lanes do not block merges. Fix or revert a red main run at once. There
-is no pre-push suite; npm install/ci removes the obsolete installed hook while
-preserving custom hooks and the pre-commit staged-secret scan.
+is no pre-push suite. .npmrc turns install scripts off, so npm install/ci runs
+no dependency scripts and no prepare; npm run check installs the pre-commit
+staged-secret scan and removes the obsolete installed hook while preserving
+custom hooks.
 
 Release publication is independent: `release: published` rebuilds and attests
 exact tag bytes. release:plugin does not rerun check:ci: the tagged main
