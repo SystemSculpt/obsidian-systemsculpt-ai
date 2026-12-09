@@ -16,7 +16,7 @@ const packageJson = JSON.parse(
 test("package scripts preserve fast edit and exhaustive verification tiers", () => {
   assert.equal(
     packageJson.scripts.check,
-    "npm run check:plugin:fast",
+    "node scripts/install-git-hooks.mjs && npm run check:plugin:fast",
   );
   assert.equal(
     packageJson.scripts["check:plugin:obsidian"],
@@ -257,4 +257,10 @@ test("tests type-check against the declaration of the Obsidian mock Jest loads",
   const result = ts.resolveModuleName("obsidian", testFile, parsed.options, ts.sys);
   assert.equal(path.normalize(result.resolvedModule.resolvedFileName), path.join(root, "src/tests/mocks/obsidian.d.ts"));
   assert.equal(require(path.join(root, "jest.config.cjs")).moduleNameMapper["^obsidian$"], "<rootDir>/src/tests/mocks/obsidian.js");
+});
+
+test("dependency install scripts stay off and check installs the git hooks", () => {
+  const npmrc = fs.readFileSync(new URL("../.npmrc", import.meta.url), "utf8");
+  assert.match(npmrc, /^ignore-scripts=true$/m);
+  assert.match(packageJson.scripts.check, /^node scripts\/install-git-hooks\.mjs && /);
 });
