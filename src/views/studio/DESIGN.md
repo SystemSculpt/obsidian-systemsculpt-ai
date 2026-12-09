@@ -40,7 +40,10 @@ Every node is a `.ss-studio-node-card` with:
 - `border-radius: var(--ss-radius-lg)`
 - `background: var(--background-primary)`
 - No box-shadow
-- Status carried by `data-activity` (see "Activity" below): a running card breathes a soft accent halo and shows a 2px progress bar along its top edge; settled phases show only in the activity row
+- Status carried by `data-activity` (see "Activity" below):
+
+  - a running card breathes a soft accent halo and shows a 2px progress bar along its top edge
+  - settled phases show only in the activity row
 
 ### Card anatomy — one surface per kind, no tabs
 
