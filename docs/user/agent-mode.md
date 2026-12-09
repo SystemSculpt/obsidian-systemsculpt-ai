@@ -76,7 +76,9 @@ Read, list, find, search, open, and context actions run without approval in ever
 hosted mode. Hosted requests and vault-tool results are sent to SystemSculpt for
 server-side AI processing; **Ask** controls vault changes, not whether read
 results leave your machine. Auto also allows write, edit, multi-edit and folder creation without
-asking, but move/rename and trash still require approval. Ask pauses before any
+asking, but move/rename and trash still require approval.
+
+Ask pauses before any
 vault mutation. For a pending request, you can deny, allow once, or allow that
 action until the chat closes. Full access also allows moving files or folders to
 Obsidian trash without pausing; choose it only when you intend that access.
@@ -105,7 +107,9 @@ When Claude Code or Codex asks an interactive question, it appears in the
 conversation without opening a modal. On a card with one single-choice question,
 focus the card and press **1–9** to choose and send an option. On a card with one
 multiple-choice Claude Code question, those keys toggle selections; use **Send**
-or **⌘/Ctrl+Enter** when ready. For a card with several questions, select or type
+or **⌘/Ctrl+Enter** when ready.
+
+For a card with several questions, select or type
 an answer for each, then use **Send**. You can also focus **Your answer**, type a
 different answer, and press **Enter** to send. **Esc** skips the card without
 sending the text you typed.

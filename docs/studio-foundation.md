@@ -84,7 +84,9 @@ directly from the file:
   Resend Audience Sync); retired request nodes lose their configuration.
   Before the first v2 rewrite, Studio copies the original file byte for byte
   to legacy/<timestamp>-v1-original.json in the assets directory, once per
-  distinct original, and names that copy in a notice. If the copy cannot be
+  distinct original, and names that copy in a notice.
+
+  If the copy cannot be
   saved, the migrated project opens in memory, read-only: its original file
   remains unchanged, and edits and runs are disabled. The persistent notice
   names the backup folder. Move any file blocking that folder or restore write
@@ -119,10 +121,13 @@ and rebases its edits onto the current file before saving. Independent node and
 field edits merge, including changes arriving while a save or asynchronous
 producer is running. Separate changes to the same text merge; overlapping ones
 keep the file's value, and the session offers its own version as an Undo step.
+
 A whole-file copy from another device merges field by field by the
 hybrid-clock stamps in the `merge` record each published file carries: the
 newer change wins, entities the other device never saw are kept, and deleted
-cards stay deleted until an explicit Undo or restore (see ADR-0004). An edit
+cards stay deleted until an explicit Undo or restore (see ADR-0004).
+
+An edit
 made to the file outside Studio, such as by an agent's file tools, applies as
 this device's own edit. Removing generated outputs also removes their pins and parent
 references; concurrent deletion removes references added by another writer.
@@ -133,7 +138,7 @@ Typing and drags save once they pause for 1.5 s; other edits save within 40 ms.
 Leaving a Studio field, its window or its tab, closing the view, quitting and
 unloading the plugin save at once. On desktop, a save whose file still has the
 modification time and size of this device's last write publishes without
-reading it again; any other writer changes them, so its file is read and merged.
+reading it again. Any other writer changes them, so its file is read and merged.
 
 Assets and run files arrive independently of the canvas. A canvas save never
 requires the support tree to match an older snapshot and never prunes files
@@ -227,7 +232,9 @@ arguments. Custom environment values cannot override `STUDIO_*` variables.
 Both manifests are limited to 1 MiB. Each captured output stream is limited to
 1 MiB or the node's smaller setting. File-reference outputs are staged as Studio
 assets within a total 64 MiB maximum per node. Lines of the form
-`::studio-progress 50 Rendering` update the canvas progress. Timeout and nonzero
+`::studio-progress 50 Rendering` update the canvas progress.
+
+Timeout and nonzero
 exit fail the node by default. Cancellation stops the child; on macOS and Linux,
 it also stops the child's process group. Windows currently stops the direct
 child only. These nodes remain visible in imported mobile projects, with local
@@ -243,7 +250,7 @@ execution disabled and a Desktop explanation; portable nodes still work.
 - Browser dialog APIs are forbidden by repository policy.
 - The canvas has no corner. Positions are unbounded world coordinates; the
   viewport scrolls an elastic box that grows ahead of the view in every
-  direction, so users move as they please without a fixed edge. Saved views
+  direction, so users move as they like without a fixed edge. Saved views
   store the world coordinate under the viewport's top-left corner.
 - Run activity is one presentation grammar. Node cards, cables, port pins,
   Codex run cards, and workflow steps all carry `data-activity`, derived by
@@ -264,7 +271,9 @@ beside canvas, systemsculpt-studio-view, and activity for current module maps.
 Ordinary cards and drawings keep their authored positions. Editing content, resizing,
 changing focus, and opening a project never arrange or sort existing items.
 Dragging a card, shape, or group displays edge and center alignment guides and
-nearest-neighbor distances in canvas pixels. Movement gently snaps within 5 screen
+nearest-neighbor distances in canvas pixels.
+
+Movement gently snaps within 5 screen
 pixels of a matching edge or center, using the same radius at every zoom. Dragging
 beyond that radius releases the snap. Exact alignment uses a solid line; nearby targets use a dashed line
 and show the remaining pixel offset. Node resize guides likewise leave the
@@ -273,7 +282,9 @@ dragged edge under your control.
 Image and video generators are a scoped exception: each producer gets an
 Outputs container to its right. New runs append distinct cards in generation
 order, arranged in three columns with 48 px gaps and measured row heights.
-Pending cards become completed media in place. The container can be dragged as
+Pending cards become completed media in place.
+
+The container can be dragged as
 a unit, preserving its offset from the producer. It follows the producer when
 that node moves or changes width, and its contents reflow when media loads or
 changes size. Only generated
@@ -293,7 +304,9 @@ Text execution can instead use the installed Codex app-server or Claude Code CLI
 Image Generation cards make up to four images per run on SystemSculpt hosted AI.
 The prompt comes from a wired text input or the card's Prompt box. The `images`
 input takes up to four reference images (the first four distinct images in edge
-order; extras are skipped with a log line), for edits and style matching. Settings:
+order; extras are skipped with a log line), for edits and style matching.
+
+Settings:
 model (server catalog; blank uses the SystemSculpt default), quality (default
 Max), aspect ratio, background (Transparent supported) and count. Results land as
 output cards in the Outputs group and as files in the project's assets folder.
@@ -312,7 +325,9 @@ favorites are retained but no longer used.
 
 The selected model shapes the card. Unsupported frame ports and fields with no
 choice are hidden. Already-wired ports remain visible with an explanation, so
-existing edges are not silently orphaned. Runs reject frame roles the selected
+existing edges are not silently orphaned.
+
+Runs reject frame roles the selected
 model does not support. Picking a different model resets output options to its
 defaults. Catalogs remain server-owned and cached for five minutes.
 
@@ -327,7 +342,9 @@ Video Generation cards generate one clip per run from a prompt, with optional
 **first frame** and **last frame** still-image inputs. The **Video model**
 selector is required: the service publishes each model's supported durations,
 resolutions, aspect ratios, audio support, and credit estimate per clip, and the
-dependent pickers follow the selected model. Leaving a dependent option on
+dependent pickers follow the selected model.
+
+Leaving a dependent option on
 **Model default** lets the service apply the model's own default; a saved
 selection the model no longer supports snaps to the nearest allowed value. When
 the node starts, Studio adds a connected placeholder card that shows

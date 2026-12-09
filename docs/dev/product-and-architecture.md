@@ -44,8 +44,7 @@ implementation details stay behind that interface.
 
 ## Module ownership
 
-- Prefer one deep module with a narrow interface over adapters that simply
-  rename or forward calls.
+- Prefer one deep module with a narrow interface over adapters that rename or forward calls.
 - Keep ownership local to the capability. Views render and coordinate; domain
   modules own state transitions, persistence, policy, and transport.
 - The compiled plugin is the integration seam. Tests under

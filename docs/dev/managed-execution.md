@@ -93,7 +93,7 @@ would leave a crash window with remote parts but no complete recoverable local
 source. Recording those parts does not recover the missing bytes. Calling a
 partial manifest ready, ignoring its final SHA-256 descriptor, or assuming the
 user can reselect the same file would weaken the current contract. A producer
-running behind the uploader would also need joined cancellation and cleanup;
+running behind the uploader would also need joined cancellation and cleanup.
 `process` currently aborts the incomplete upload, removes partial staging, and
 releases the device source through its existing error/finally path.
 

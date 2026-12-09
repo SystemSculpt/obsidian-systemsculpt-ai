@@ -175,7 +175,9 @@ unless the requested files were written successfully.
 **One Run starts the saved task; it does not promise unattended completion.** The
 native agent interprets the instructions, date selection and folder scope. They
 are not a folder-access restriction or a fixed multi-step batch pipeline. Native
-permissions still apply, and requests can require your answer. Check the range
+permissions still apply, and requests can require your answer.
+
+Check the range
 and files before allowing changes; try this on copies first. If a run fails,
 inspect partial edits before retrying. The card's result is not a substitute for
 opening the files it says it changed.

@@ -138,17 +138,25 @@ there never change the canvas.
 
 ### Studio cards
 
-Each card shows one thing. An image or video card is the media itself, with its actions beneath it. A text card is text on the canvas, described below. Script, JSON, value, process and command cards show their source: use **Edit source**, then **Apply** (Cmd/Ctrl+Enter) to save. Apply never runs a node. Image generation, video generation, text generation and Codex cards show their fields as controls with the result beneath. Collections, run boards, buttons, command centers and workflows show their panel, with a **Source** toggle in the title bar for the definition. Invalid edits stay in the editor; if an agent changes the same source, Studio retains your draft and asks you to reload.
+Each card shows one thing. An image or video card is the media itself, with its actions beneath it. A text card is text on the canvas, described below. Script, JSON, value, process and command cards show their source: use **Edit source**, then **Apply** (Cmd/Ctrl+Enter) to save. Apply never runs a node.
 
-Double-click empty canvas to add text. A box appears around the point you clicked and you type straight into it. The text always fills its box, so a longer line is set smaller and resizing the box resizes the type; drag any edge or corner. Lines break only where you press Enter. While you type, a bar docks at the bottom of the canvas with the style (Plain, Meme, Outline, Shadow or Banner), the alignment and the colour; **Auto** takes the canvas's own text colour. Press Esc or Cmd/Ctrl+Enter, or click away, to finish; double-click the text to edit it again. A box left empty removes itself. **Text** in the node menu adds the same kind of box.
+Image generation, video generation, text generation and Codex cards show their fields as controls with the result beneath. Collections, run boards, buttons, command centers and workflows show their panel, with a **Source** toggle in the title bar for the definition. Invalid edits stay in the editor; if an agent changes the same source, Studio retains your draft and asks you to reload.
+
+Double-click empty canvas to add text. A box appears around the point you clicked and you type straight into it. The text always fills its box, so a longer line is set smaller and resizing the box resizes the type; drag any edge or corner. Lines break only where you press Enter.
+
+While you type, a bar docks at the bottom of the canvas with the style (Plain, Meme, Outline, Shadow or Banner), the alignment and the colour; **Auto** takes the canvas's own text colour. Press Esc or Cmd/Ctrl+Enter, or click away, to finish; double-click the text to edit it again. A box left empty removes itself. **Text** in the node menu adds the same kind of box.
 
 Text cards made before this, and long or Markdown text you paste, are Markdown cards instead: they wrap at their width and render headings, lists and tables, and double-clicking one edits its Markdown in place. A few short lines pasted onto the canvas arrive as a text box.
 
 **Edit image** on an image card edits the picture where it sits; there is no separate editor window. A toolbar docks at the bottom of the canvas with these tools, each with a single-key shortcut: Select (V), Text (T), Box (R), Circle (O), Arrow (A), Highlight (H), Blur out (B), Magnify (M) and Crop (C).
 
 - **Text** starts in meme style: bold, uppercase, white with a black outline. Double-click the image to type a caption in place; the text always fills its box, so resizing the box resizes the type. Outline, Shadow and Banner styles are one click away.
-- **Blur out** hides an area with Blur, Pixelate or Blackout. Blur looks like frosted glass and Pixelate like a mosaic, but both are made from the picture around the area and never from the area itself, so the saved and copied image holds nothing of what was underneath to recover. Blur boxes snap to each other's edges and to the edges of the picture as you draw, move or resize them, with a guide line showing what they have locked onto. Blurs that touch or overlap merge into one pane, and so do mosaics.
-- **Magnify** enlarges whatever you drag over. The area stays where it is, outlined, and its enlarged copy appears beside it, joined to it by a beam of light so it is always clear what is being magnified. Drag the copy anywhere and the beam follows; drag the outlined area to magnify something else, or drag its handles to adjust exactly what is selected; the copy keeps its zoom. The context row sets the zoom (1.5× to 4×), a box or round lens, and the colour, and dragging a corner of the copy resizes it. A magnified copy never shows anything a blur hides, or anything cropped off.
+- **Blur out** hides an area with Blur, Pixelate or Blackout. Blur looks like frosted glass and Pixelate like a mosaic. But both are made from the picture around the area and never from the area itself. So the saved and copied image holds nothing of what was underneath to recover.
+
+  Blur boxes snap to each other's edges and to the edges of the picture as you draw, move or resize them, with a guide line showing what they have locked onto. Blurs that touch or overlap merge into one pane, and so do mosaics.
+- **Magnify** enlarges whatever you drag over. The area stays where it is, outlined, and its enlarged copy appears beside it, joined to it by a beam of light so it is always clear what is being magnified. Drag the copy anywhere and the beam follows; drag the outlined area to magnify something else, or drag its handles to adjust exactly what is selected. The copy keeps its zoom.
+
+  The context row sets the zoom (1.5× to 4×), a box or round lens, and the colour, and dragging a corner of the copy resizes it. A magnified copy never shows anything a blur hides, or anything cropped off.
 - **Crop** drags a frame; press Enter to apply. The frame may extend past the picture, and the extra space is transparent.
 - **Add image** stacks another picture on top; pasting or dropping an image onto the card does the same. Every layer can be moved, resized from its corners, rotated from the handle above it, reordered with `[` and `]`, duplicated with Cmd/Ctrl+D and removed with Delete. Arrow keys nudge the selection.
 - Deleting the original picture leaves a transparent background.
@@ -158,7 +166,9 @@ Text cards made before this, and long or Markdown text you paste, are Markdown c
 
 Copying one selected image card (Cmd/Ctrl+C) puts the picture itself on the clipboard, edits included, so it pastes as an image in any other app. Pasted back onto the same canvas it brings back the card as it was, still editable; anywhere else, another Studio window included, it is a picture. Any other selection copies as Studio cards.
 
-Adding a node with the **Add** button places it to the right of the selected node, or in the centre of the current view when nothing is selected, and never on top of an existing card. Right-click on the canvas still adds the node where you clicked. Ordinary cards stay where you place them, including after content edits and resizing. Generated image/video cards collect in their producer’s **Outputs** container, initially to its right. Each run adds cards to a three-column grid; only the contents of that container arrange automatically. Move the container as a unit to keep later results in the same place.
+Adding a node with the **Add** button places it to the right of the selected node, or in the centre of the current view when nothing is selected, and never on top of an existing card. Right-click on the canvas still adds the node where you clicked.
+
+Ordinary cards stay where you place them, including after content edits and resizing. Generated image/video cards collect in their producer’s **Outputs** container, initially to its right. Each run adds cards to a three-column grid; only the contents of that container arrange automatically. Move the container as a unit to keep later results in the same place.
 
 **Run** on a card runs only that card. Whatever is already connected to it is used as-is: a generated image feeding a video card is not regenerated, and a generation that has never run stops the run with a message naming the card to run first. Cards that only transform their inputs (text, values, media paths) refresh automatically when their inputs changed. The toolbar **Run** still runs the whole graph.
 
@@ -166,7 +176,9 @@ Image and video generation cards choose their model in a catalog window: click t
 
 A **Video generation** card needs a model and a prompt, and accepts optional first and last frame images when the model supports them. Duration, resolution, aspect ratio and audio follow the chosen model; a **Generating video…** card appears while the clip renders and becomes the video once it is saved.
 
-Add a **Script** node for JavaScript with typed connections. The starter module exports a function receiving `inputs` and `context`, and returns output values. The opening `studio` comment declares ports and runtime settings. Scripts run through an approved local Node executable on desktop. JSON and Markdown data have their own source editors; existing typed actions use YAML definitions. Live collection data continues updating in Result.
+Add a **Script** node for JavaScript with typed connections. The starter module exports a function receiving `inputs` and `context`, and returns output values. The opening `studio` comment declares ports and runtime settings.
+
+Scripts run through an approved local Node executable on desktop. JSON and Markdown data have their own source editors; existing typed actions use YAML definitions. Live collection data continues updating in Result.
 
 Click an empty part of a group's colored background to select its frame, then press **Cmd/Ctrl+F** to fit the whole group and its label. The selected group has a solid outline. Dragging the background still moves the group; node controls and source editors remain independently interactive. Keyboard users can focus a group and press Enter or Space to select it.
 
