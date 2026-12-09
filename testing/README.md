@@ -82,7 +82,9 @@ npm run check:compat
 
 CI runs check:ci on Ubuntu/Node 22. It also runs check:compat on Node 22.18,
 Node 24, macOS/Node 22, and Windows/Node 22 with fail-fast disabled. All jobs
-use no provider credentials. A stable `required` job requires every lane to
+use no provider credentials.
+
+A stable `required` job requires every lane to
 succeed, except main pushes may reuse a successful PR/merge-group run whose
 GitHub job records prove every lane tested the identical Git tree. Missing
 proof or API failures run the full matrix; manual dispatch always runs it.
@@ -188,7 +190,9 @@ npm run qa:chatview:live -- --evidence /absolute/path/chatview-live.json
 
 This journey uses provider credits. It checks an exact text response, copy
 feedback, saved history, a text attachment, and manual approval. It verifies
-the proposed path and content before approval. It then reads the unique file
+the proposed path and content before approval.
+
+It then reads the unique file
 under `QA/E2E` and requires exact content. A failed journey does not hide later
 journeys. The command still exits with failure.
 
