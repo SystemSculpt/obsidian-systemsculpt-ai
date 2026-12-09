@@ -144,7 +144,7 @@ touch, safe-area, and narrow-surface rules.
 These deterministic layers are the PR and release gates. They do not claim to
 be an installed Obsidian Mobile host. Android emulators, iOS Simulator, browser
 viewport emulation, synthetic DOM events, and physical-device exploration may
-provide supplemental evidence when explicitly requested, but they are not
+provide supplemental evidence when explicitly requested. But they are not
 release requirements and must not replace or weaken the deterministic checks.
 
 ## Real-app verification
