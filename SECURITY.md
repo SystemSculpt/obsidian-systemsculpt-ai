@@ -1,6 +1,6 @@
 # Security policy
 
-Please do not open a public issue for a suspected vulnerability or exposed credential.
+Do not open a public issue for a suspected vulnerability or exposed credential.
 
 Report security issues through [GitHub's private vulnerability reporting](https://github.com/SystemSculpt/obsidian-systemsculpt-ai/security/advisories/new) for this repository. Include the affected version, platform, impact, and the smallest reproduction you can provide. Do not include live API keys, license keys, access tokens, vault contents, or other secrets.
 

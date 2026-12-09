@@ -138,7 +138,7 @@ refresh account credits.
 
 - The top-level settings tabs are `Account`, `Chat`, `Workflow`, `Knowledge`, `Workspace`, `Studio`, `Advanced`, and `Send feedback`.
 - `Default output` under Workflow selects the Audio Processor preset used when the modal opens. You can still choose a different preset for one new job.
-- **iOS captures** appears under Workspace only after your SystemSculpt account has signed in to the SystemSculpt iOS app; until then the plugin shows no iOS settings and makes no capture requests. Once it appears, it saves notes and voice memos from the app into the vault while you are signed in; the new notes are the receipt, with no notice unless something could not be saved or confirmed.
+- **iOS captures** appears under Workspace only after your SystemSculpt account has signed in to the SystemSculpt iOS app. Until then the plugin shows no iOS settings and makes no capture requests. Once it appears, it saves notes and voice memos from the app into the vault while you are signed in. The new notes are the receipt, with no notice unless something could not be saved or confirmed.
 
   It checks when Obsidian opens, when it regains focus and every five minutes, on desktop and mobile. Notes and transcripts become new notes in `SystemSculpt/Inbox` (**iOS captures folder**) with `source`, `captured`, `tags` and `capture_id` frontmatter. Meetings go to `SystemSculpt/Meetings` (**iOS meetings folder**, next to the inbox folder setting), with additional `type: meeting`, `meeting_start`, `duration` when known, and `attendees` frontmatter. Meeting notes preserve the server's Summary, Decisions, checkable Action items, Topics and folded Transcript callout, omitting empty sections.
 

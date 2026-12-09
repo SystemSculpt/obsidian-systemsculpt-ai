@@ -56,7 +56,9 @@ compare-and-swap against sync, native processes or other adapter writers.
 index lifetime and authorized candidate preparation. `SearchTextIndex` owns
 integer postings and conservative literal candidates. Only complete raw-text
 coverage proves a negative; long notes, frontmatter, transformed documents,
-unindexed files and general regexes still receive direct confirmation. Tool
+unindexed files and general regexes still receive direct confirmation.
+
+Tool
 search scans every scoped candidate before ranking and paging, rather than
 stopping at the first matching files. `tools/vault/SearchResponsePage.ts` owns
 whole-response token/character budgets and cursor progress. Lexical scoring and
@@ -69,7 +71,9 @@ reuses that metadata rather than validating another copy. Its frozen support
 event passes unchanged through the incident coordinator into the recorder.
 Only a failed report projects retained events into the exported timeline and
 canonicalizes them. The incident store owns atomic commit and exact-byte
-read-back. Retention reuses validation only when freshly read bytes match a
+read-back.
+
+Retention reuses validation only when freshly read bytes match a
 validated report; timestamps alone never establish validity. Session recording
 writes one timestamped metadata file, pruned with automatic archives. Session
 and export filename dates share `utils/fileTimestamp.ts`.
@@ -93,7 +97,9 @@ restored history: staging, coalescing, visibility invalidation, disposal and pen
 counts. `ActiveConversationRenderer` owns keyed live parts, progress timers and
 their one-way settled-row handoff. `AgentConversationRenderer` reconciles durable
 rows and supplies shared visual primitives; only explicit settlement can adopt a
-live row. History never coordinates the active owner's mutable part maps.
+live row.
+
+History never coordinates the active owner's mutable part maps.
 `ConversationDomState` shares owner-document focus, exact-node selection and
 disclosure restoration with `LiveMarkdownRenderer`. Markdown replacement alone
 remaps selection by text offset when an exact node cannot survive.
@@ -113,7 +119,9 @@ separate selections. `StudioGraphSelectionController` owns viewport zoom and
 mode across render bindings. `canvas/StudioCanvasGeometry` indexes current
 project items and caches card sizes and arrow-label boxes in world coordinates.
 Render/external edit notifications refresh the index; owner-window ResizeObservers
-refresh measured sizes. Continuous moves report touched IDs without remeasuring
+refresh measured sizes.
+
+Continuous moves report touched IDs without remeasuring
 stationary cards or labels. Groups, diagram arrows and smart-guide occlusion
 consume the same geometry. Labels flush their positions before guide placement. `StudioPointerGesture`
 owns one active captured gesture per owner window and releases listeners on

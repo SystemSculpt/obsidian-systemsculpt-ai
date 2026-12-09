@@ -2,7 +2,7 @@
 
 The canonical checkout is ~/gits/systemsculpt/plugin, whose watcher deploys
 into a live vault. Do task work in a task-private ordinary clone on a branch
-from current origin/main; leave the canonical checkout and watcher alone and
+from current origin/main. Leave the canonical checkout and watcher alone and
 never install or run the watcher from a task clone.
 
 Use Node 22.18 or newer. Node 22 is the local and CI baseline; version managers
@@ -233,9 +233,11 @@ A successful command must report the configured plugin reload. A failed
 Obsidian CLI reload makes `npm run sync:local` fail instead of reporting a
 completed installation. At runtime the plugin hashes the installed `main.js`
 through the vault adapter when a chat first needs it and, for a development
-install, rejects any mismatch with the generated manifest claim. A release
+install, rejects any mismatch with the generated manifest claim.
+
+A release
 install's digest is memoized per device by the file's mtime, ctime, and size,
-so an unchanged install is not re-read at every launch; a development install
+so an unchanged install is not re-read at every launch. A development install
 is always re-read and verified. The runtime does not use the manifest claim as
 the loaded bundle identity.
 
@@ -390,7 +392,7 @@ failed PR check against current main. systemsculpt.com's release metadata
 workflow waits until main names the version before it announces the release.
 
 Unpublished tags 6.19.6–6.19.8 (cut per fix on November 7–8, before the daily
-release existed) remain immutable and unpublished; they are kept, not deleted,
+release existed) remain immutable and unpublished. They are kept, not deleted,
 because they record what was tagged. Their source fixes shipped in the daily
 releases, whose versions exceed every existing semantic version tag, so they
 are superseded. Never publish those old tags later.
