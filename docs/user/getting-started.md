@@ -84,7 +84,9 @@ The default **Auto** mode works inside the vault with Codex's automatic approval
 reviewer. **Ask** uses you as the reviewer, **Read only** prevents changes, and
 **Codex settings** inherits your native configuration. Auto is not full access or
 permission bypass. Model, reasoning, speed and mode changes apply to the next
-native turn. Switching backend opens a new chat and preserves the existing
+native turn.
+
+Switching backend opens a new chat and preserves the existing
 conversation and draft. Studio Codex permissions still come from native
 configuration, not the chat mode. Hosted media and Similar Notes still use
 SystemSculpt. Claude Code and Codex use their configured services and your own
