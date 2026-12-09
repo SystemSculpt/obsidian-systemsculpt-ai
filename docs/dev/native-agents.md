@@ -9,7 +9,13 @@ native chat lifetime and Studio native execution. Read with
 
 Michael's 2026-09-05 direction revives this plugin as the SystemSculpt product surface and retires development of the standalone desktop app. Personal agent execution uses Codex and T3 Code directly. Preserve saved projects, drafts, and history. Michael’s 2026-09-08 direction authorizes selectable on-machine Codex for ChatView, Studio text generation and desktop Studio Codex task cards through the installed Codex app-server and the machine’s existing Codex login, as in T3 Code. This is a thin local protocol client exception: Codex owns its agent loop, credentials, approval review, tools and authoritative thread history; never copy tokens or introduce a separate agent runtime.
 
-Michael’s 2026-10-14 direction adds on-machine Claude Code to ChatView and Studio text generation under the same exception: the installed `claude` CLI owns its login, settings, permissions, tools and session history; the plugin never reads file contents under ~/.claude or ~/.codex; agent detection may list session-store names and timestamps (Michael, 2026-10-23). It never passes `bypassPermissions` or `dontAsk`. Michael’s 2026-09-08 run-board direction also authorizes independent explicit native Codex run instances and project-scoped message/handoff tools.
+Michael’s 2026-10-14 direction adds on-machine Claude Code to ChatView and Studio text generation under the same exception:
+
+- the installed `claude` CLI owns its login, settings, permissions, tools and session history
+- the plugin never reads file contents under ~/.claude or ~/.codex
+- agent detection may list session-store names and timestamps (Michael, 2026-10-23).
+
+It never passes `bypassPermissions` or `dontAsk`. Michael’s 2026-09-08 run-board direction also authorizes independent explicit native Codex run instances and project-scoped message/handoff tools.
 
 The plugin projects public native activity, stores a bounded presentation cache, and forwards explicit messages as native turns; ordinary independent runs must not infer completion or schedule autonomous continuation. Michael’s 2026-09-08 Command Center direction authorizes owner-started native Codex orchestrators: persist the model-authored plan, dispatch bounded assignments, deliver child results and resume interrupted workflow threads. Codex chooses every next step and explicitly declares the objective outcome; Studio handles event delivery and recovery only. Managed SystemSculpt AI keeps the API boundary above. Preserve existing standalone work while reusing applicable portable Studio behavior here.
 

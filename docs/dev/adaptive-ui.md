@@ -26,11 +26,12 @@ three independent seams:
    PluginSurface. Use container queries for available width and pointer:
    coarse for touch ergonomics. Do not infer host capability from viewport
    width.
-3. Mobile host chrome: src/platform/mobileLayout.ts owns the mobile-host
-   predicate. src/platform/mobileHostLayout.ts is the only code allowed to
-   know Obsidian's private mobile navbar DOM; it publishes the owned
-   ss-mobile-layout, ss-mobile-navbar-visible, and ss-mobile-navbar-hidden
-   body classes. Feature CSS must not target .is-mobile or
+3. Mobile host chrome:
+
+   - src/platform/mobileLayout.ts owns the mobile-host predicate. src/platform/mobileHostLayout.ts is the only code allowed to know Obsidian's private mobile navbar DOM
+   - it publishes the owned ss-mobile-layout, ss-mobile-navbar-visible, and ss-mobile-navbar-hidden body classes.
+
+   Feature CSS must not target .is-mobile or
    .mobile-navbar-action.
 
 Commands, settings, and card actions must either work on both hosts, provide a
