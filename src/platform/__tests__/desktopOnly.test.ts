@@ -42,6 +42,19 @@ describe("desktop host seam (#207)", () => {
       expect(host.window.require).toHaveBeenCalledWith("node:child_process");
     });
 
+    it("reads this computer's name on desktop and gives none on mobile", () => {
+      const load = jest.fn().mockReturnValue({ hostname: () => "Work-MacBook.local" });
+      host.window = { require: load };
+
+      expect(desktopHost.hostname()).toBe("Work-MacBook.local");
+      expect(load).toHaveBeenCalledWith("node:os");
+
+      platform.isDesktopApp = false;
+      load.mockClear();
+      expect(desktopHost.hostname()).toBe("");
+      expect(load).not.toHaveBeenCalled();
+    });
+
     it("rejects desktop adapters without requiring their module on mobile", async () => {
       platform.isDesktopApp = false;
       host.window = { require: jest.fn() };

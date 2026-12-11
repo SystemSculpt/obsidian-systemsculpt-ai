@@ -1,0 +1,66 @@
+#!/usr/bin/env node
+import { existsSync, lstatSync, readFileSync, statSync, unlinkSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const repo = process.env.GATE_REPO && existsSync(process.env.GATE_REPO) ? process.env.GATE_REPO : root;
+const node22 = "/opt/homebrew/opt/node@22/bin";
+const env = existsSync(node22) ? { ...process.env, PATH: `${node22}:${process.env.PATH}` } : process.env;
+const failed = [];
+const refuse = (rule, why, fix) => failed.push(`gate: ${rule}: ${why}\n  fix: ${fix}`);
+const run = (cmd, args, cwd = root) => spawnSync(cmd, args, { cwd, env, encoding: "utf8", maxBuffer: 64 << 20 });
+const git = (...args) => run("git", args).stdout.trim();
+const gitRepo = (...args) => run("git", args, repo).stdout.trim();
+const lines = (s) => s.split("\n").filter(Boolean);
+const tail = (r, n = 12) => lines(r.stdout + r.stderr).filter((l) => /FAIL|fail|error|Error|✕|●/.test(l)).slice(0, n).join("\n    ");
+const linked = (f) => { try { return lstatSync(join(root, f)).isSymbolicLink(); } catch { return false; } };
+
+if (root !== repo && linked("node_modules")) {
+  for (const f of ["node_modules", "main.js", "styles.css", ".cache"]) if (linked(f)) unlinkSync(join(root, f));
+  const i = run("npm", ["ci", "--no-audit", "--no-fund", "--prefer-offline"]);
+  if (i.status !== 0) refuse("check", "npm ci failed in the commit's copy:\n    " + tail(i), "npm ci");
+}
+
+const branch = gitRepo("rev-parse", "--abbrev-ref", "HEAD");
+const release = branch.startsWith("daily-release/");
+const tracked = lines(git("ls-files", "--cached", "main.js", "styles.css"));
+if (tracked.length && !release) refuse("generated-artifacts", `${tracked.join(", ")} tracked`, "git rm --cached main.js styles.css; the build makes them and the release publishes them");
+
+const base = gitRepo("rev-parse", "-q", "--verify", "origin/main");
+if (base && !release) {
+  const version = (file, text) => (file === "versions.json" ? text.trim() : JSON.parse(text).version);
+  for (const file of ["manifest.json", "package.json", "versions.json"]) {
+    const before = run("git", ["show", `${base}:${file}`], repo);
+    if (before.status !== 0 || !existsSync(join(root, file))) continue;
+    if (version(file, before.stdout) !== version(file, readFileSync(join(root, file), "utf8")))
+      refuse("no-version-bump", `${file} changes the version`, `git checkout origin/main -- ${file}; fixes merge source only, the systemsculpt-daily-release timer bumps and publishes`);
+  }
+}
+
+if (!failed.length && !existsSync(join(root, "node_modules/.bin/esbuild"))) refuse("check", "node_modules is missing", "npm ci");
+else if (!failed.length) {
+  const c = run("npm", ["run", "-s", "check"]);
+  if (c.status !== 0) refuse("check", "npm run check failed:\n    " + tail(c), "npm run check, fix what it names");
+  else {
+    const budget = JSON.parse(readFileSync(join(root, "scripts/check/bundle-budget.json"), "utf8"));
+    for (const [file, max] of Object.entries(budget)) {
+      const size = existsSync(join(root, file)) ? statSync(join(root, file)).size : 0;
+      if (size > max) refuse("bundle-budget", `${file} is ${size} bytes, ${size - max} over its ${max}-byte budget`, "find a leaner way; if the growth is worth it, raise scripts/check/bundle-budget.json in the same change and say why");
+      else if (max - size > 16384) console.error(`gate: ${file} is ${max - size} bytes under budget; lower scripts/check/bundle-budget.json to ${Math.ceil(size / 1024) * 1024}`);
+    }
+  }
+  const head = git("rev-parse", "-q", "--verify", "HEAD");
+  const mb = base && head ? git("merge-base", head, base) : "";
+  const changed = [...new Set([...lines(process.env.GATE_FILES ?? ""), ...(mb ? lines(git("diff", "--name-only", mb)) : []), ...(head ? lines(git("diff", "--name-only", head)) : []), ...lines(git("diff", "--cached", "--name-only"))])]
+    .filter((f) => /^src\/.*\.(ts|tsx|mts|cts)$/.test(f) && existsSync(join(root, f)));
+  if (changed.length) {
+    const t = run("npm", ["run", "-s", "test:related", "--", "--testTimeout=30000", ...changed]);
+    if (t.status !== 0) refuse("related-tests", "tests related to the changed files failed:\n    " + tail(t), `npm run test:related -- ${changed.slice(0, 3).join(" ")}${changed.length > 3 ? " ..." : ""}`);
+  }
+}
+
+for (const f of failed) console.error(f);
+console.error("gate: obsidian-systemsculpt-ai " + (failed.length ? "refused" : "ok"));
+process.exit(failed.length ? 1 : 0);

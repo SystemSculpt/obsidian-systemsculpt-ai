@@ -146,6 +146,19 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.systemsculpt-agent-conversation .systemsculpt-agent-tool-elapsed {
+  flex: 0 0 auto;
+  color: var(--ss-ink-muted);
+  font-size: var(--ss-text-sm);
+  line-height: 20px;
+  white-space: nowrap;
+}
+.systemsculpt-agent-conversation [data-agent-live-step="timed"] .systemsculpt-agent-tool-ellipsis {
+  display: none;
+}
+.systemsculpt-agent-conversation [data-agent-live-step="timed"] .systemsculpt-agent-tool-header .systemsculpt-agent-tool-label {
+  flex-shrink: 1;
+}
 .systemsculpt-agent-conversation .systemsculpt-agent-tool-summary.is-compact {
   flex: 0 1 auto;
   margin-inline-start: auto;

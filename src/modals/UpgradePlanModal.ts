@@ -177,7 +177,7 @@ export class UpgradePlanModal extends StandardModal {
       this.close();
       this.plugin.openSettingsTab("account");
     });
-    this.addLink("upgrade-plan.patreon", "Support us on Patreon", SYSTEMSCULPT_WEBSITE.PATREON_UPGRADE);
+    this.addLink("upgrade-plan.patreon", "Patron? Activate Pro", SYSTEMSCULPT_WEBSITE.PATREON_ACTIVATE_UPGRADE);
     this.addActionButton("upgrade-plan.create-account", "Start free", () => this.beginConnect("sign-up"), true);
     this.addActionButton("upgrade-plan.sign-in", "Sign in", () => this.beginConnect("sign-in"), false, "log-in");
   }
@@ -198,7 +198,7 @@ export class UpgradePlanModal extends StandardModal {
       }, true, "credit-card");
     }
     this.addLink("upgrade-plan.sync", "Already paid? Sync", () => this.beginConnect("sign-in"));
-    this.addLink("upgrade-plan.patreon", "Support us on Patreon", SYSTEMSCULPT_WEBSITE.PATREON_UPGRADE);
+    this.addLink("upgrade-plan.patreon", "Patron? Activate Pro", SYSTEMSCULPT_WEBSITE.PATREON_ACTIVATE_UPGRADE);
     this.addActionButton(
       "upgrade-plan.yearly",
       "Subscribe yearly",
@@ -274,6 +274,13 @@ export class UpgradePlanModal extends StandardModal {
     const status = this.contentEl.createDiv({ cls: "ss-upgrade-plan__status" });
     status.createDiv({ cls: "ss-upgrade-plan__spinner", attr: { "aria-hidden": "true" } });
     status.createDiv({ cls: "ss-upgrade-plan__status-text", text: "Waiting for you to finish in the browser…" });
+    const userCode = this.addDetail("The sign-in page will ask for your code.");
+    void this.plugin.getAccountConnectService().pendingUserCode().then((code) => {
+      if (code && this.contentEl.contains(userCode)) {
+        userCode.setText(`Enter this code on the sign-in page: ${code}`);
+        userCode.setAttr("data-testid", "upgrade-plan.user-code");
+      }
+    });
     this.addDetail("Stuck? Paste the code from your browser:");
     const codeInput = this.contentEl.createEl("input", {
       cls: "ss-upgrade-plan__code-input",

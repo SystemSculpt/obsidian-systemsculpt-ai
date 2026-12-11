@@ -10,7 +10,9 @@
 
 **Everything visible, always.** A node's full surface — title, action buttons, every config field, status — lives on the card in normal flow, visible whether or not the pointer is anywhere near it. There is NO hover-revealed chrome in the studio: hover-gated menus hide functionality, break touch, and make screenshots/recordings lie about what a node can do. Hover may still provide *feedback* on controls that are already visible (button tints, border emphasis) and may reveal *manipulation affordances* (resize corner squares), but never functionality. What a node does and offers must be fully legible at rest.
 
-**Flat and minimal.** No shadows on cards. Hairline 1px borders. Muted colors from the Obsidian theme. The canvas should feel calm and professional, not decorated. Visual references: ComfyUI (technical clarity), Figma (clean professionalism), Linear (ultra-minimalism).
+**Flat and minimal.** No shadows on cards. Hairline 1px borders. Muted colors from the Obsidian theme.
+
+The canvas should feel calm and professional, not decorated. Visual references: ComfyUI (technical clarity), Figma (clean professionalism), Linear (ultra-minimalism).
 
 **Full Obsidian theme respect.** All colors derive from Obsidian's CSS custom properties (`--background-primary`, `--text-normal`, `--interactive-accent`, etc.) via the `--ss-*` design token layer. No hardcoded hex colors in the studio CSS. The studio should look native in any Obsidian theme — light, dark, or custom.
 
@@ -38,7 +40,10 @@ Every node is a `.ss-studio-node-card` with:
 - `border-radius: var(--ss-radius-lg)`
 - `background: var(--background-primary)`
 - No box-shadow
-- Status carried by `data-activity` (see "Activity" below): a running card breathes a soft accent halo and shows a 2px progress bar along its top edge; settled phases show only in the activity row
+- Status carried by `data-activity` (see "Activity" below):
+
+  - a running card breathes a soft accent halo and shows a 2px progress bar along its top edge
+  - settled phases show only in the activity row
 
 ### Card anatomy — one surface per kind, no tabs
 

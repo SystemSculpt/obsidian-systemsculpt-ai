@@ -6,8 +6,12 @@ import { SYSTEMSCULPT_LEGAL_URLS, SYSTEMSCULPT_WEBSITE, withPluginAttribution } 
 import {
   activeAccountLine,
   checkPremiumUserStatus,
+  DEVICE_SIGNED_OUT_LINE,
+  isDeviceToken,
   isStarterBalance,
+  LICENSE_SIGNED_OUT_LINE,
   MONTHLY_OFFER_LINE,
+  SIGNED_OUT_LICENSE_SETTINGS,
   PAYMENT_FIX_LEAD,
   PAYMENT_FIX_LINK,
   needsPaymentFix,
@@ -27,7 +31,7 @@ import {
 } from "../../modals/AccountConnectOutcome";
 import type { ConnectOutcome } from "../../services/AccountConnectService";
 import { openExternalUrl } from "../../utils/externalUrl";
-import type { LicenseValidationResult } from "../../services/LicenseService";
+import type { LicenseValidationOptions, LicenseValidationResult } from "../../services/LicenseService";
 import type { CreditsBalanceSnapshot } from "../../services/credits/HostedCreditsClient";
 
 export function renderAccountSection(
@@ -44,7 +48,11 @@ export function renderAccountSection(
   const connectService = plugin.getAccountConnectService();
   const pendingSignIn = !isProActive && connectService.hasPendingRequest();
   const signedInEmail = (plugin.settings.userEmail || "").trim();
-  const signedInWithoutPlan = !isProActive && !hasSavedLicense && signedInEmail.length > 0;
+  const signedInWithoutPlan = !isProActive && signedInEmail.length > 0
+    && (!hasSavedLicense || isDeviceToken(plugin.settings.licenseKey));
+  const signOutReason = !isProActive && !hasSavedLicense && !signedInEmail
+    ? plugin.settings.licenseSignOutReason
+    : undefined;
 
   const beginConnect = async (
     button: { setDisabled(disabled: boolean): unknown },
@@ -62,12 +70,13 @@ export function renderAccountSection(
     }
   };
 
-  let validateCurrentLicense: () => Promise<LicenseValidationResult>;
-  validateCurrentLicense = async (): Promise<LicenseValidationResult> => {
+  let validateCurrentLicense: (options?: LicenseValidationOptions) => Promise<LicenseValidationResult>;
+  validateCurrentLicense = async (options: LicenseValidationOptions = {}): Promise<LicenseValidationResult> => {
     try {
-      const result = await plugin.getLicenseManager().validateLicenseKeyDetailed();
+      const result = await plugin.getLicenseManager().validateLicenseKeyDetailed(options);
       if (result.outcome === "rejected") {
-        new Notice("Invalid license key.");
+        if (result.signedOut) tabInstance.refreshAccountSection();
+        else new Notice("Invalid license key.");
         return result;
       }
       if (result.outcome === "unavailable") {
@@ -98,7 +107,11 @@ export function renderAccountSection(
         : userStatus.greeting || "Pro features enabled."
       : signedInWithoutPlan
         ? `Signed in as ${signedInEmail}.`
-        : "Use your own AI. Subscribe for image and video generation, smart search and Studio.";
+        : signOutReason === "device"
+          ? DEVICE_SIGNED_OUT_LINE
+          : signOutReason === "invalid"
+            ? LICENSE_SIGNED_OUT_LINE
+            : "Use your own AI. Subscribe for image and video generation, smart search and Studio.";
     statusSetting.setDesc(`${accountDesc}${hasHostCapability("local-cli", root) ? " Claude Code and Codex stay free on desktop." : ""}${pendingSignIn ? " Waiting for browser sign-in…" : ""}`);
     renderConnectOutcome(statusSetting.descEl, tabInstance.accountConnectOutcome);
   };
@@ -122,15 +135,7 @@ export function renderAccountSection(
           try {
             button.setDisabled(true).setButtonText("Working...");
             connectService.cancelPending();
-            await plugin.getSettingsManager().updateSettings({
-              licenseKey: "",
-              licenseValid: false,
-              userEmail: "",
-              userName: "",
-              displayName: "",
-              subscriptionStatus: "",
-              lastValidated: 0,
-            });
+            await plugin.getSettingsManager().updateSettings({ ...SIGNED_OUT_LICENSE_SETTINGS });
             tabInstance.refreshAccountSection();
           } finally {
             button.setDisabled(false).setButtonText("Deactivate");
@@ -162,12 +167,7 @@ export function renderAccountSection(
         try {
           button.setDisabled(true).setButtonText("Working...");
           connectService.cancelPending();
-          await plugin.getSettingsManager().updateSettings({
-            userEmail: "",
-            userName: "",
-            displayName: "",
-            subscriptionStatus: "",
-          });
+          await plugin.getSettingsManager().updateSettings({ ...SIGNED_OUT_LICENSE_SETTINGS });
           tabInstance.refreshAccountSection();
         } finally {
           button.setDisabled(false).setButtonText("Sign out");
@@ -206,6 +206,13 @@ export function renderAccountSection(
   }
 
   if (pendingSignIn) {
+    const userCodeLine = root.createDiv({ cls: "setting-item-description", text: "The sign-in page will ask for your code." });
+    void connectService.pendingUserCode().then((code) => {
+      if (code) {
+        userCodeLine.setText(`Enter this code on the sign-in page: ${code}`);
+        userCodeLine.setAttr("data-testid", "account.user-code");
+      }
+    });
     createCatalogSetting(root, "account.browser-sign-in")
       .addButton((button) => {
         button.setButtonText("Open the sign-in page again").onClick(async () => {
@@ -301,7 +308,7 @@ export function renderAccountSection(
         }
 
         await plugin.getSettingsManager().updateSettings({ licenseKey: currentValue });
-        const result = await validateCurrentLicense();
+        const result = await validateCurrentLicense({ enteredKey: true });
         if (result.outcome !== "valid" && (priorLicenseState.licenseKey || result.outcome === "rejected")) {
           await plugin.getSettingsManager().updateSettings(priorLicenseState);
         } else if (result.outcome === "unavailable") {

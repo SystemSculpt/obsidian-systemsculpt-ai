@@ -33,7 +33,7 @@
     "obsidian": "1.12.3",
     "typescript": "^6.0.3",
     "typescript-eslint": "8.72.0",
-    "ws": "^8.21.1"
+    "ws": "^8.23.1"
   },
   "engines": {
     "node": ">=22.18.0"
@@ -43,6 +43,8 @@
   "main": "main.js",
   "name": "systemsculpt-ai",
   "overrides": {
+    "glob": "14.0.7",
+    "minimatch@>=7": "11.0.10",
     "obsidian": {
       "moment": "2.31.0"
     }
@@ -52,7 +54,7 @@
     "build": "node esbuild.config.mjs production",
     "build:local-agent": "node scripts/build-local-agent-plugin.mjs",
     "build:staging": "node scripts/build-staging-plugin.mjs",
-    "check": "npm run check:plugin:fast",
+    "check": "node scripts/install-git-hooks.mjs && npm run check:plugin:fast",
     "lint:obsidian": "eslint --cache --cache-location .cache/eslint/source.cache -c eslint.config.mjs --max-warnings 0 \"src/**/*.{ts,tsx,mts,cts}\"",
     "lint:obsidian:fix": "npm run lint:obsidian -- --fix",
     "lint:obsidian:meta": "eslint --cache --cache-location .cache/eslint/meta.cache -c eslint.meta.config.mjs manifest.json LICENSE",
@@ -129,5 +131,5 @@
     "release:plugin": "node scripts/release-plugin.mjs --require-clean --require-tag"
   },
   "type": "module",
-  "version": "6.19.11"
+  "version": "6.19.15"
 }

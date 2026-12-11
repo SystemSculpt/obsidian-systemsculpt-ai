@@ -149,6 +149,7 @@ export default class SystemSculptPlugin extends Plugin {
           void this.getPhoneCaptureInbox().linkReported();
         }
       }));
+      this.register(this._aiService.credits.onAuthorizationRejected(() => this.recheckLicenseAfterRejection()));
     }
     return this._aiService;
   }
@@ -159,7 +160,10 @@ export default class SystemSculptPlugin extends Plugin {
       const transport = new HostedTransportAdapter({
         baseUrl: new URL(API_BASE_URL).origin, pluginVersion: this.manifest.version, licenseKey,
       });
-      const admission = new ManagedAdmission({ transport, licenseKey });
+      const admission = new ManagedAdmission({
+        transport, licenseKey, onLicenseRejected: () => this.recheckLicenseAfterRejection(),
+      });
+      this.register(transport.onAuthorizationRejected(() => this.recheckLicenseAfterRejection()));
       const textGeneration = new ManagedTextGenerationAdapter({ admission, transport });
       const embeddingsIndex = new ManagedEmbeddingsIndexAdapter(transport);
       const recovery = new ManagedJobRecoveryStore(new ObsidianManagedRecoveryAdapter(this.app));
@@ -1529,6 +1533,10 @@ export default class SystemSculptPlugin extends Plugin {
       throw new Error("License manager has not been initialized.");
     }
     return this.licenseManager;
+  }
+
+  recheckLicenseAfterRejection(): void {
+    void this.licenseManager?.recheckAfterRejection();
   }
 
   getAccountConnectService(): AccountConnectService {

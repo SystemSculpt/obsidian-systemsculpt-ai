@@ -88,6 +88,18 @@ export function decodeManagedAdmissionResponse(
   return { outcome: outcome as ManagedServerOutcome };
 }
 
+export type DeviceTokenRejection = "device_revoked" | "device_invalid";
+
+export const ERROR_CODE_HEADER = "x-systemsculpt-error-code";
+
+const DEVICE_REJECTION_STATUSES: ReadonlySet<number> = new Set([400, 401, 403, 404]);
+
+export function decodeDeviceTokenRejection(status: number, errorCode: string | null): DeviceTokenRejection | null {
+  if (!DEVICE_REJECTION_STATUSES.has(status)) return null;
+  const code = errorCode?.trim().toLowerCase();
+  return code === "device_revoked" || code === "device_invalid" ? code : null;
+}
+
 export type LegacyLicenseProfile = Readonly<{
   email: string;
   userName: string;

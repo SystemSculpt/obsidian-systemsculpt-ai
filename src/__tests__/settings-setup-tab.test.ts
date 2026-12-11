@@ -4,6 +4,7 @@ import { renderAccountSection } from "../settings/setup/SetupTabAccountSection";
 import { renderSupportSection } from "../settings/setup/SetupTabSupportSection";
 import { SystemSculptSettingTab } from "../settings/SystemSculptSettingTab";
 import { App, Notice } from "obsidian";
+import { DEVICE_SIGNED_OUT_LINE, LICENSE_SIGNED_OUT_LINE, SIGNED_OUT_LICENSE_SETTINGS } from "../utils/licenseUtils";
 
 jest.mock("obsidian", () => {
   const actual = jest.requireActual("obsidian");
@@ -38,6 +39,7 @@ const createPluginStub = () => {
 
   const accountConnectService = {
     hasPendingRequest: jest.fn(() => false),
+    pendingUserCode: jest.fn(async () => "G1JP-JTC9"),
     cancelPending: jest.fn(),
     reopen: jest.fn().mockResolvedValue(true),
     begin: jest.fn().mockResolvedValue(undefined),
@@ -135,6 +137,17 @@ describe("Setup tab SystemSculpt-only layout", () => {
     renderAccountSection(container, tab, true);
     container.querySelector<HTMLElement>('[aria-label="Manage account"]')!.click();
     expect(new URL(anchorHrefs[1]).pathname).toBe("/dashboard/billing");
+  });
+
+  it("shows the code the sign-in page asks for while a sign-in is pending", async () => {
+    const plugin = createPluginStub();
+    plugin.accountConnectService.hasPendingRequest.mockReturnValue(true);
+    const tab = new SystemSculptSettingTab(app, plugin);
+    const container = document.createElement("div");
+    renderAccountSection(container, tab, false);
+    await flushSetupSectionRender();
+    expect(container.querySelector("[data-testid='account.user-code']")?.textContent)
+      .toBe("Enter this code on the sign-in page: G1JP-JTC9");
   });
 
   it("reopens the pending browser request from the manual-code fallback", async () => {
@@ -514,7 +527,7 @@ describe("Setup tab SystemSculpt-only layout", () => {
     await flushSetupSectionRender();
     expect(plugin.getSettingsManager().updateSettings).toHaveBeenCalledWith({ licenseKey: "skss-replacement" });
     expect(plugin.getSettingsManager().updateSettings).toHaveBeenCalledTimes(1);
-    expect(plugin.getLicenseManager().validateLicenseKeyDetailed).toHaveBeenCalledWith();
+    expect(plugin.getLicenseManager().validateLicenseKeyDetailed).toHaveBeenCalledWith({ enteredKey: true });
     expect(mockedNotice).not.toHaveBeenCalled();
     expect(tab.refreshAccountSection).toHaveBeenCalledTimes(1);
   });
@@ -574,6 +587,67 @@ describe("Setup tab SystemSculpt-only layout", () => {
     expect(tab.refreshAccountSection).toHaveBeenCalledTimes(1);
   });
 
+  it("says why the plugin signed out, next to Sign in", () => {
+    const plugin = createPluginStub();
+    plugin.settings.licenseSignOutReason = "invalid";
+    const tab = new SystemSculptSettingTab(app, plugin);
+    const container = document.createElement("div");
+    renderAccountSection(container, tab, false);
+
+    expect(container.textContent).toContain(LICENSE_SIGNED_OUT_LINE);
+    expect(container.textContent).not.toContain("Use your own AI.");
+    const labels = Array.from(container.querySelectorAll("button")).map((button) => button.textContent);
+    expect(labels).toEqual(expect.arrayContaining(["Sign in", "Sign up"]));
+    expect(labels).not.toContain("Deactivate");
+    expect(labels).not.toContain("Retry");
+  });
+
+  it("says this device was signed out, next to Sign in (TRL-507)", () => {
+    const plugin = createPluginStub();
+    plugin.settings.licenseSignOutReason = "device";
+    const tab = new SystemSculptSettingTab(app, plugin);
+    const container = document.createElement("div");
+    renderAccountSection(container, tab, false);
+
+    expect(container.textContent).toContain(DEVICE_SIGNED_OUT_LINE);
+    expect(container.textContent).not.toContain(LICENSE_SIGNED_OUT_LINE);
+    const labels = Array.from(container.querySelectorAll("button")).map((button) => button.textContent);
+    expect(labels).toEqual(expect.arrayContaining(["Sign in", "Sign up"]));
+    expect(labels).not.toContain("Retry");
+  });
+
+  it.each([
+    { licenseKey: "license_new" },
+    { userEmail: "user@example.com" },
+  ])("drops the sign-out reason once an account is back (%j)", (account) => {
+    const plugin = createPluginStub();
+    Object.assign(plugin.settings, { licenseSignOutReason: "invalid" }, account);
+    const tab = new SystemSculptSettingTab(app, plugin);
+    const container = document.createElement("div");
+    renderAccountSection(container, tab, false);
+
+    expect(container.textContent).not.toContain(LICENSE_SIGNED_OUT_LINE);
+  });
+
+  it("re-renders the signed-out row when Retry finds the saved key replaced", async () => {
+    const plugin = createPluginStub();
+    plugin.settings.licenseKey = "license_old";
+    plugin.getLicenseManager().validateLicenseKeyDetailed.mockResolvedValue({
+      outcome: "rejected", isValid: false, reason: "invalid", signedOut: true,
+    });
+    const tab = new SystemSculptSettingTab(app, plugin);
+    tab.refreshAccountSection = jest.fn();
+    const container = document.createElement("div");
+    renderAccountSection(container, tab, false);
+
+    Array.from(container.querySelectorAll("button")).find((button) => button.textContent === "Retry")!.click();
+    await flushSetupSectionRender();
+
+    expect(plugin.getLicenseManager().validateLicenseKeyDetailed).toHaveBeenCalledWith({});
+    expect(mockedNotice).not.toHaveBeenCalled();
+    expect(tab.refreshAccountSection).toHaveBeenCalledTimes(1);
+  });
+
   it("does not write or validate a blank activation key", async () => {
     const plugin = createPluginStub();
     const tab = new SystemSculptSettingTab(app, plugin);
@@ -616,12 +690,42 @@ describe("Setup tab SystemSculpt-only layout", () => {
     renderAccountSection(container, tab, false);
     [...container.querySelectorAll("button")].find((button) => button.textContent === "Sign out")!.click();
     await flushSetupSectionRender();
-    expect(plugin.getSettingsManager().updateSettings).toHaveBeenCalledWith({
-      userEmail: "", userName: "", displayName: "", subscriptionStatus: "",
-    });
+    expect(plugin.getSettingsManager().updateSettings).toHaveBeenCalledWith({ ...SIGNED_OUT_LICENSE_SETTINGS });
     expect(plugin.accountConnectService.cancelPending).toHaveBeenCalledTimes(1);
     expect(plugin.getLicenseManager().validateLicenseKeyDetailed).not.toHaveBeenCalled();
     expect(anchorHrefs).toEqual([]);
+  });
+
+  it("shows a device sign-in without a plan as signed in, and Sign out drops its token (TRL-507)", async () => {
+    const plugin = createPluginStub();
+    const deviceToken = `sst_${"a".repeat(64)}`;
+    Object.assign(plugin.settings, { userEmail: "account@example.com", licenseKey: deviceToken });
+    const tab = new SystemSculptSettingTab(app, plugin);
+    tab.refreshAccountSection = jest.fn();
+    const container = document.createElement("div");
+    renderAccountSection(container, tab, false);
+
+    expect(container.textContent).toContain("Signed in as account@example.com.");
+    const labels = [...container.querySelectorAll("button")].map((button) => button.textContent);
+    expect(labels).toEqual(expect.arrayContaining(["Choose a plan", "Sync license", "Sign out"]));
+    expect(labels).not.toContain("Sign in");
+    expect(container.innerHTML).not.toContain(deviceToken);
+
+    [...container.querySelectorAll("button")].find((button) => button.textContent === "Sign out")!.click();
+    await flushSetupSectionRender();
+    expect(plugin.getSettingsManager().updateSettings).toHaveBeenCalledWith({ ...SIGNED_OUT_LICENSE_SETTINGS });
+  });
+
+  it("keeps a saved license key whose plan lapsed on the Sign in row with Retry", () => {
+    const plugin = createPluginStub();
+    Object.assign(plugin.settings, { userEmail: "account@example.com", licenseKey: "license_old" });
+    const tab = new SystemSculptSettingTab(app, plugin);
+    const container = document.createElement("div");
+    renderAccountSection(container, tab, false);
+
+    const labels = [...container.querySelectorAll("button")].map((button) => button.textContent);
+    expect(labels).toEqual(expect.arrayContaining(["Sign in", "Retry"]));
+    expect(labels).not.toContain("Sign out");
   });
 
   it("clears an annual offer when a credit refresh fails without resuming unfunded work", async () => {

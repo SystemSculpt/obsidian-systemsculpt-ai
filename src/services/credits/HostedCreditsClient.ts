@@ -257,6 +257,7 @@ export type CreditsUsageHistoryPage = {
 
 export class HostedCreditsClient {
   private readonly balances: CreditsBalanceCache;
+  private readonly authorizationRejectedListeners = new Set<() => void>();
 
   constructor(private readonly options: Readonly<{
     baseUrl: string;
@@ -275,6 +276,20 @@ export class HostedCreditsClient {
 
   public subscribe(listener: (balance: CreditsBalanceSnapshot) => void): () => void {
     return this.balances.subscribe(listener);
+  }
+
+  public onAuthorizationRejected(listener: () => void): () => void {
+    this.authorizationRejectedListeners.add(listener);
+    return () => {
+      this.authorizationRejectedListeners.delete(listener);
+    };
+  }
+
+  private notifyAuthorizationRejected(status: number, licenseKey: string): void {
+    if ((status !== 401 && status !== 403) || licenseKey !== this.options.licenseKey().trim()) return;
+    for (const listener of [...this.authorizationRejectedListeners]) {
+      try { listener(); } catch { /* empty */ }
+    }
   }
 
   private async fetchBalance(options: Readonly<{
@@ -316,6 +331,7 @@ export class HostedCreditsClient {
     });
 
     if (!response.ok) {
+      this.notifyAuthorizationRejected(response.status, licenseKey);
       await StreamingErrorHandler.handleResponseError(response, {
         endpoint: url,
       });
@@ -387,6 +403,7 @@ export class HostedCreditsClient {
     });
 
     if (!response.ok) {
+      this.notifyAuthorizationRejected(response.status, licenseKey);
       await StreamingErrorHandler.handleResponseError(response, {
         endpoint: requestUrlValue.toString(),
       });

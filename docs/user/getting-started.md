@@ -56,6 +56,10 @@ For hosted chat, mobile chat, or other hosted features:
 4. Review credits and account status. **Manage account** opens billing controls. You can also find **Sign in** and **View plans / buy credits** in the command palette.
 5. Open docs or support links if you need help. If the browser does not return automatically, use **Open the sign-in page again** and paste the connection code. On Obsidian 1.8.7 or newer, a pending sign-in survives an app restart for up to ten minutes on the same device.
 
+Signing in in the browser gives this device its own sign-in, listed with your connected devices on systemsculpt.com. If you revoke a device there, the plugin on it signs out the next time it reaches SystemSculpt, and Account settings say why; **Sign in** again to reconnect it. Replacing your license key does not sign out devices connected this way.
+
+If you replace your license key on systemsculpt.com, the plugin signs you out the next time the old key is refused, and Account settings say why. **Sign in** again to use the new key. An expired plan or a failed payment keeps the key: once you renew or fix the payment, the same key works again. If Account settings still show the plan as inactive, choose **Retry**.
+
 ## Start chatting
 
 - Command palette: `SystemSculpt AI: Open chat`
@@ -80,7 +84,9 @@ The default **Auto** mode works inside the vault with Codex's automatic approval
 reviewer. **Ask** uses you as the reviewer, **Read only** prevents changes, and
 **Codex settings** inherits your native configuration. Auto is not full access or
 permission bypass. Model, reasoning, speed and mode changes apply to the next
-native turn. Switching backend opens a new chat and preserves the existing
+native turn.
+
+Switching backend opens a new chat and preserves the existing
 conversation and draft. Studio Codex permissions still come from native
 configuration, not the chat mode. Hosted media and Similar Notes still use
 SystemSculpt. Claude Code and Codex use their configured services and your own

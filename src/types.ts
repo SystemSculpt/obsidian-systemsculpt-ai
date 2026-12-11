@@ -89,6 +89,7 @@ export interface SystemSculptSettings {
   displayName?: string;
   userEmail?: string;
   subscriptionStatus?: string;
+  licenseSignOutReason?: "invalid" | "device";
   chatsDirectory: string;
   knownChatsDirectories?: string[];
   savedChatsDirectory?: string;

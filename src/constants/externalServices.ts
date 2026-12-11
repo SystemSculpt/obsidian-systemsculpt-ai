@@ -25,7 +25,8 @@ function pluginPageLink(href: string, place: string): string {
 export const SYSTEMSCULPT_WEBSITE = {
   BASE_URL: "https://systemsculpt.com",
   PATREON_SETTINGS: "https://www.patreon.com/SystemSculpt?utm_source=plugin_settings&utm_campaign=patreon_everywhere",
-  PATREON_UPGRADE: "https://www.patreon.com/SystemSculpt?utm_source=plugin_upgrade_modal&utm_campaign=patreon_everywhere",
+  PATREON_ACTIVATE_SETTINGS: "https://systemsculpt.com/dashboard?utm_source=obsidian-plugin&utm_medium=plugin&utm_campaign=patreon_pro&utm_content=settings",
+  PATREON_ACTIVATE_UPGRADE: "https://systemsculpt.com/dashboard?utm_source=obsidian-plugin&utm_medium=plugin&utm_campaign=patreon_pro&utm_content=upgrade_modal",
   YEARLY: "https://systemsculpt.com/checkout?resourceId=2b96b063-3ed9-4e5a-972c-6910fb611ab8&ref=plugin_modal_annual",
   MONTHLY_LOW_CREDITS: "https://systemsculpt.com/checkout?resourceId=0db55c50-daa0-4e46-bf8d-f3f6cf47d729&ref=plugin_low_credits",
   MONTHLY_HOSTED_CHAT: "https://systemsculpt.com/checkout?resourceId=0db55c50-daa0-4e46-bf8d-f3f6cf47d729&utm_source=plugin&utm_medium=chat&cta=plugin_hosted_chat_monthly&utm_campaign=plugin_hosted_chat_nov2026",

@@ -7,6 +7,8 @@ import { sha256HexFromBytes } from "../utils/sha256";
 import { isStarterBalance } from "../utils/licenseUtils";
 import { requireApiVersion } from "obsidian";
 import { withExperimentArm, type CopyExperimentArm } from "./CopyExperiments";
+import { deriveConnectUserCode, formatConnectUserCode } from "./connectUserCode";
+import { currentConnectDevice, readConnectDevice, type ConnectDevice } from "./connectDevice";
 
 export type AccountConnectMode = "sign-in" | "sign-up";
 
@@ -17,6 +19,7 @@ type PendingConnectRequest = {
   readonly verifier: string;
   readonly mode: AccountConnectMode;
   readonly createdAt: number;
+  readonly device: ConnectDevice;
   readonly arm?: CopyExperimentArm;
   readonly controller: AbortController;
   readonly unsettled: Set<Promise<SignInAnswer | null>>;
@@ -26,7 +29,7 @@ type PendingConnectRequest = {
 type ExchangeAccount = Readonly<{ email: string | null; name: string | null }>;
 type ExchangeSuccess =
   | Readonly<{ status: "ok"; licenseKey: string; account: ExchangeAccount }>
-  | Readonly<{ status: "no_license"; account: ExchangeAccount }>;
+  | Readonly<{ status: "no_license"; account: ExchangeAccount; deviceToken?: string }>;
 
 export type ConnectErrorReason =
   | "expired"
@@ -36,7 +39,8 @@ export type ConnectErrorReason =
   | "invalid-code"
   | "rate-limited"
   | "unavailable"
-  | "unconfirmed";
+  | "unconfirmed"
+  | "device-revoked";
 
 export type ConnectOutcome =
   | Readonly<{
@@ -151,6 +155,7 @@ export class AccountConnectService {
       verifier,
       mode,
       createdAt: Date.now(),
+      device: currentConnectDevice(),
       ...(arm ? { arm } : {}),
       controller: new AbortController(),
       unsettled: new Set(),
@@ -170,14 +175,24 @@ export class AccountConnectService {
     return this.openUrl(await this.connectUrl(pending), ownerWindow);
   }
 
-  private async connectUrl(pending: PendingConnectRequest): Promise<string> {
-    const hash = await sha256HexFromBytes(new TextEncoder().encode(pending.verifier));
+  public async pendingUserCode(): Promise<string | null> {
+    const pending = this.activePending();
+    if (!pending) return null;
+    return formatConnectUserCode(await deriveConnectUserCode(await this.challengeFor(pending.verifier)));
+  }
+
+  private async challengeFor(verifier: string): Promise<string> {
+    const hash = await sha256HexFromBytes(new TextEncoder().encode(verifier));
     const digest = Uint8Array.from({ length: hash.length / 2 }, (_, index) =>
       Number.parseInt(hash.slice(index * 2, index * 2 + 2), 16));
-    const challenge = base64UrlEncode(digest);
+    return base64UrlEncode(digest);
+  }
+
+  private async connectUrl(pending: PendingConnectRequest): Promise<string> {
+    const challenge = await this.challengeFor(pending.verifier);
     const origin = new URL(API_BASE_URL).origin;
     const path = pending.mode === "sign-up" ? "/sign-up" : "/sign-in";
-    const redirect = `/plugin/connect?state=${pending.state}&challenge=${challenge}`;
+    const redirect = `/plugin/connect?state=${pending.state}&challenge=${challenge}&uc=1`;
     const url = `${origin}${path}?redirect_url=${encodeURIComponent(redirect)}`;
     if (!pending.arm) return url;
     return withExperimentArm(`${url}&utm_source=obsidian-plugin&utm_medium=modal`, pending.arm);
@@ -218,10 +233,10 @@ export class AccountConnectService {
 
   private savePending(): void {
     if (!this.pending) return;
-    const { state, verifier, mode, createdAt } = this.pending;
+    const { state, verifier, mode, createdAt, device } = this.pending;
     try {
       if (requireApiVersion("1.8.7")) {
-        this.plugin.app?.saveLocalStorage?.(PENDING_CONNECT_STORAGE_KEY, { state, verifier, mode, createdAt });
+        this.plugin.app?.saveLocalStorage?.(PENDING_CONNECT_STORAGE_KEY, { state, verifier, mode, createdAt, device });
       }
     } catch {
       // empty
@@ -244,7 +259,7 @@ export class AccountConnectService {
       return;
     }
     if (stored == null) return;
-    const value = stored as Partial<Pick<PendingConnectRequest, "state" | "verifier" | "mode" | "createdAt">>;
+    const value = stored as Partial<Pick<PendingConnectRequest, "state" | "verifier" | "mode" | "createdAt">> & { device?: unknown };
     if (typeof value !== "object"
       || typeof value.state !== "string" || !PKCE_TOKEN.test(value.state)
       || typeof value.verifier !== "string" || !PKCE_TOKEN.test(value.verifier)
@@ -259,6 +274,7 @@ export class AccountConnectService {
       verifier: value.verifier,
       mode: value.mode,
       createdAt: value.createdAt,
+      device: readConnectDevice(value.device) ?? currentConnectDevice(),
       controller: new AbortController(),
       unsettled: new Set(),
       unanswered: true,
@@ -273,7 +289,7 @@ export class AccountConnectService {
       return;
     }
     if (this.pollSlot || this.exchangeInProgress) return;
-    const answer = this.send(pending, "/auth/poll", { verifier: pending.verifier });
+    const answer = this.send(pending, "/auth/poll", { verifier: pending.verifier, device: pending.device });
     const slot = this.waitFor(answer, CONNECT_POLL_TIMEOUT_MS).then(() => undefined);
     this.pollSlot = slot;
     await slot;
@@ -283,7 +299,7 @@ export class AccountConnectService {
   private send(
     pending: PendingConnectRequest,
     path: "/auth/poll" | "/auth/exchange",
-    body: Record<string, string>,
+    body: Readonly<Record<string, unknown>>,
   ): Promise<SignInAnswer | null> {
     const answer = (async (): Promise<SignInAnswer | null> => {
       let received: SignInAnswer;
@@ -302,6 +318,10 @@ export class AccountConnectService {
         return null;
       }
       if (received.status >= 500) pending.unanswered = true;
+      if (received.status === 401 && this.readError(received.payload) === "device_revoked") {
+        this.deviceRevoked(pending);
+        return received;
+      }
       await this.acceptSuccess(pending, received).catch(() => undefined);
       return received;
     })();
@@ -316,6 +336,14 @@ export class AccountConnectService {
     if (!success || this.pending !== pending) return;
     const outcome = await this.complete(pending.state, success);
     if (!this.exchangeInProgress) this.present(outcome);
+  }
+
+  private deviceRevoked(pending: PendingConnectRequest): void {
+    if (this.pending !== pending) return;
+    const outcome: ConnectOutcome = { kind: "error", reason: "device-revoked" };
+    this.endPending();
+    this.completion = { state: pending.state, outcome: Promise.resolve(outcome) };
+    if (!this.exchangeInProgress) this.present(outcome, pending);
   }
 
   private waitFor<T>(promise: Promise<T>, ms: number): Promise<T | null> {
@@ -362,7 +390,7 @@ export class AccountConnectService {
       if (this.pollSlot) await this.pollSlot;
       if (this.pending !== pending) return await this.adoptCompletion();
 
-      const request = this.send(pending, "/auth/exchange", { code, verifier: pending.verifier });
+      const request = this.send(pending, "/auth/exchange", { code, verifier: pending.verifier, device: pending.device });
       const answer = await this.waitFor(request, CONNECT_EXCHANGE_TIMEOUT_MS);
       if (this.pending !== pending) return await this.adoptCompletion();
       if (!answer) {
@@ -404,7 +432,7 @@ export class AccountConnectService {
     this.endPending();
     const outcome = (success.status === "ok"
       ? this.completeSignIn(success.licenseKey, success.account)
-      : this.completeWithoutLicense(success.account))
+      : this.completeWithoutLicense(success.account, success.deviceToken))
       .catch((): ConnectOutcome => ({ kind: "error", reason: "unavailable" }));
     this.completion = { state, outcome };
     return outcome;
@@ -445,9 +473,9 @@ export class AccountConnectService {
     }
   }
 
-  private async completeWithoutLicense(account: ExchangeAccount): Promise<ConnectOutcome> {
+  private async completeWithoutLicense(account: ExchangeAccount, deviceToken = ""): Promise<ConnectOutcome> {
     const saved = await this.plugin.getSettingsManager().updateSettings({
-      licenseKey: "",
+      licenseKey: deviceToken,
       licenseValid: false,
       userEmail: account.email ?? "",
       userName: account.name ?? account.email ?? "",
@@ -488,15 +516,26 @@ export class AccountConnectService {
     if (!value || typeof value !== "object" || Array.isArray(value)) return null;
     const envelope = value as Record<string, unknown>;
     const account = this.readAccount(envelope.account);
+    const deviceToken = this.readCredential(envelope.device_token);
     if (envelope.status === "ok") {
-      const licenseKey = typeof envelope.license_key === "string" ? envelope.license_key.trim() : "";
+      const licenseKey = deviceToken || this.readCredential(envelope.license_key);
       if (!licenseKey) return null;
       return { status: "ok", licenseKey, account };
     }
     if (envelope.status === "no_license") {
-      return { status: "no_license", account };
+      return deviceToken ? { status: "no_license", account, deviceToken } : { status: "no_license", account };
     }
     return null;
+  }
+
+  private readCredential(value: unknown): string {
+    return typeof value === "string" ? value.trim() : "";
+  }
+
+  private readError(value: unknown): string | null {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+    const { error } = value as Record<string, unknown>;
+    return typeof error === "string" ? error : null;
   }
 
   private readAccount(value: unknown): ExchangeAccount {

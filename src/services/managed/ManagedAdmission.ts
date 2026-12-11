@@ -8,6 +8,7 @@ type Options = {
   transport: Pick<HostedTransportAdapter, "getCatalog" | "getAdmission"> & Partial<Pick<HostedTransportAdapter, "onAuthorizationRejected">>;
   licenseKey: () => string;
   now?: () => number;
+  onLicenseRejected?: () => void;
 };
 type Cache = { catalog: ManagedCapabilityCatalogContract; licenseKey: string; fetchedAt: number };
 type AdmissionCache = { admission: HostedLicenseAdmission; licenseKey: string; checkedAt: number };
@@ -74,8 +75,13 @@ export class ManagedAdmission {
       this.admissionCache = admission.outcome === "allowed"
         ? { admission, licenseKey, checkedAt: (this.options.now ?? Date.now)() }
         : null;
+      if ((admission.outcome === "license_rejected" || admission.deviceRejection) && !options.fresh) this.reportLicenseRejected();
     }
     return admission;
+  }
+
+  private reportLicenseRejected(): void {
+    try { this.options.onLicenseRejected?.(); } catch { /* empty */ }
   }
 
   async acquireLease(operation: ManagedOperation, signal?: AbortSignal): Promise<ManagedLease> {

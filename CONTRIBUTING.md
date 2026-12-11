@@ -17,12 +17,11 @@ extend `testing/fixtures/managed/` when a contract needs another fixture.
 ## Normal edit loop
 
 ```bash
-npm run check
-npm run test:related -- <changed src files>
+scripts/gate
 ```
 
-Run the loop once for the changed area, using the focused test command instead
-of the full suite. Add compiled integration only for bundle/composition
+`scripts/gate` runs `npm run check` and the tests related to the changed files;
+every commit runs it. Add compiled integration only for bundle/composition
 changes. Fixes merge source only: no per-fix version bumps, tags or publication.
 The no-model Trellis timer `systemsculpt-daily-release` owns the combined daily
 release. Its

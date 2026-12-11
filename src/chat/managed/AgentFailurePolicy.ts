@@ -13,3 +13,9 @@ export function isAgentBillingFailure(error: unknown): boolean {
       && AGENT_BILLING_FAILURE_CODES.has(failure.code)
     );
 }
+
+export function isAgentAuthorizationRejection(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const { status } = error as { status?: unknown };
+  return status === 401 || status === 403;
+}

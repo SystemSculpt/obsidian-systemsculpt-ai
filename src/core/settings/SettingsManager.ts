@@ -495,6 +495,11 @@ export class SettingsManager {
       validatedSettings.licenseValid = defaultSettings.licenseValid;
     }
 
+    if ("licenseSignOutReason" in validatedSettings
+      && validatedSettings.licenseSignOutReason !== "invalid" && validatedSettings.licenseSignOutReason !== "device") {
+      delete validatedSettings.licenseSignOutReason;
+    }
+
     if (typeof validatedSettings.autoTranscribeRecordings !== 'boolean') {
       validatedSettings.autoTranscribeRecordings = defaultSettings.autoTranscribeRecordings;
     }
@@ -811,8 +816,13 @@ export class SettingsManager {
     }
     const nextLicenseKey = typeof updatedSettings.licenseKey === "string"
       ? updatedSettings.licenseKey : DEFAULT_SETTINGS.licenseKey;
-    if (nextLicenseKey.trim() !== this.settings.licenseKey.trim()) {
+    const keyChanged = nextLicenseKey.trim() !== this.settings.licenseKey.trim();
+    if (keyChanged) {
       updatedSettings.phoneCapturesLinked = false;
+    }
+    const accountChanged = keyChanged || (updatedSettings.userEmail ?? "") !== (this.settings.userEmail ?? "");
+    if (accountChanged && newSettings.licenseSignOutReason === undefined) {
+      delete updatedSettings.licenseSignOutReason;
     }
     const incomingDirectories = Array.isArray(newSettings.knownChatsDirectories)
       ? newSettings.knownChatsDirectories

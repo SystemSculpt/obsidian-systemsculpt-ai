@@ -38,6 +38,28 @@ type AgentToolRendererOptions = Readonly<{
   untrackDisclosures: (target: HTMLElement) => void;
 }>;
 
+function isolateEllipsis(label: HTMLElement, at: number): void {
+  let offset = 0;
+  for (const node of Array.from(label.childNodes)) {
+    const length = node.textContent?.length ?? 0;
+    if (at >= offset + length) {
+      offset += length;
+      continue;
+    }
+    if (node.nodeType !== Node.TEXT_NODE || (node as Text).data[at - offset] !== "…") return;
+    const before = node as Text;
+    const ellipsis = before.splitText(at - offset);
+    const after = ellipsis.splitText(1);
+    const span = createSurfaceElement(label.ownerDocument, "span");
+    span.className = "systemsculpt-agent-tool-ellipsis";
+    span.textContent = "…";
+    ellipsis.replaceWith(span);
+    if (!after.data) after.remove();
+    if (!before.data) before.remove();
+    return;
+  }
+}
+
 export class AgentToolRenderer {
   private readonly toolApprovalPreviewHydrationStates = new WeakMap<HTMLElement, ToolApprovalPreviewHydrationState>();
   private readonly toolDetailHydrators = new WeakMap<HTMLElement, () => void>();
@@ -313,6 +335,9 @@ export class AgentToolRenderer {
           void this.options.onOpenArtifact({ id: target, path: target, title: basename, kind: "vault_file" });
         };
         label.appendText(displayLabel.slice(index + basename.length));
+      }
+      if (presentation.label.endsWith("…") && displayLabel.startsWith(presentation.label)) {
+        isolateEllipsis(label, presentation.label.length - 1);
       }
     }
     shell.toggleAttribute("hidden", Boolean(approvalRequired));

@@ -2,12 +2,29 @@ import type SystemSculptPlugin from "../main";
 import type { SystemSculptSettings } from "../types";
 import type { ManagedAdmission } from "./managed/ManagedAdmission";
 import type { ManagedLicenseRejectReason } from "./managed/ManagedAdmissionResponse";
+import { SIGNED_OUT_LICENSE_SETTINGS } from "../utils/licenseUtils";
 
 type LicenseRejectReason = ManagedLicenseRejectReason | "missing";
 export type LicenseValidationResult =
   | Readonly<{ outcome: "valid"; isValid: true }>
-  | Readonly<{ outcome: "rejected"; isValid: false; reason: LicenseRejectReason }>
+  | Readonly<{ outcome: "rejected"; isValid: false; reason: LicenseRejectReason; signedOut?: true }>
   | Readonly<{ outcome: "unavailable"; isValid: boolean }>;
+
+export type LicenseValidationOptions = Readonly<{
+  signal?: AbortSignal;
+  enteredKey?: boolean;
+  afterRefusal?: boolean;
+}>;
+
+const SIGNED_OUT: Readonly<Partial<SystemSculptSettings>> = Object.freeze({
+  ...SIGNED_OUT_LICENSE_SETTINGS,
+  licenseSignOutReason: "invalid",
+});
+
+const DEVICE_SIGNED_OUT: Readonly<Partial<SystemSculptSettings>> = Object.freeze({
+  ...SIGNED_OUT_LICENSE_SETTINGS,
+  licenseSignOutReason: "device",
+});
 
 type LicenseAdmission = Pick<ManagedAdmission, "checkLicense">;
 
@@ -23,7 +40,7 @@ export class LicenseService {
     return this.plugin.settings.licenseKey;
   }
 
-  public async validateLicenseDetailed(signal?: AbortSignal): Promise<LicenseValidationResult> {
+  public async validateLicenseDetailed(options: LicenseValidationOptions = {}): Promise<LicenseValidationResult> {
     const sequence = ++this.validationSequence;
     const licenseKey = this.licenseKey?.trim();
     if (!licenseKey) {
@@ -34,7 +51,7 @@ export class LicenseService {
     }
 
     try {
-      const admission = await this.admission().checkLicense(signal, { fresh: true });
+      const admission = await this.admission().checkLicense(options.signal, { fresh: true });
       if (sequence !== this.validationSequence || licenseKey !== this.licenseKey?.trim()) return this.unavailableResult();
       if (admission.outcome === "allowed") {
         if (!await this.applyValidationSettings(licenseKey, sequence, {
@@ -44,9 +61,18 @@ export class LicenseService {
         })) return this.unavailableResult();
         return { outcome: "valid", isValid: true };
       }
-      if (admission.outcome === "license_rejected" && admission.reason) {
-        if (!await this.applyValidationSettings(licenseKey, sequence, { licenseValid: false })) return this.unavailableResult();
-        return { outcome: "rejected", isValid: false, reason: admission.reason };
+      const reason = admission.reason ?? (admission.deviceRejection ? "invalid" : undefined);
+      if ((admission.outcome === "license_rejected" || admission.deviceRejection) && reason) {
+        const signedOut = options.enteredKey
+          ? null
+          : admission.deviceRejection ? DEVICE_SIGNED_OUT : reason === "invalid" ? SIGNED_OUT : null;
+        if (!signedOut && options.afterRefusal) return { outcome: "rejected", isValid: false, reason };
+        if (!await this.applyValidationSettings(licenseKey, sequence, signedOut ?? { licenseValid: false })) {
+          return this.unavailableResult();
+        }
+        return signedOut
+          ? { outcome: "rejected", isValid: false, reason, signedOut: true }
+          : { outcome: "rejected", isValid: false, reason };
       }
 
       const legacyProfile = admission.legacyProfile;
@@ -71,7 +97,7 @@ export class LicenseService {
   private async applyValidationSettings(
     licenseKey: string | undefined,
     sequence: number,
-    patch: Partial<SystemSculptSettings>,
+    patch: Readonly<Partial<SystemSculptSettings>>,
   ): Promise<boolean> {
     let applied = false;
     await this.plugin.getSettingsManager().updateSettings((current) => {

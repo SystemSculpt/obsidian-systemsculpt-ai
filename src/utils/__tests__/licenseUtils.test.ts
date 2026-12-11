@@ -1,7 +1,7 @@
 /**
  * @jest-environment jsdom
  */
-import { checkPremiumUserStatus } from "../licenseUtils";
+import { checkPremiumUserStatus, isDeviceToken } from "../licenseUtils";
 import { SystemSculptSettings } from "../../types";
 
 const createMockSettings = (overrides: Partial<SystemSculptSettings> = {}): SystemSculptSettings => ({
@@ -113,5 +113,17 @@ describe("licenseUtils", () => {
 
       expect(status.greeting).toBeUndefined();
     });
+  });
+});
+
+describe("isDeviceToken (TRL-507)", () => {
+  it("tells a per-device sign-in token from an account license key", () => {
+    expect(isDeviceToken(`sst_${"0a".repeat(32)}`)).toBe(true);
+    expect(isDeviceToken(` sst_${"f".repeat(64)} `)).toBe(true);
+    expect(isDeviceToken(`sst_${"F".repeat(64)}`)).toBe(false);
+    expect(isDeviceToken(`sst_${"a".repeat(63)}`)).toBe(false);
+    expect(isDeviceToken("skss-connected")).toBe(false);
+    expect(isDeviceToken("")).toBe(false);
+    expect(isDeviceToken(undefined)).toBe(false);
   });
 });
