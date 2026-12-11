@@ -21,7 +21,6 @@ function getObsidianElementFactory(ownerDocument: Document): ObsidianElementFact
     ?? null;
 }
 
-/** Creates an element in the supplied surface realm, including plain test documents. */
 export function createSurfaceElement<K extends keyof HTMLElementTagNameMap>(
   ownerDocument: Document,
   tagName: K,
@@ -34,7 +33,6 @@ export function createSurfaceElement<K extends keyof HTMLElementTagNameMap>(
   return nativeDocument.createElement(tagName);
 }
 
-/** Creates a fragment in the supplied surface realm. */
 export function createSurfaceFragment(ownerDocument: Document): DocumentFragment {
   const factory = getObsidianElementFactory(ownerDocument);
   if (typeof factory?.createFragment === "function") {
@@ -44,7 +42,6 @@ export function createSurfaceFragment(ownerDocument: Document): DocumentFragment
   return createDocumentFragment();
 }
 
-/** Creates an SVG element in the supplied surface realm without appending it. */
 export function createSurfaceSvgElement<K extends keyof SVGElementTagNameMap>(
   ownerDocument: Document,
   tagName: K,
@@ -53,23 +50,18 @@ export function createSurfaceSvgElement<K extends keyof SVGElementTagNameMap>(
   return createElementNS("http://www.w3.org/2000/svg", tagName);
 }
 
-/** Resolves DOM ownership from the mounted surface, including Obsidian popouts. */
 export function getSurfaceOwnerDocument(host: Node): Document {
   if (host.ownerDocument) return host.ownerDocument;
   if (host.nodeType === 9) return host as Document;
   throw new Error("UI surface host is not attached to a document.");
 }
 
-/** Resolves the Window that owns a mounted UI surface. */
 export function getSurfaceOwnerWindow(host: Node): Window {
   const ownerDocument = getSurfaceOwnerDocument(host);
   if (ownerDocument.defaultView) return ownerDocument.defaultView;
-  // Detached implementation-created documents occur in unit tests. Live
-  // Obsidian surface documents always have a defaultView.
   return window;
 }
 
-/** Captures one stable host/document/window tuple for a surface lifecycle. */
 export function resolveSurfaceDomContext(configuredHost?: HTMLElement): SurfaceDomContext {
   const activeDocument = typeof window !== "undefined" ? window.activeDocument : undefined;
   const host = configuredHost ?? activeDocument?.body ?? document.body;

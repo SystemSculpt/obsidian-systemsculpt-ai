@@ -100,7 +100,6 @@ describe("shared managed multipart uploads", () => {
       record, loadSource: async () => h.options.source, createRequest: jest.fn(), jobs, dispatch: new ManagedJobDispatch(recovery), recovery,
       signal: h.controller.signal, wait: h.options.wait, sourceChangedMessage: "changed",
     })).resolves.toMatchObject({ revision: 7, phase: "upload_completed" });
-    // The pending part keeps its recorded dispatch; only completion begins a new one.
     expect(recovery.beginDispatch).toHaveBeenCalledTimes(1);
     expect(recovery.beginDispatch).toHaveBeenCalledWith("transcription", "op-1", 5, expect.objectContaining({ operation: "complete" }));
     expect(recovery.acknowledgePart).toHaveBeenCalledWith("transcription", "op-1", 4, { partNumber: 2, etag: "etag-2" });
@@ -127,7 +126,6 @@ describe("ledger-backed upload recovery", () => {
   const etag = (partNumber: number) => `"${String(partNumber).repeat(8)}"`;
   const bytes = Uint8Array.from([0, 1, 2, 3, 4, 5]);
 
-  /** A plugin session: its own store over the shared vault files, as after a restart. */
   function session(files: Map<string, string>) {
     const store = new ManagedJobRecoveryStore(new MemoryRecoveryAdapter(files));
     const controller = new AbortController();
@@ -193,7 +191,6 @@ describe("ledger-backed upload recovery", () => {
     expect(interrupted).toMatchObject({ phase: "part_dispatching", jobId: "job-1", pendingDispatch: { partNumber: 1 } });
 
     const done = await second.run(interrupted);
-    // The unacknowledged part replays with its retained dispatch; the job is never created twice.
     expect(second.calls).toEqual(["part:job-1:1", "part:job-1:2", "complete:job-1:1,2"]);
     expect(done).toMatchObject({ phase: "upload_completed", completedParts: [{ partNumber: 1 }, { partNumber: 2 }] });
     await expect(second.store.read("transcription", "op-upload")).resolves.toMatchObject({ phase: "upload_completed" });

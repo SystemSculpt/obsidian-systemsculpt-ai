@@ -34,12 +34,6 @@ type LayerPatch = Partial<Omit<StudioImageBoardLayer, "id" | "kind">> & Record<s
 
 const DUPLICATE_OFFSET = 0.03;
 
-/**
- * The edit state of one image node while it is being edited in place: the
- * board, what is selected, and the active tool. Every change is committed to
- * the node config straight away, so Studio history, autosave, and undo see
- * each edit; a drag commits continuously and counts as one history entry.
- */
 export class StudioImageBoardSession {
   private current: StudioImageBoard;
   private selected: string | null = null;
@@ -95,16 +89,11 @@ export class StudioImageBoardSession {
     this.onChange();
   }
 
-  /**
-   * Adopts a config changed elsewhere, such as an undo or a synced edit.
-   * `typingId` is the caption being typed into, if there is one.
-   */
   sync(config: Record<string, StudioJsonValue>, typingId: string | null = null): void {
     const next = withoutEmptyCaptions(readStudioImageBoard(config), typingId);
     const drawing = studioImageBoardDrawingKey(next);
     this.current = next;
     if (drawing === this.drawing) {
-      // Only the render cache moved; nothing the editor shows has changed.
       return;
     }
     this.drawing = drawing;
@@ -128,7 +117,6 @@ export class StudioImageBoardSession {
     if (!target) {
       return;
     }
-    // Re-validating through the factory keeps a bad patch from ever persisting.
     const next = createStudioImageBoardLayer({ ...target, ...patch, id: target.id, kind: target.kind });
     this.commit(
       {
@@ -183,7 +171,6 @@ export class StudioImageBoardSession {
     this.commit({ ...this.current, crop: crop ? { ...crop } : null }, options);
   }
 
-  /** Puts the node image back at the bottom after it was deleted. */
   restoreBase(): void {
     if (studioImageBoardHasBase(this.current)) {
       return;
@@ -194,11 +181,6 @@ export class StudioImageBoardSession {
     });
   }
 
-  /**
-   * Records `asset` as the flattened picture of `drawn`, the board as it was
-   * when the picture was made, without adding history. A board edited since
-   * then keeps its edits and does not take the picture as its own.
-   */
   recordRender(drawn: StudioImageBoard, sourceAssetPath: string, asset: StudioAssetRef): void {
     this.current = readStudioImageBoard({
       [STUDIO_IMAGE_BOARD_CONFIG_KEY]: serializeStudioImageBoard(
@@ -215,7 +197,6 @@ export class StudioImageBoardSession {
     next: StudioImageBoard,
     options: StudioGraphNodeMutationOptions = { mode: "discrete" }
   ): void {
-    // Any edit invalidates the cached render.
     const value = serializeStudioImageBoard(studioImageBoardWithoutRender(next));
     this.current = readStudioImageBoard({ [STUDIO_IMAGE_BOARD_CONFIG_KEY]: value });
     this.drawing = studioImageBoardDrawingKey(this.current);
@@ -225,11 +206,6 @@ export class StudioImageBoardSession {
   }
 }
 
-/**
- * An empty caption is a layer only while it is being typed into. Undoing the
- * first words typed into a new caption brings one back with nobody typing;
- * it draws nothing and cannot be picked up, so it is left out.
- */
 function withoutEmptyCaptions(board: StudioImageBoard, typingId: string | null): StudioImageBoard {
   const layers = board.layers.filter(
     (layer) => layer.kind !== "text" || layer.id === typingId || layer.text.trim().length > 0

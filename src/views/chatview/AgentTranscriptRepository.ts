@@ -59,7 +59,7 @@ export type AgentTranscriptCommit = Readonly<{
   messageId: string;
 }>;
 
-/** @internal Tests match this error class. */
+/** @internal */
 export class AgentTranscriptConflictError extends Error {
   constructor(message: string) {
     super(message);
@@ -71,15 +71,10 @@ function cloneJson<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
 }
 
-/** A private, deeply frozen copy of one message a caller may still mutate. */
 function ownedMessage(message: ChatMessage): ChatMessage {
   return deepFreeze(cloneJson(message));
 }
 
-/**
- * Deeply frozen input can never change, so it is shared as-is; anything else
- * is copied once. Stored messages are then handed out without cloning.
- */
 function ownedMessages(messages: readonly ChatMessage[]): ChatMessage[] {
   return messages.map((message) => isDeeplyFrozen(message) ? message : ownedMessage(message));
 }
@@ -100,12 +95,6 @@ function normalizeProjectedServerTimestamps(message: ChatMessage): ChatMessage {
   };
 }
 
-// Key order is serialization noise, not identity: the locally committed user
-// message and its server-projected echo carry the same fields in different
-// insertion order, and an order-sensitive comparison would bump the
-// transcript version — and rebuild history rows — for every turn's echo.
-// Messages are compared one by one, by identity first, so shared unchanged
-// messages cost nothing and no whole-transcript string is ever built.
 function isSameProjectedMessage(left: ChatMessage, right: ChatMessage): boolean {
   return left === right || (
     left.message_id === right.message_id
@@ -116,7 +105,6 @@ function isSameProjectedMessage(left: ChatMessage, right: ChatMessage): boolean 
   );
 }
 
-/** What a saved chat keeps of a message: no part ids and no clocks. */
 function savedContent(message: ChatMessage): ChatMessage {
   return {
     ...message,
@@ -131,11 +119,6 @@ function savedContent(message: ChatMessage): ChatMessage {
   };
 }
 
-// A message loaded from its note has the reader's shape: part ids and part
-// timestamps the reader assigned, and `reasoning` and `tool_calls` rebuilt
-// from its parts. It never equals the projected message by value, so opening
-// a chat would rewrite its note. The projected message is the same history
-// when it reads back from a saved note as the loaded one did.
 function readsBackAs(projected: ChatMessage, loaded: ChatMessage): boolean {
   if (projected.message_id !== loaded.message_id) return false;
   const saved = ChatMarkdownSerializer.readBack([projected]);
@@ -143,11 +126,6 @@ function readsBackAs(projected: ChatMessage, loaded: ChatMessage): boolean {
     && sameJsonValue(savedContent(saved[0]), savedContent(loaded));
 }
 
-/**
- * How server history compares with the local transcript: the same by value,
- * the same once saved (a local message read from the note differs only in
- * the reader's shape), or changed.
- */
 function matchProjectedServerHistory(
   projected: readonly ChatMessage[],
   local: readonly ChatMessage[],
@@ -191,9 +169,6 @@ function canPreserveProjectedPartTimestamps(
   if (JSON.stringify(localSharedIds) !== JSON.stringify(incomingSharedIds)) return false;
   if (incomingSharedIds.length === 0) return localIds.length === 0 && incomingIds.length === 0;
 
-  // Preserving old clocks is safe only when every server-only part is a true
-  // suffix. An insertion between stable IDs needs the incoming chronology;
-  // otherwise its fresh timestamp would sort after the preserved suffix.
   let reachedIncomingSuffix = false;
   for (const id of incomingIds) {
     if (!localSet.has(id)) {
@@ -255,10 +230,6 @@ function preserveProjectedAssistantMetadata(
     return { ...part, timestamp: previous.timestamp };
   });
 
-  // A newly appended server part must follow every preserved historical part,
-  // even when a deterministic test clock or a restored clock would otherwise
-  // reuse an old timestamp. Existing stable identities retain their exact
-  // chronology; only the new suffix receives locally allocated positions.
   let lastPreservedIndex = -1;
   for (let index = preservedParts.length - 1; index >= 0; index -= 1) {
     const part = preservedParts[index];
@@ -318,22 +289,8 @@ function mergeToolCalls(previous: readonly ToolCall[] = [], incoming: readonly T
   return calls.size > 0 ? [...calls.values()] : undefined;
 }
 
-/**
- * Sole owner of durable chat messages. Every accepted mutation completes its
- * vault write before exposing the next snapshot, eliminating DOM/state/rollback
- * ownership races from the former monolithic workspace stack.
- *
- * Stored messages are deeply frozen and shared by reference: snapshots and
- * accessors never clone, and each mutation replaces only the messages it
- * changes.
- */
 export class AgentTranscriptRepository {
   private chatId = "";
-  /**
-   * The folder the transcript was loaded from or created in. Saves return to
-   * that file even if the chats folder setting changes while the chat is
-   * open; otherwise the chat would fork into a second file.
-   */
   private chatDirectory: string | undefined;
   private title = "New chat";
   private version = 0;
@@ -352,7 +309,6 @@ export class AgentTranscriptRepository {
 
   private readonly saveOptionsProviders = new Map<object, () => AgentTranscriptSaveOptions>();
 
-  /** Attached panes supply metadata; the last departure leaves an owned snapshot. */
   public bindSaveOptions(owner: object, provider: () => AgentTranscriptSaveOptions): () => void {
     this.saveOptionsProviders.set(owner, provider);
     this.getSaveOptions = provider;
@@ -376,7 +332,6 @@ export class AgentTranscriptRepository {
     });
   }
 
-  /** The vault path of `chatId`'s transcript when it is the one held here. */
   public chatPath(chatId: string): string | null {
     return chatId && chatId === this.chatId && this.chatDirectory !== undefined
       ? `${this.chatDirectory}/${chatId}.md`
@@ -405,13 +360,6 @@ export class AgentTranscriptRepository {
       this.chatDirectory = loaded.chatDirectory;
       this.title = loaded.title || "New chat";
       this.version = loaded.version || 0;
-      // Saved messages are a presentation cache until the server session has
-      // hydrated. Never invent a terminal tool outcome from cached execution
-      // state because the authoritative session may already have completed it.
-      // A freshly parsed transcript belongs to this repository alone. Tool
-      // results are held in their saved, bounded form: a chat saved before
-      // results were bounded then matches the server's history, so opening it
-      // leaves the note alone, and its next save stores the bounded form.
       this.messages = deepFreeze((loaded.messages || []).map(withDurableToolResults));
       this.agentConversationId = parseAgentConversationId(loaded.agentConversationId);
       this.savedOptions = {
@@ -488,8 +436,6 @@ export class AgentTranscriptRepository {
     return this.serializeForGeneration(generation, async () => {
       const incoming = ownedMessage(message);
       const next = this.nextAssistantMessages(incoming);
-      // Terminal reconciliation normally stored this response already; the
-      // commit is still announced because the response is durable.
       if (next) await this.persist(next, false, generation);
       const snapshot = this.snapshot();
       this.emitCommit({ snapshot, role: "assistant", messageId: incoming.message_id });
@@ -497,7 +443,6 @@ export class AgentTranscriptRepository {
     });
   }
 
-  /** Adds the plugin-local report identity to a failed submitted turn. */
   public persistFailedReceipt(input: Readonly<{
     turnId: string;
     reportId: string;
@@ -594,20 +539,10 @@ export class AgentTranscriptRepository {
         }
         return message;
       });
-      // Only the wrappers built above are new; everything they reference is
-      // already frozen, so this freezes just those layers.
       const next = preserveContentFreeLocalFailedReceipts(projected, this.messages)
         .map(deepFreeze);
-      // The agent session derives assistant part/tool timestamps from the
-      // local observation clock. They preserve ordering but are not a server
-      // history revision, so a reconnect must not rewrite an otherwise
-      // identical transcript. Array order and every other field remain part
-      // of the durable equality check.
       const match = matchProjectedServerHistory(next, this.messages);
       if (match === "saved") {
-        // The note already holds this history, so it is not rewritten. The
-        // server's form is held from here on, so later comparisons take the
-        // fast path instead of reading every message back again.
         this.messages = Object.freeze(next);
       }
       const previousConversationId = this.agentConversationId;
@@ -667,7 +602,6 @@ export class AgentTranscriptRepository {
     return [...this.messages.slice(0, actualIndex), message];
   }
 
-  /** The transcript with `incoming` merged in, or null when nothing would change. */
   private nextAssistantMessages(incoming: ChatMessage): ChatMessage[] | null {
     if (incoming.role !== "assistant") {
       throw new Error("Agent transcript accepts only assistant messages through assistant persistence.");
@@ -769,7 +703,7 @@ export class AgentTranscriptRepository {
   private emitCommit(commit: AgentTranscriptCommit): void {
     for (const listener of this.commitListeners) {
       try { listener(commit); }
-      catch { /* A UI observer cannot roll back a completed vault write. */ }
+      catch { /* empty */ }
     }
   }
 

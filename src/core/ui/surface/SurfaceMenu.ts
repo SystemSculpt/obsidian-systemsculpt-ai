@@ -3,7 +3,6 @@ import type { Menu } from "obsidian";
 const isEscapeKeydown = (event: Event | undefined): boolean =>
   event?.type === "keydown" && (event as KeyboardEvent).key === "Escape";
 
-/** Escape dismisses only this menu. Dispose from its owner's sole onHide callback. */
 export function containMenuEscape(menu: Menu, ownerDocument: Document): () => void {
   const ownerWindow = ownerDocument.defaultView ?? window;
   const ownerEvents: { event?: Event } = ownerWindow;
@@ -16,14 +15,8 @@ export function containMenuEscape(menu: Menu, ownerDocument: Document): () => vo
     event.stopPropagation();
     menu.hide();
   };
-  // The host's bubbling Escape handler otherwise switches to the last note
-  // after its menu scope hides the menu without consuming the event.
   ownerDocument.addEventListener("keydown", onKeydown, true);
-  // Menu.onHide replaces its callback; the owner composes cleanup with focus.
   return () => {
-    // Obsidian's keymap hides the menu on Escape before this listener runs (for
-    // a pop-out, while handling a copy it sends to the main window), so onHide
-    // disposes mid-keypress. Keep the listener only until that keypress ends.
     if (isEscapeKeydown(ownerEvents.event) || isEscapeKeydown(mainEvents.event)) {
       ownerWindow.setTimeout(release, 0);
       return;
@@ -32,10 +25,6 @@ export function containMenuEscape(menu: Menu, ownerDocument: Document): () => vo
   };
 }
 
-/**
- * Focuses `target()` once Obsidian has finished hiding a menu, unless
- * something else, such as a newly started chat, has taken focus meanwhile.
- */
 export function returnFocusAfterMenu(host: HTMLElement, target: () => HTMLElement | null | undefined): void {
   const ownerDocument = host.ownerDocument;
   const before = ownerDocument.activeElement;

@@ -1,13 +1,4 @@
-/**
- * @jest-environment jsdom
- *
- * Exercise account connection through the exact production bundle and its
- * onload composition. Only host network, browser handoff, and storage edges
- * are mocked; no deep link or manual exchange completes these sign-ins.
- * A fresh signed-out vault opens with no dialog; sign-in starts from an
- * explicit plan gate and finishes in that same modal.
- * Run `npm run build` first.
- */
+/** @jest-environment jsdom */
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -47,8 +38,6 @@ describe("account connection in the built bundle", () => {
   let connectCallback: Parameters<SystemSculptPlugin["registerObsidianProtocolHandler"]>[1] | undefined;
   const request = jest.mocked(requestUrl);
   const hostVersionCheck = jest.mocked(requireApiVersion).getMockImplementation()!;
-  // The shared jsdom Headers shim has get/set but lacks this browser API,
-  // which the real PlatformRequestClient uses to normalize host responses.
   const originalHas = Object.getOwnPropertyDescriptor(Headers.prototype, "has");
 
   beforeAll(() => {
@@ -99,18 +88,14 @@ describe("account connection in the built bundle", () => {
     plugin = new PluginClass(new App(), manifest);
     const registeredProtocols = jest.spyOn(plugin!, "registerObsidianProtocolHandler");
     const startupIdentity = captureStartupIdentity();
-    // Use the host Component lifecycle so registered cleanup runs on unload.
-    // Advancing the clock also settles onload's critical/deferred/layout work.
     plugin!.load();
     await jest.advanceTimersByTimeAsync(1_500);
     expectProductionStartupIdentity(startupIdentity, manifest.version);
     connectCallback = registeredProtocols.mock.calls.find(([action]) => action === "systemsculpt-connect")?.[1];
     expect(typeof connectCallback).toBe("function");
-    // A fresh signed-out install is usable with nothing opened for it.
     await jest.advanceTimersByTimeAsync(10_000);
     expect(document.querySelector(".ss-upgrade-plan-modal")).toBeNull();
     expect(document.querySelectorAll("[role='dialog']")).toHaveLength(0);
-    // Startup release metadata is unrelated to the sign-in requests below.
     request.mockClear();
   });
 
@@ -155,7 +140,6 @@ describe("account connection in the built bundle", () => {
     return connect;
   }
 
-  /** The plan-less account continues to the plan choice in the modal that started sign-in. */
   function expectSignedInPlanChoice(): void {
     expect(document.querySelectorAll("[role='dialog']")).toHaveLength(1);
     const modals = document.querySelectorAll(".ss-upgrade-plan-modal");
@@ -173,7 +157,6 @@ describe("account connection in the built bundle", () => {
     await jest.advanceTimersByTimeAsync(0);
     await (plugin as any).unloadPromise;
     const app = new App();
-    // Device-local storage arrived after this suite's minimum-version host.
     jest.mocked(requireApiVersion).mockReturnValue(true);
     const key = "systemsculpt-ai:pending-account-connect-v1";
     let stored: unknown = { state: "s".repeat(43), verifier: "v".repeat(43), mode: "sign-in", createdAt: Date.now() };
@@ -187,7 +170,6 @@ describe("account connection in the built bundle", () => {
     plugin!.load();
     await jest.advanceTimersByTimeAsync(1_500);
     expectProductionStartupIdentity(identity, manifest.version);
-    // Neither a settings visit nor a getter call should be needed for recovery.
     expect((plugin as any).accountConnectService).not.toBeNull();
     const pollRequests = () => request.mock.calls.filter(([input]) =>
       (typeof input === "string" ? input : input.url) === POLL_URL);
@@ -227,7 +209,6 @@ describe("account connection in the built bundle", () => {
       licenseKey: "",
       licenseValid: false,
     });
-    // A delayed browser callback must preserve the actual no-plan outcome.
     connectCallback!({
       action: "systemsculpt-connect",
       state: connect.searchParams.get("state")!,
@@ -261,8 +242,6 @@ describe("account connection in the built bundle", () => {
     await jest.advanceTimersByTimeAsync(30_000);
     expect(request).toHaveBeenCalledTimes(1);
 
-    // Failed persistence still leaves the email in the settings draft. A late
-    // browser callback must adopt the failed completion, not infer success.
     expect(plugin!.settings.userEmail).toBe(CONNECTED_ACCOUNT.account.email);
     connectCallback!({
       action: "systemsculpt-connect",

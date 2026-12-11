@@ -40,7 +40,6 @@ interface SurfaceComboboxCommitContext<T> {
 }
 
 export interface SurfaceComboboxOptions<T> {
-  /** A text field, or a multi-line message box whose adapter drives the query. */
   input: HTMLInputElement | HTMLTextAreaElement;
   listbox: HTMLElement;
   getItemKey: (item: T) => string;
@@ -86,15 +85,6 @@ type CollectionSnapshot = {
 
 let nextComboboxId = 0;
 
-/**
- * Headless combobox state and interaction interface.
- *
- * Feature adapters retain complete control over markup and presentation while
- * this class owns the easy-to-drift behavior: stable relationships, filtering,
- * active option state, keyboard and pointer navigation, focus, scrolling, and
- * teardown. Both elements must belong to the same Obsidian document so popout
- * windows never fall back to the plugin's primary browser realm.
- */
 export class SurfaceCombobox<T> {
   public readonly input: HTMLInputElement | HTMLTextAreaElement;
   public readonly listbox: HTMLElement;
@@ -132,7 +122,6 @@ export class SurfaceCombobox<T> {
     }
 
     if (!this.open) return;
-    // Modified vertical arrows belong to the host/view, not option navigation.
     if (event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) return;
 
     if ((this.options.focusMode ?? "input") === "options") {
@@ -256,7 +245,6 @@ export class SurfaceCombobox<T> {
     }
   }
 
-  /** Re-renders feature markup while preserving the active item by stable key. */
   public refresh(): void {
     this.assertAlive();
     const activeKey = this.getActiveItemKey();
@@ -270,13 +258,11 @@ export class SurfaceCombobox<T> {
     this.renderFilteredItems();
   }
 
-  /** Recomputes only active/selected semantics against already-rendered options. */
   public refreshSelection(): void {
     this.assertAlive();
     this.syncOptionStates();
   }
 
-  /** Renders a feature-owned loading/error placeholder without leaking option state. */
   public showState(
     render: (listbox: HTMLElement) => void,
     state: SurfaceComboboxStateOptions = {},

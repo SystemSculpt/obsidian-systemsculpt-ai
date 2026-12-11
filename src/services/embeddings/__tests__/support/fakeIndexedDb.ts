@@ -1,27 +1,7 @@
-/**
- * Minimal in-memory IndexedDB for embeddings storage tests.
- *
- * Covers the surface EmbeddingsStorage uses: versioned open with upgrade,
- * in-line and out-of-line keys, nested-keyPath indexes, get/getAll/getAllKeys
- * with ranges and counts, put/delete/clear/count, and value/key cursors
- * (including "nextunique"), and connection lifecycle. Opens and deletes of one
- * database run one at a time, as in browsers: a later request waits, without
- * its own blocked event, behind an earlier one. A versioned open or a delete
- * sends versionchange to every other open connection and reports blocked,
- * then waits, while any of them stays open. Transactions run strictly one after another and
- * every request settles on a microtask, so tests stay deterministic under
- * fake timers. Values are structured-cloned on the way in and out, which
- * catches callers that accidentally alias stored records.
- */
 
 type Key = string | number;
 type Row = { key: Key; value: unknown };
 
-/**
- * Structured clone for the value shapes the embeddings store persists. Jest's
- * sandbox has its own typed-array constructors, and the host structuredClone
- * would hand back arrays from another realm that fail `instanceof` checks.
- */
 function clone<T>(value: T): T {
   if (value instanceof Float32Array) return new Float32Array(value) as T;
   if (ArrayBuffer.isView(value)) return (value as unknown as { slice(): T }).slice();
@@ -379,7 +359,6 @@ class FakeTransaction {
         this.pump();
         return;
       }
-      // Give request callbacks one more turn to enqueue follow-up work.
       queueMicrotask(() => {
         if (this.finished) return;
         if (this.pending.length > 0) {
@@ -438,9 +417,7 @@ export class FakeIndexedDbFactory {
   private readonly queue: FakeTransaction[] = [];
   private active: FakeTransaction | null = null;
   private readonly connections = new Map<string, Set<FakeDatabase>>();
-  /** Upgrades and deletes waiting for other connections to close. */
   private readonly waiting: Array<{ name: string; proceed: () => void }> = [];
-  /** Per-database open/delete requests; the first one runs, the rest wait. */
   private readonly requestQueues = new Map<string, Array<(done: () => void) => void>>();
 
   private enqueueRequest(name: string, run: (done: () => void) => void): void {
@@ -513,7 +490,6 @@ export class FakeIndexedDbFactory {
     return request;
   }
 
-  /** Open connections to one database, for assertions. */
   openConnections(name: string): Set<FakeDatabase> {
     let open = this.connections.get(name);
     if (!open) {
@@ -566,13 +542,11 @@ export class FakeIndexedDbFactory {
     next.start();
   }
 
-  /** Every stored value in one store, for assertions. */
   rows(dbName: string, storeName: string): Map<Key, unknown> {
     return this.databases.get(dbName)?.stores.get(storeName)?.rows ?? new Map();
   }
 }
 
-/** Install the fake as the global IndexedDB for one test; returns the factory and a restore hook. */
 export function installFakeIndexedDb(): { factory: FakeIndexedDbFactory; restore: () => void } {
   const g = globalThis as Record<string, unknown>;
   const previous = { indexedDB: g.indexedDB, IDBKeyRange: g.IDBKeyRange };

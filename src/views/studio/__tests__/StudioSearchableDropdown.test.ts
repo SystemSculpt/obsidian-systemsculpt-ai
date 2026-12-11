@@ -373,11 +373,6 @@ describe("renderStudioSearchableDropdown", () => {
   });
 
   it("keeps the list usable when positioned during the async loading state", async () => {
-    // Regression: the first positioning pass runs while the list still shows
-    // the empty "Loading options..." state. The old math derived the panel
-    // chrome from that empty measurement and wrote a near-zero list
-    // max-height that every later re-measure inherited - the dropdown
-    // opened a few pixels tall with no visible options.
     const host = document.createElement("div");
     document.body.appendChild(host);
 

@@ -9,7 +9,6 @@ describe("captureNoteInsertionTarget", () => {
     let to = { line: 2, ch: 4 };
     let selection = "";
     return {
-      // The rest of Obsidian's Editor surface; validation reads only the selection.
       getDoc: jest.fn(), refresh: jest.fn(), getValue: jest.fn(), setValue: jest.fn(), getLine: jest.fn(),
       setLine: jest.fn(), lineCount: jest.fn(), lastLine: jest.fn(), somethingSelected: jest.fn(), getRange: jest.fn(),
       replaceRange: jest.fn(), listSelections: jest.fn(), setCursor: jest.fn(), setSelection: jest.fn(),

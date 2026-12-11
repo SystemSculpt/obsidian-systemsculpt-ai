@@ -7,11 +7,6 @@ import type { SupportDiagnosticEvent } from "../../utils/PluginLogger";
 import type { DriverDiagnostics } from "./diagnostics";
 import { knownSemanticTargets, resolveTarget } from "./locators";
 
-/**
- * What every driver action shares: its context, its error type, cancellation,
- * and the DOM primitives (target lookup, synthesized pointer input, native
- * value setting) that each area's handlers build on.
- */
 
 export interface ActionContext {
   app: App;
@@ -29,7 +24,6 @@ type DriverActionHandler = (
   params: Record<string, unknown>,
 ) => unknown;
 
-/** One area's actions, keyed by the action name a scenario sends. */
 export type DriverActionHandlers = Readonly<Record<string, DriverActionHandler>>;
 
 export class DriverActionError extends Error {}
@@ -61,7 +55,6 @@ export interface DevelopmentChatView {
     pendingDeliveries?: ReadonlyMap<string, unknown>;
   }>;
   chatId: string;
-  /** The hosted chat's vault-change mode, shown and changed in the run line. */
   approvalMode: string;
   containerEl: HTMLElement;
   messages: readonly Readonly<ChatMessage>[];

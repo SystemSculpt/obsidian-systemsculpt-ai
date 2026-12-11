@@ -3,7 +3,6 @@
 import { App, TFile, TFolder } from "obsidian";
 import { DirectoryManager } from "../DirectoryManager";
 
-// The two retired keys hold the values an older version saved.
 const settings = () => ({
   chatsDirectory: "SystemSculpt/Chats",
   savedChatsDirectory: "SystemSculpt/Saved Chats",
@@ -131,8 +130,6 @@ describe("DirectoryManager", () => {
   });
 
   it("ensures folders that exist on disk before the vault tree resolves them (#326)", async () => {
-    // Obsidian rejects createFolder for any path already on disk, even while
-    // getAbstractFileByPath still returns null during onload.
     (app.vault.createFolder as jest.Mock).mockRejectedValue(new Error("Folder already exists."));
     (app.vault.adapter.exists as jest.Mock).mockResolvedValue(true);
     (app.vault.adapter.stat as jest.Mock).mockResolvedValue({ type: "folder", ctime: 0, mtime: 0, size: 0 });
@@ -240,7 +237,6 @@ describe("DirectoryManager", () => {
   });
 
   it("reports folders the adapter confirms on disk as healthy, and a file as an issue", async () => {
-    // Ensuring a write accepts these folders, so Verify must not flag them (#416).
     const onDisk = new Set(["SystemSculpt/Chats", "SystemSculpt/Recordings"]);
     (app.vault.adapter.exists as jest.Mock).mockImplementation(async (path: string) =>
       onDisk.has(path) || path === "SystemSculpt/Extractions");

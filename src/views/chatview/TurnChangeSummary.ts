@@ -15,7 +15,6 @@ function nativePath(part: AgentToolPart, path: string): ReturnType<typeof native
   return nativeToolPath(path, workingDirectory, vaultRoot, vaultRootAlias, homeDirectory);
 }
 
-/** A summary is a receipt, never a prediction from an approval or a failed input. */
 export function presentTurnChanges(parts: readonly AgentToolPart[]): readonly TurnChange[] {
   const changes = new Map<string, TurnChange>();
   for (const part of parts) {
@@ -24,11 +23,9 @@ export function presentTurnChanges(parts: readonly AgentToolPart[]): readonly Tu
     const output = record(part.output?.data);
     const add = (path: string, meta?: string, label = name(path), deleted = false) => {
       const target = part.native ? nativePath(part, path) : { displayPath: path, vaultPath: path };
-      // External native changes aren't links into the user's vault.
       if (!target.vaultPath) return;
       changes.set(target.vaultPath, { path: target.vaultPath, label, ...(meta ? { meta } : {}), ...(deleted ? { deleted: true } : {}) });
     };
-    // A note made or changed earlier in the turn and then moved is one note: it is listed once, where it ended up.
     const move = (source: string, destination: string, label: string) => {
       const from = part.native ? nativePath(part, source).vaultPath : source;
       const earlier = from ? changes.get(from) : undefined;

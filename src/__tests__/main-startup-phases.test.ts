@@ -77,7 +77,6 @@ describe("SystemSculptPlugin startup phases", () => {
     expect(addRibbon).toHaveBeenCalledTimes(7);
     expect((plugin as any).viewManager).toBeDefined();
     const initialize = jest.spyOn((plugin as any).viewManager, "initialize");
-    // The normal manager entry point still initializes views after bootstrap.
     plugin.getViewManager();
     expect(initialize).toHaveBeenCalledTimes(1);
     expect(addRibbon).toHaveBeenCalledTimes(7);
@@ -250,7 +249,6 @@ describe("SystemSculptPlugin startup phases", () => {
     expect(start).not.toHaveBeenCalled();
     expect((app.vault.adapter as any).exists).not.toHaveBeenCalled();
 
-    // The first diagnostics write starts the archive before appending.
     const gate = (plugin.storage as any).diagnosticsWriteGate as () => Promise<void>;
     await gate();
     expect(start).toHaveBeenCalledTimes(1);

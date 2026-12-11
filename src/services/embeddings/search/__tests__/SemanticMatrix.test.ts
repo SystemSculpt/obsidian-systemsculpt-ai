@@ -87,7 +87,6 @@ describe("SemanticMatrix", () => {
       const isEligible = jest.fn((path: string) => path !== "Excluded.md");
 
       const search = matrix.search([unit(1, 0)], 3, isEligible, { rowsPerSlice: 2, minScore: 0 });
-      // Between slices: the excluded note goes away and a strong match reuses its slot.
       matrix.removePath("Excluded.md");
       matrix.upsertPath("Fresh.md", [{ chunkId: 0, vector: unit(1, 0) }]);
       await jest.runAllTimersAsync();

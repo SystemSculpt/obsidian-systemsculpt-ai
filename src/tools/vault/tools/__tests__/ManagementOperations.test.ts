@@ -6,7 +6,6 @@ import { ManagementOperations } from "../ManagementOperations";
 import { normalizeLocalToolOutcome } from "../../../../services/SystemSculptService";
 import { safeOutboundVaultToolResult } from "../../../../chat/managed/WireConversation";
 
-// Mock utils
 jest.mock("../../utils", () => ({
   getFilesFromFolder: jest.fn((folder) => {
     return folder.children?.filter((c: any) => c instanceof TFile) || [];
@@ -21,13 +20,11 @@ jest.mock("../../utils", () => ({
   ),
 }));
 
-// Mock workspaceUtils
 const mockOpenFileInMainWorkspace = jest.fn();
 jest.mock("../../../../utils/workspaceUtils", () => ({
   openFileInMainWorkspace: (...args: any[]) => mockOpenFileInMainWorkspace(...args),
 }));
 
-// Mock DocumentContextManager
 const mockDocumentContextManager = {
   pinVaultFiles: jest.fn(),
   pinVaultFile: jest.fn(),
@@ -38,7 +35,6 @@ jest.mock("../../../../services/DocumentContextManager", () => ({
   },
 }));
 
-// Mock constants
 jest.mock("../../constants", () => ({
   FILESYSTEM_LIMITS: {
     MAX_FILES_PER_REQUEST: 10,
@@ -74,7 +70,6 @@ describe("ManagementOperations", () => {
 
     app = new App();
 
-    // Set up workspace mocks
     (app.workspace.getLeavesOfType as jest.Mock).mockReturnValue([mockLeaf]);
     Object.defineProperty(app.workspace, "activeLeaf", {
       get: () => mockLeaf,
@@ -86,7 +81,6 @@ describe("ManagementOperations", () => {
       settings: {},
     };
 
-    // Default mock behaviors
     mockOpenFileInMainWorkspace.mockResolvedValue({
       leaf: { view: {} },
       action: "created_split",
@@ -515,20 +509,17 @@ describe("ManagementOperations", () => {
       });
 
       it("enforces per-request file limit", async () => {
-        // Create 12 individual files (more than the limit of 10)
         const paths = Array(12).fill(null).map((_, i) => `file${i}.md`);
 
-        // Mock all files to exist
         (app.vault.getAbstractFileByPath as jest.Mock).mockImplementation((path: string) => {
           return new TFile({ path });
         });
 
         const result = await mgmtOps.manageContext({
           action: "add",
-          paths: paths.slice(0, 10), // Pass 10 paths (at the limit)
+          paths: paths.slice(0, 10),
         });
 
-        // First 10 should succeed
         const successCount = result.results.filter(r => r.success).length;
         expect(successCount).toBe(10);
       });

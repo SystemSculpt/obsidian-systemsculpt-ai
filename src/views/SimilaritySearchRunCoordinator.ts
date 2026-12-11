@@ -23,11 +23,6 @@ function isAbortError(error: unknown): boolean {
   return Boolean(error && typeof error === "object" && (error as { name?: unknown }).name === "AbortError");
 }
 
-/**
- * Owns the lifecycle of Similar Notes work. Views describe a typed source and
- * render results; this coordinator owns visibility deferral, timers,
- * cancellation, stale-run fencing, and terminal settlement.
- */
 export class SimilaritySearchRunCoordinator {
   private generation = 0;
   private active: Readonly<{

@@ -80,7 +80,6 @@ describe("chatExport", () => {
 
       expect(result.includeMetadata).toBe(false);
       expect(result.includeImages).toBe(false);
-      // Other values should remain from base
       expect(result.includeContextFiles).toBe(true);
     });
 
@@ -161,7 +160,6 @@ describe("chatExport", () => {
 
       expect(result.includeImages).toBe(false);
       expect(result.includeReasoning).toBe(false);
-      // Remaining defaults
       expect(result.includeMetadata).toBe(true);
       expect(result.includeContextFiles).toBe(true);
     });

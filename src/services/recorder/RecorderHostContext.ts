@@ -1,10 +1,3 @@
-/**
- * The browser realm that owns one recording lifecycle.
- *
- * Obsidian popouts have distinct Window, Document, Navigator, media, timer,
- * and page-lifecycle objects. Resolve this once when recording starts, then
- * pass it through every recorder layer instead of consulting globals again.
- */
 export interface RecorderHostContext {
   host: HTMLElement;
   hostDocument: Document;

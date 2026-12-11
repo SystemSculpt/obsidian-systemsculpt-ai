@@ -437,9 +437,6 @@ describe("lifecycle snapshot pipeline", () => {
     logger.dispose();
   });
 
-  // SHA-256 pins the exact real store.save bytes from pre-change main 36ea21cb,
-  // not a newly approved serialization. Dense/mixed cases pin both eviction
-  // counters and their arrival order, including byte pressure that later eases.
   it.each([
     ["sparse", 500, () => false, "a2f49dc1e5cdb70e97107b305d408327f327dec144e6d764d7a6745043e33951"],
     ["dense", 256, () => true, "aa5d0c4ccf08be48be0868625b8700b89ca274531e798e25e57fe2aeaee81a1c"],

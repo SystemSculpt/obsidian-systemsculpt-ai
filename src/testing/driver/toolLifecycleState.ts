@@ -2,13 +2,7 @@ import type { App } from "obsidian";
 import type { SupportDiagnosticEvent } from "../../utils/PluginLogger";
 import { sha256HexFromBytesPortable } from "../../utils/sha256";
 
-/** Shared capture records and DOM identity primitives for live tool-lifecycle evidence. */
 
-/**
- * Tool lifecycle capture for the chat. A capture watches the live chat DOM
- * from the moment it begins; the assertions then prove each tool's states,
- * its result delivery and the continuation that follows it.
- */
 
 export function continuationContentMetadata(text: string): Readonly<{
   characters: number;
@@ -57,13 +51,7 @@ export interface ToolVisualTransition {
   mutationBatch: number;
   observedAtMs: number;
   observedSequence: number;
-  /** Terminal, icon-consistent, AND the whole surface is quiet. */
   settled: boolean;
-  /**
-   * Terminal and icon-consistent for this row alone. A later
-   * sequential tool legitimately re-busies the shared tail status while it
-   * executes, which must not retroactively unsettle an already-terminal row.
-   */
   rowSettled: boolean;
 }
 

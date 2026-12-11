@@ -8,10 +8,8 @@ export class LicenseManager {
   private plugin: SystemSculptPlugin;
   private pendingValidation: Promise<void> | null = null;
   private recheck: Readonly<{ licenseKey: string; startedAt: number; done: Promise<void> }> | null = null;
-  /** Checks of a key typed into Account settings still running. */
   private enteredKeyChecks = 0;
-  private static readonly VALIDATION_INTERVAL = 24 * 60 * 60 * 1000; // 24 hours
-  /** Refused requests for the same key within this window share one re-check. */
+  private static readonly VALIDATION_INTERVAL = 24 * 60 * 60 * 1000;
   private static readonly RECHECK_INTERVAL = 60 * 1000;
 
   constructor(plugin: SystemSculptPlugin, _app: App) {
@@ -20,19 +18,15 @@ export class LicenseManager {
 
   async initializeLicense(): Promise<void> {
     const licenseKey = this.plugin.settings.licenseKey?.trim();
-    const previousLicenseValidState = this.plugin.settings.licenseValid; // Cache state before validation
+    const previousLicenseValidState = this.plugin.settings.licenseValid;
 
     if (!licenseKey) {
-      // If there's no key, the license cannot be valid.
-      // Only update and notify if it was previously considered valid or was undefined.
       if (previousLicenseValidState === true) {
         await this.plugin.getSettingsManager().updateSettings({ licenseValid: false });
         new Notice("License key is empty. Premium features disabled.", 5000);
       } else if (typeof previousLicenseValidState === 'undefined') {
-        // Handles fresh installs or scenarios where the setting might not exist yet
         await this.plugin.getSettingsManager().updateSettings({ licenseValid: false });
       }
-      // If previousLicenseValidState was already false, no action needed.
       return;
     }
 
@@ -45,7 +39,6 @@ export class LicenseManager {
       return;
     }
 
-    // Run the heavy validation work asynchronously so startup can complete.
     this.scheduleDeferredValidation(previousLicenseValidState === true);
   }
 
@@ -65,14 +58,6 @@ export class LicenseManager {
     }
   }
 
-  /**
-   * A hosted request refused the stored key. Ask the server whether the key
-   * still works: a key it no longer knows, such as one replaced from the
-   * dashboard, signs the plugin out; nothing else changes. Refusals of the
-   * same key within a minute share one check, so a burst of failed requests
-   * asks once. While a key typed into Account settings is checked, that check
-   * decides: a refusal of the typed key must not sign the account out.
-   */
   recheckAfterRejection(): Promise<void> {
     const licenseKey = this.plugin.settings.licenseKey?.trim();
     if (!licenseKey || this.enteredKeyChecks > 0) return Promise.resolve();
@@ -87,7 +72,6 @@ export class LicenseManager {
     return done;
   }
 
-  /** A sign-out found in the background is told once, and an open Account tab shows it. */
   private announceSignOut(result: LicenseValidationResult): void {
     if (result.outcome !== "rejected" || !result.signedOut) return;
     const device = this.plugin.settings.licenseSignOutReason === "device";

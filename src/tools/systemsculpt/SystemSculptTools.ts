@@ -1,10 +1,3 @@
-/**
- * SystemSculpt tools every chat agent can call: hosted image and video
- * generation (subscription features, billed as credits by the hosted media
- * APIs) and Studio workflow management in this vault. One catalog serves every
- * execution backend; each backend only changes how the definitions reach the
- * agent and how a call comes back.
- */
 
 export const SYSTEMSCULPT_TOOL_NAMES = [
   "generate_image",
@@ -24,37 +17,29 @@ export type SystemSculptToolDefinition = Readonly<{
   title: string;
   description: string;
   inputSchema: Readonly<Record<string, unknown>>;
-  /** Reads only; changes no vault file and spends no credits. */
   readOnly: boolean;
 }>;
 
 export type SystemSculptMedia = Readonly<{
   kind: "image" | "video";
-  /** Vault-relative path of the saved file. */
   path: string;
   mimeType?: string;
-  /** Caption when the file name says nothing, as with Studio's hashed assets. */
   label?: string;
 }>;
 
-/** What a call returns to the agent and what Chat renders from the saved tool output. */
 export type SystemSculptToolResult = Readonly<{
   ok: boolean;
   message: string;
   media?: readonly SystemSculptMedia[];
-  /** One first-party next step, e.g. Subscribe when the account has no subscription. */
   link?: Readonly<{ label: string; url: string }>;
   data?: unknown;
 }>;
 
-/** The call bridge each execution backend uses. */
 export type SystemSculptToolset = Readonly<{
   definitions: readonly SystemSculptToolDefinition[];
-  /** callId: the agent's stable ID for this call, when it has one. */
   call: (name: string, args: unknown, signal: AbortSignal, callId?: string) => Promise<SystemSculptToolResult>;
 }>;
 
-/** Claude Code names a bridged tool `mcp__<server>__<tool>`; this is the server part. */
 export const SYSTEMSCULPT_TOOL_SERVER = "systemsculpt";
 
 const string = (description: string) => ({ type: "string", description });
@@ -198,7 +183,6 @@ export const SYSTEMSCULPT_TOOLS: readonly SystemSculptToolDefinition[] = Object.
 const NAMES: ReadonlySet<string> = new Set(SYSTEMSCULPT_TOOL_NAMES);
 const BRIDGED_PREFIX = `mcp__${SYSTEMSCULPT_TOOL_SERVER}__`;
 
-/** The catalog name behind a native tool name, or null for any other tool. */
 export function systemSculptToolName(nativeName: unknown): SystemSculptToolName | null {
   if (typeof nativeName !== "string") return null;
   const name = nativeName.startsWith(BRIDGED_PREFIX) ? nativeName.slice(BRIDGED_PREFIX.length) : nativeName;
@@ -207,7 +191,6 @@ export function systemSculptToolName(nativeName: unknown): SystemSculptToolName 
 
 const MARKER = "systemsculpt_tool";
 
-/** The text an agent receives. The marker lets Chat find media in a saved tool output. */
 export function encodeSystemSculptToolResult(result: SystemSculptToolResult): string {
   return JSON.stringify({ [MARKER]: 1, ...result });
 }
@@ -233,11 +216,6 @@ function decodeText(text: string): SystemSculptToolResult | null {
   }
 }
 
-/**
- * Finds the result inside a tool output as each backend saves it: the text
- * itself, Claude Code's content blocks, Codex's content items, or a hosted
- * result object.
- */
 export function decodeSystemSculptToolOutput(output: unknown, depth = 0): SystemSculptToolResult | null {
   if (depth > 3 || output == null) return null;
   if (typeof output === "string") return decodeText(output);

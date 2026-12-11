@@ -5,14 +5,6 @@ import { resolveStudioViewTitle } from "./studio-view-title";
 
 export type StudioViewCreator = (leaf: WorkspaceLeaf) => ItemView;
 
-/**
- * Holds a Studio tab while Studio's code loads. Obsidian creates views
- * synchronously, and the Studio view is evaluated only when something first
- * opens it, so a tab Obsidian opens by itself (a restored layout, a
- * .systemsculpt file) starts here. Obsidian opens this view and then hands it
- * the tab's state; this view then opens the real Studio view in the same leaf
- * with that state, the order setViewState itself uses.
- */
 export class PendingStudioView extends ItemView {
   private state: Record<string, unknown> = {};
   private studio: ItemView | null = null;
@@ -37,7 +29,6 @@ export class PendingStudioView extends ItemView {
     return "bot";
   }
 
-  /** A layout save during the load keeps the tab's project and viewport. */
   getState(): Record<string, unknown> {
     return { ...this.state };
   }
@@ -45,8 +36,6 @@ export class PendingStudioView extends ItemView {
   async onOpen(): Promise<void> {
     this.contentEl.empty();
     applyPluginSurface(this.contentEl.createDiv({ cls: "ss-studio-view" }), "view");
-    // Obsidian calls setState as soon as this resolves; load first so the
-    // swap happens in that call.
     await this.loadStudioView().catch(() => undefined);
   }
 

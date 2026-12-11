@@ -148,7 +148,7 @@ it('keeps exact native activity and request on the same part through later text 
     response(await callbacks.request('item/commandExecution/requestApproval', { itemId: 'command', reason: 'Reason', command: 'pwd', cwd: '/project' }, signal));
     const complete = { ...item, status: 'completed', aggregatedOutput: '/project', exitCode: 0 };
     callbacks.activity(codexActivity('item/completed', { item: complete }), complete);
-    callbacks.activity(codexActivity('item/started', { item }), item); // late starts cannot reopen the completed item
+    callbacks.activity(codexActivity('item/started', { item }), item);
     callbacks.text('Before\nAfter'); return { text: 'Before\nAfter' };
   });
   const running = session.start(input()); await flush();

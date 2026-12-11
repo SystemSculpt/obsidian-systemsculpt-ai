@@ -14,8 +14,6 @@ export type ManagedFileSource = Readonly<{
   release?(): void;
 }>;
 
-// A read window, not an input-size limit. Keep hashing independent of the
-// server's multipart layout so existing SHA-256 recovery fingerprints survive.
 const HASH_SLICE_BYTES = 1024 * 1024;
 
 export function createManagedFileSource(
@@ -62,8 +60,6 @@ export function createManagedFileSource(
             throw new Error("Invalid file slice.");
           }
           const part = new Uint8Array(end - start);
-          // Verify the bytes against the fingerprinted windows, even when a
-          // writer preserves size/mtime or an upload part straddles windows.
           for (let offset = Math.floor(start / HASH_SLICE_BYTES) * HASH_SLICE_BYTES; offset < end; offset += HASH_SLICE_BYTES) {
             const windowEnd = Math.min(offset + HASH_SLICE_BYTES, source.sizeBytes);
             const bytes = await readWindow(source, offset, windowEnd);
@@ -94,8 +90,6 @@ export function createManagedFileSource(
         hash.update(new Uint8Array(bytes));
         digests.set(start, await sha256HexFromArrayBuffer(bytes));
         signal?.throwIfAborted();
-        // Filesystem/mock reads may resolve without yielding a browser task.
-        // Let Stop and the host UI run between windows of a long recording.
         if (end < source.sizeBytes) await new Promise<void>((resolve) => ownerWindow.setTimeout(resolve, 0));
       }
       return `sha256:${hash.digestHex()}`;

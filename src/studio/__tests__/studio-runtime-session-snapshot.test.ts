@@ -140,7 +140,6 @@ describe("StudioRuntime session snapshot runs", () => {
     await runtime.getRecentRuns("Studio/Test.systemsculpt");
     await runtime.getRecentRuns("Studio/Test.systemsculpt");
     expect(eventReads()).toBe(1);
-    // The first cleanup failed, the second succeeded, the third had nothing left to send.
     expect(completeLocalCommit.mock.calls).toEqual([
       [[{ capability: "transcription", operationId: "op-a" }]],
       [[{ capability: "transcription", operationId: "op-a" }]],
@@ -306,13 +305,11 @@ describe("StudioRuntime session snapshot runs", () => {
       definition: { requiredHostCapabilities: [], capabilityClass: "local_io", cachePolicy: "none", inputPorts: [{ id: "asset", type: "any", required: true }], outputPorts: [{ id: "size", type: "any" }], execute: async ({ services, inputs }: any) => {
         const consumed = new Uint8Array(await services.readAsset(inputs.asset));
         expect(consumed).toEqual(bytes);
-        // Media previews use the vault path, before the run publishes its assets.
         const preview = new Uint8Array(await services.readVaultBinary(inputs.asset.path));
         expect(preview).toEqual(bytes);
         expect(await services.statVaultFileSize(inputs.asset.path)).toBe(bytes.byteLength);
         preview[0] = 0;
         expect(new Uint8Array(await services.readVaultBinary(inputs.asset.path))).toEqual(bytes);
-        // Transcription can slice a staged asset before any vault file exists.
         const source = await services.openVaultFileSource(inputs.asset.path);
         expect(source.sizeBytes).toBe(bytes.byteLength);
         const slice = new Uint8Array(await source.readSlice(1, 3));

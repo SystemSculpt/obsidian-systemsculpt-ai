@@ -1,6 +1,3 @@
-/**
- * Chat history modal — searchable list of past chats.
- */
 
 .systemsculpt-history-modal .ss-modal__content {
   display: flex;
@@ -19,8 +16,6 @@
   padding: 0 var(--ss-space-3) var(--ss-space-3);
 }
 
-/* A full-screen mobile modal must let its content and list shrink to the
- * remaining space after the native header, search, keyboard, and footer. */
 .ss-mobile-layout .systemsculpt-history-modal .ss-modal__content {
   min-height: 0;
 }

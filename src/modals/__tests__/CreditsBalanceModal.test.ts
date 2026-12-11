@@ -109,7 +109,6 @@ const findButtonByText = (root: HTMLElement, text: string): HTMLButtonElement =>
   return button as HTMLButtonElement;
 };
 
-/** Captures external opens: the no-Electron path clicks a synthetic anchor. */
 const spyOnAnchorClicks = () => {
   const hrefs: string[] = [];
   const spy = jest
@@ -349,7 +348,6 @@ describe("CreditsBalanceModal", () => {
 
     const meterFill = modal.modalEl.querySelector(".ss-credits-balance__meter-fill") as HTMLElement | null;
     expect(meterFill).not.toBeNull();
-    // 2200 / 3000 = 73.333... -> conservative floor to 73.3%
     expect(meterFill?.style.width).toBe("73.3%");
 
     const { hrefs, spy } = spyOnAnchorClicks();
@@ -530,7 +528,6 @@ describe("CreditsBalanceModal", () => {
     modal.onOpen();
     await flushPromises();
 
-    // Conservative total should show the lower derived amount (2,500), not reported 2,900.
     expect(modal.modalEl.textContent).toContain("2,500 credits");
     expect(modal.modalEl.textContent).toContain("Balance sources disagree");
   });

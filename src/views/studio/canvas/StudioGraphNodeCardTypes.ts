@@ -28,28 +28,15 @@ import type { StudioTextNodeFocusTarget } from "./StudioGraphTextNodeFocus";
 export type StudioGraphNodeMutationOptions = {
   mode?: StudioProjectSessionAutosaveMode;
   captureHistory?: boolean;
-  /** One continuous field edit; blur or a discrete action starts a new token. */
   historyGroup?: string | symbol;
 };
 
-/**
- * One atomic geometry mutation from the resize frame: any combination of
- * size (either dimension alone is valid — text/image cards persist width
- * only), position (left/top drags keep the opposite edge anchored), and
- * fontSize (text cards scale type on vertical/corner drags). The host commits
- * the whole patch as a single `"node.geometry"` mutation → one history entry.
- */
 export type StudioGraphNodeResizePatch = {
   size?: { width?: number; height?: number };
   position?: { x: number; y: number };
   fontSize?: number;
 };
 
-/**
- * In-place image editing. `isEditing` names the one node whose image is being
- * edited: its card mounts the editor where the image sits and announces the
- * handle so the view can route keys and pastes to it.
- */
 export type StudioGraphNodeImageBoardOptions = {
   app: App;
   readAsset: (asset: StudioAssetRef) => Promise<ArrayBuffer>;
@@ -77,10 +64,6 @@ export type RenderStudioGraphNodeCardOptions = {
     toPortId: string;
   }>;
   nodeRunState: StudioNodeRunDisplayState;
-  /**
-   * Activity for the first paint (see views/studio/activity). When absent the
-   * card derives it from nodeRunState as if the run were live.
-   */
   nodeActivity?: StudioNodeActivity;
   graphInteraction: StudioGraphInteractionEngine;
   findNodeDefinition: (node: StudioNodeInstance) => StudioNodeDefinition | null;
@@ -108,7 +91,6 @@ export type RenderStudioGraphNodeCardOptions = {
     patch: StudioGraphNodeResizePatch,
     options?: StudioGraphNodeMutationOptions
   ) => void;
-  /** Toggles in-place editing of this node's image. */
   onOpenImageEditor?: (node: StudioNodeInstance) => void;
   imageBoard?: StudioGraphNodeImageBoardOptions;
   onCopyNodeImageToClipboard?: (node: StudioNodeInstance) => void;

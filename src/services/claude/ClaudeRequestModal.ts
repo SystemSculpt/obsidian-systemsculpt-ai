@@ -2,7 +2,6 @@ import type { App } from 'obsidian';
 import { StandardModal } from '../../core/ui/modals/standard/StandardModal';
 import type { ClaudePermissionRequest } from './LocalClaudeClient';
 
-/** Shows one Claude Code permission prompt. Resolves true only after an explicit approval click. */
 export function answerClaudePermission(app: App, request: ClaudePermissionRequest, signal: AbortSignal): Promise<boolean> {
   const details = JSON.stringify(request.input, null, 2);
   if (details.length > 128_000) return Promise.resolve(false);

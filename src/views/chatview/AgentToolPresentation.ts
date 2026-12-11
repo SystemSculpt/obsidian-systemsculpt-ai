@@ -17,13 +17,11 @@ export type AgentToolPresentation = Readonly<{
   displayState: AgentToolDisplayState;
   icon: string;
   summary: string | null;
-  /** The summary counts outcomes ("1 completed, 2 failed"), so it's always meta. */
   summaryCountsOutcomes?: true;
   meta?: string;
   targetPath?: string;
   groupKind: string;
   groupCount: number;
-  /** Distinct notes or folders the group counts, so a repeated path counts once. */
   groupItems?: readonly string[];
 }>;
 
@@ -97,7 +95,6 @@ const STATE_ICONS: Readonly<Record<AgentToolDisplayState, string>> = {
   failed: "x",
   denied: "ban",
   cancelled: "minus",
-  // Spec 3.4: uncertain stays `x`; its colour (warning, not danger) says it may have worked.
   "outcome-unknown": "x",
 };
 
@@ -203,20 +200,17 @@ const TOOL_ACTION_FORMS: Readonly<Record<string, readonly [active: string, compl
   Send: ["Sending", "Sent"],
 };
 
-/** A SystemSculpt call that finished but did nothing (no subscription, no credits). */
 export function refusedSystemSculptCall(part: AgentToolPart): boolean {
   return part.state === "succeeded" && Boolean(systemSculptToolName(part.name))
     && decodeSystemSculptToolOutput(part.output?.data)?.ok === false;
 }
 
-/** A refused SystemSculpt call that only needs a subscription or credits: an expected gate, not a failure. */
 function gatedSystemSculptCall(part: AgentToolPart): string | null {
   if (!refusedSystemSculptCall(part)) return null;
   const label = decodeSystemSculptToolOutput(part.output?.data)?.link?.label;
   return label === "Subscribe" ? "Needs a subscription" : label === "Buy credits" ? "Needs credits" : null;
 }
 
-/** Whether a turn's SystemSculpt call stopped at the subscription or credits gate. */
 export function gatedSystemSculptTurn(part: AgentToolPart): boolean {
   return gatedSystemSculptCall(part) !== null;
 }
@@ -266,20 +260,10 @@ function partialOutcomeSummary(counts: ToolOutcomeCounts): string | null {
 
 function hasPartialOutcome(part: AgentToolPart, counts: ToolOutcomeCounts): boolean {
   const total = counts.completed + counts.failed;
-  // Structured item outcomes are more authoritative than a top-level error
-  // code. In particular, an all-failed batch must remain Failed even if an
-  // older producer mislabeled it as partial; only a genuinely mixed batch is
-  // Partial. Fall back to the code for tools without item-level results.
   if (total > 0) return counts.completed > 0 && counts.failed > 0;
   return /(?:^|_)PARTIAL(?:_|$)/u.test(part.error?.code ?? "");
 }
 
-/**
- * Tool failures are local timeline events, not whole-response failures. Keep
- * provider and vault details private while making it clear that later agent
- * work may still continue and that successful partial results were retained.
- */
-/** How loud a tool's notice is: a choice or a guard is calm, uncertainty a warning, breakage an error. */
 export function agentToolNoticeTone(part: AgentToolPart, displayState: AgentToolDisplayState): "danger" | "warning" | "info" {
   if (part.state === "denied" || part.state === "cancelled") return "info";
   if (/(?:^|_)(?:AUTO_BLOCKED|REVIEW_BLOCKED|BLOCKED_BY_REVIEW)(?:_|$)/u.test(part.error?.code ?? "")) return "info";
@@ -287,10 +271,8 @@ export function agentToolNoticeTone(part: AgentToolPart, displayState: AgentTool
 }
 
 export function presentAgentToolFailure(part: AgentToolPart): string {
-  // SystemSculpt tools write their own plain reason; show it, without the link the chat shows already.
   const own = systemSculptToolName(part.name) ? decodeSystemSculptToolOutput(part.output?.data) : null;
   if (own && !own.ok && own.message) return (own.link ? own.message.split(`${own.link.label}:`)[0] : own.message).trim().slice(0, 300);
-  // Declined, stopped and blocked are outcomes the person chose or a guard made, not breakage.
   if (part.state === "denied") return "Declined, so it didn't run.";
   if (part.state === "cancelled") return "Stopped before it finished.";
   const native = nativeToolPresentation(part);
@@ -371,7 +353,6 @@ function contextToolLabel(input: Record<string, unknown>): string {
   return TOOL_LABELS.context;
 }
 
-/** Tools whose group copy counts notes or folders ("Edited 2 notes", "Listed 3 folders"). */
 const PATH_GROUP_TOOLS: ReadonlySet<string> = new Set(["read", "write", "edit", "multi_edit", "trash", "list_items"]);
 
 const MAX_TOOL_DETAIL_ROWS = 8;
@@ -431,11 +412,6 @@ function limitToolDetails(details: readonly AgentToolDetail[]): readonly AgentTo
   ];
 }
 
-/**
- * The muted text after a tool line (spec 3.4: counts, +a −b, exit code). A
- * summary shows only when it adds something: never a repeat of the label
- * ("Searched “x”  x") or one target of several ("Read 2 notes  A.md").
- */
 export function presentToolLineMeta(presentation: AgentToolPresentation): string | undefined {
   if (presentation.meta) return presentation.meta;
   const summary = presentation.summary;
@@ -445,15 +421,9 @@ export function presentToolLineMeta(presentation: AgentToolPresentation): string
   return summary;
 }
 
-/**
- * Returns only known, useful tool details. It never exposes raw JSON, file
- * contents, edit text, unknown server input, or provider-owned output data.
- */
 export function presentAgentToolDetails(
   part: AgentToolPart,
 ): readonly AgentToolDetail[] {
-  // Native previews own their readable fields; do not apply hosted truncation
-  // or interpret provider output as a local vault-tool result.
   if (part.native) return [];
   const { canonicalName } = splitToolName(part.name);
   if (part.location === "server") {
@@ -608,7 +578,6 @@ export function presentAgentTool(part: AgentToolPart): AgentToolPresentation {
     : [...strings(input.paths), ...strings(input.path)];
   const targetPath = !serverTool && VAULT_TOOLS_WITH_SAFE_DETAILS.has(canonicalName) && paths.length === 1 ? paths[0] : undefined;
   const target = targetPath?.split(/[\\/]/u).filter(Boolean).pop();
-  // A partly finished batch says how many of its notes it reached, never the whole request.
   const noteCount = displayState === "partial" && paths.length > 1 ? `${outcomeCounts.completed} of ${paths.length}` : `${paths.length}`;
   const baseLabel = canonicalName === "context" ? contextToolLabel(input)
     : canonicalName === "read" ? (target ? `Read ${target}` : `Read ${paths.length ? noteCount : ""} notes`.replace("  ", " "))
@@ -621,7 +590,6 @@ export function presentAgentTool(part: AgentToolPart): AgentToolPresentation {
                   : canonicalName === "move" ? (() => {
                     const sources = objectStrings(input.items, "source"), destinations = objectStrings(input.items, "destination");
                     if (sources.length !== 1 || destinations.length !== 1) return `Move ${sources.length || ""} notes`.replace("  ", " ");
-                    // Same name, new folder: name the folder, so the title never breaks a path in two.
                     const name = sources[0].split(/[\\/]/u).pop()!, slash = destinations[0].search(/[\\/][^\\/]*$/u);
                     if (destinations[0].slice(slash + 1) !== name) return `Move ${name} → ${destinations[0]}`;
                     return `Move ${name} to ${slash > 0 ? destinations[0].slice(0, slash) : "the vault root"}`;
@@ -642,7 +610,6 @@ export function presentAgentTool(part: AgentToolPart): AgentToolPresentation {
     canonicalName: presentedName, label,
     actionIcon: TOOL_ACTION_ICONS[presentedName] ?? "wrench",
     displayState,
-    // A gate (subscription, credits) is a lock, a refusal an x: never a check beside "Couldn't".
     icon: gatedSystemSculptCall(part) ? "lock" : refusedSystemSculptCall(part) ? "x" : STATE_ICONS[displayState],
     summary,
     ...(partialSummary && summary === partialSummary ? { summaryCountsOutcomes: true as const } : {}),

@@ -61,8 +61,6 @@ describe("EmbeddingsIndexSerialization format 3 (read-only legacy)", () => {
     expect(a!.metadata.namespace).toBe(vectors[0].metadata.namespace);
     expect(a!.metadata.contentHash).toBe("A.md-hash");
     expect(a!.vector).toBeInstanceOf(Float32Array);
-    // float32 storage rounds the literals; the round-trip must reproduce the
-    // exact same 32-bit values, not the f64 originals.
     expect(Array.from(a!.vector)).toEqual([
       Math.fround(0.1),
       Math.fround(0.2),
@@ -91,7 +89,6 @@ describe("EmbeddingsIndexSerialization format 3 (read-only legacy)", () => {
 
   it("skips malformed records instead of throwing (corruption recovery)", () => {
     const serialized = serializeEmbeddingsIndex([makeVector("ok.md", [1, 0, 0])]);
-    // Corrupt the payload with junk a hand-edited / partially-synced file might contain.
     (serialized.vectors as unknown[]).push({ id: "x", path: "bad.md", vector: "%%%not-base64" });
     (serialized.vectors as unknown[]).push(null);
     (serialized.vectors as unknown[]).push({ path: "no-id.md" });
@@ -198,7 +195,6 @@ describe("EmbeddingsIndexSerialization format 4 shards", () => {
       chunk(namespace, "Projects/Plan.md", 1, unit([8, 7, 6, 5, 4, 3, 2, 1]), { title: "Plan" }),
       chunk(namespace, "Renamed.md", 0, unit([1, 0, 0, 0, 0, 0, 0, 1]), { title: "Custom title" }),
       createLocalEmptyEmbeddingMarkerForRevision({ path: "Empty.md", basename: "Empty", mtime: 5 }, "", "c".repeat(64)),
-      // A chunk without its root is never considered indexed and is dropped.
       chunk(namespace, "Orphan.md", 3, unit([1, 1, 1, 1, 1, 1, 1, 1])),
     ];
 
@@ -251,14 +247,11 @@ describe("EmbeddingsIndexSerialization format 4 shards", () => {
     const bytes = encodePortableShard(0, records)!.byteLength;
     const legacy = JSON.stringify(serializeEmbeddingsIndex(records)).length;
 
-    // Each record is 1,540 vector bytes plus its path, hashes and excerpt.
     expect(bytes).toBeLessThan(0.35 * records.length * dimensions * 4);
     expect(legacy / bytes).toBeGreaterThan(4);
   });
 
   it("keeps cosine similarity within 2e-3 and top-10 recall at or above 0.97 after int8 quantization", () => {
-    // Anisotropic, clustered unit vectors resemble real embeddings better than
-    // isotropic noise: a shared mean direction plus topic clusters.
     const random = seededRandom(42);
     const dimensions = 1536;
     const draw = () => {

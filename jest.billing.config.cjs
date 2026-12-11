@@ -1,4 +1,3 @@
-/** Credential-free license, credit, checkout, and hosted billing boundaries. */
 module.exports = {
   ...require('./jest.base.config.cjs'),
   roots: ['<rootDir>/src'],

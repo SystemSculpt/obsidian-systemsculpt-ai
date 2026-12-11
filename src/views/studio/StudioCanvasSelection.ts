@@ -2,7 +2,6 @@ type StudioCanvasItemKind = "node" | "shape" | "arrow" | "group";
 
 const EMPTY_SELECTION: ReadonlySet<string> = new Set<string>();
 
-/** One canvas selection. Groups are focused as frames, never mixed with their members. */
 export class StudioCanvasSelection {
   private readonly selected = new Map<StudioCanvasItemKind, ReadonlySet<string>>();
   private readonly listeners = new Set<() => void>();

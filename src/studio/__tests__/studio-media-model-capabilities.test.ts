@@ -10,7 +10,6 @@ const video = (overrides: Record<string, unknown> = {}) => ({
 });
 const videos = (models: Record<string, unknown>[]) => parseManagedVideoModelCatalog({ contract: "systemsculpt-media-models-v1", models });
 
-// Image generation is retained only as saved project data, not a model-aware control.
 describe("planStudioMediaNodeInputs", () => {
   it("does not expose capabilities for retired image generation nodes", () => {
     expect(resolveStudioMediaNodeKind("studio.image_generation")).toBeNull();

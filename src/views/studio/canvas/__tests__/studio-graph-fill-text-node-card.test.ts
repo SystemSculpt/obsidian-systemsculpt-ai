@@ -107,8 +107,6 @@ function type(field: HTMLTextAreaElement, value: string): void {
   field.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
-// Where there is no canvas to measure with, as here, a character is half an
-// em wide at any size, so the sizes below are exact.
 describe("renderFillTextNodeCard", () => {
   beforeEach(() => {
     jest.spyOn(window, "requestAnimationFrame").mockImplementation((callback: FrameRequestCallback) => {
@@ -131,7 +129,6 @@ describe("renderFillTextNodeCard", () => {
       expect(h.surface().tagName).toBe("DIV");
       expect(h.surface().textContent).toBe("Hello");
       expect(h.surface().dataset.style).toBe("plain");
-      // One line in a 72px box: 72 / (1.12 + 0.12). The width leaves room to spare.
       expect(h.fontPx()).toBeCloseTo(72 / 1.24, 3);
       expect(h.toolbar()).toBeNull();
     });
@@ -140,7 +137,6 @@ describe("renderFillTextNodeCard", () => {
       const short = renderHarness({ value: "Hello" });
       const long = renderHarness({ value: "A much longer line of text than that" });
 
-      // 36 characters at half an em, plus the padding either side, across 320px.
       expect(long.fontPx()).toBeCloseTo(320 / (18 + 0.24), 3);
       expect(long.fontPx()).toBeLessThan(short.fontPx());
     });
@@ -205,7 +201,6 @@ describe("renderFillTextNodeCard", () => {
       expect(h.nodeEl.style.width).toBe("640px");
       expect(h.nodeEl.style.minHeight).toBe("144px");
       expect(h.fontPx()).toBeCloseTo(before * 2, 3);
-      // The box is what is saved: both sides, and no font size.
       const patch = h.onNodeResize.mock.calls.at(-1)?.[1];
       expect(patch.size).toEqual({ width: 640, height: 144 });
       expect(patch.fontSize).toBeUndefined();
@@ -233,7 +228,6 @@ describe("renderFillTextNodeCard", () => {
       expect(h.field().value).toBe("Hello");
       expect(h.fontPx()).toBeCloseTo(72 / 1.24, 3);
       expect(document.activeElement).toBe(h.field());
-      // Typing replaces what was there.
       expect(h.field().selectionStart).toBe(0);
       expect(h.field().selectionEnd).toBe(5);
     });
@@ -301,7 +295,6 @@ describe("renderFillTextNodeCard", () => {
       first.field().blur();
 
       expect(snapshot).toEqual({ selection: { anchor: 2, head: 4 }, scrollTop: 0, focused: true });
-      // Taking the card down is not leaving the text.
       expect(first.onStopTextNodeEdit).not.toHaveBeenCalled();
 
       const second = renderHarness({ value: "Hello", isEditing: true, initialEditorSnapshot: snapshot });
@@ -339,7 +332,6 @@ describe("renderFillTextNodeCard", () => {
 
       h.press("studio.text.style.meme");
       expect(h.field().dataset.style).toBe("meme");
-      // The meme outline needs a little more room, so the same box sets it a touch smaller.
       expect(h.fontPx()).toBeCloseTo(72 / (1.12 + 0.14), 3);
       expect(h.fontPx()).toBeLessThan(plain);
       expect(h.field().style.webkitTextStroke).not.toBe("");
@@ -406,7 +398,6 @@ describe("renderFillTextNodeCard", () => {
         ["text_node", "textColor", "#654321", { mode: "continuous", captureHistory: false }],
       ]);
 
-      // Closing the picker hands the caret back.
       h.field().blur();
       h.onStopTextNodeEdit.mockClear();
       picker.dispatchEvent(new Event("change", { bubbles: true }));

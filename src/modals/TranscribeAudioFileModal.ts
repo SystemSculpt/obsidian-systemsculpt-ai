@@ -26,20 +26,13 @@ import { launchAudioTranscriptionPanel } from "./AudioTranscriptionPanel";
 type TranscriptionOutputFormat = "markdown" | "srt";
 
 const DEFAULT_RECORDINGS_DIRECTORY = DEFAULT_DIRS.recordingsDirectory;
-// A bounded copy window, not an additional input-size limit.
 const DEVICE_IMPORT_SLICE_BYTES = 4 * 1024 * 1024;
-// Preserve the pre-streaming limits only for legacy whole-buffer device imports.
 const LEGACY_DESKTOP_DEVICE_IMPORT_MAX_BYTES = 128 * 1024 * 1024;
 const LEGACY_MOBILE_DEVICE_IMPORT_MAX_BYTES = 32 * 1024 * 1024;
 
 const sanitizeFileName = (name: string): string =>
   toSafeVaultFileName(name.replace(/\s+/g, " "), { replacement: "-", fallback: "" });
 
-/**
- * A mobile-first handoff from a concrete audio source to the managed
- * transcription task. The active editor is captured when the modal opens so
- * switching notes while choosing audio cannot retarget the finished text.
- */
 export class TranscribeAudioFileModal extends StandardModal {
   private static nextInstanceId = 0;
 
@@ -199,7 +192,6 @@ export class TranscribeAudioFileModal extends StandardModal {
   }
 
   private portableBinaryAppend(): ((file: TFile, bytes: ArrayBuffer) => Promise<void>) | null {
-    // Vault.appendBinary is portable from Obsidian 1.12.3; retain the older-host fallback.
     const append = (this.app.vault as {
       appendBinary?: (file: TFile, bytes: ArrayBuffer) => Promise<void>;
     }).appendBinary;
@@ -293,7 +285,6 @@ export class TranscribeAudioFileModal extends StandardModal {
       created = await this.importAudioInParts(directory, safeName, selection, launchGeneration, appendBinary);
       if (!created) return null;
     } else {
-      // Keep small imports and hosts predating portable binary append compatible.
       const bytes = await selection.file.arrayBuffer();
       if (!this.isCurrentLaunch(launchGeneration)) return null;
       created = await this.createImportedAudio(directory, safeName, path => this.app.vault.createBinary(path, bytes));
@@ -319,7 +310,6 @@ export class TranscribeAudioFileModal extends StandardModal {
     let staged: TFile | null = null;
     let complete = false;
     try {
-      // An incomplete copy must not appear as playable/transcribable audio.
       staged = await this.createImportedAudio(directory, `${safeName}.partial`, path =>
         this.app.vault.createBinary(path, new ArrayBuffer(0)),
       );
@@ -359,7 +349,7 @@ export class TranscribeAudioFileModal extends StandardModal {
     try {
       await this.app.fileManager.trashFile(file);
     } catch {
-      // Cancellation remains authoritative even if the vault cannot remove the staged copy.
+      // empty
     }
   }
 
@@ -382,7 +372,6 @@ export class TranscribeAudioFileModal extends StandardModal {
       try {
         return await create(path);
       } catch (error) {
-        // Another vault operation may have claimed the path after our check.
         if (this.app.vault.getAbstractFileByPath(path)) continue;
         throw error;
       }

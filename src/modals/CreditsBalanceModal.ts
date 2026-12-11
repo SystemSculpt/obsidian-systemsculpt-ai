@@ -159,7 +159,6 @@ export class CreditsBalanceModal extends StandardModal {
     this.renderUsage();
     this.updateUsageLoadMoreButton();
 
-    // Always request a fresh balance snapshot when opening.
     void this.refreshBalance(true);
   }
 
@@ -719,8 +718,6 @@ export class CreditsBalanceModal extends StandardModal {
     const addOnRemaining = this.asSafeCredit(balance.addOnRemaining);
     const derivedTotalRemaining = includedRemainingRaw + addOnRemaining;
 
-    // Conservative policy: when two totals disagree, trust the lower value to avoid
-    // overstating available credits.
     const conservativeTotalRemaining = Math.min(reportedTotalRemaining, derivedTotalRemaining);
     const totalsMismatch = reportedTotalRemaining !== derivedTotalRemaining;
 
@@ -730,7 +727,6 @@ export class CreditsBalanceModal extends StandardModal {
       ? Math.min(includedRemainingRaw, includedPerMonth)
       : 0;
 
-    // Bar represents remaining credits. We round down so UI never overstates what is left.
     const remainingPercentForMeter = hasMonthlyAllowance
       ? this.roundDownPercent((includedRemainingForMeter / includedPerMonth) * 100)
       : 0;

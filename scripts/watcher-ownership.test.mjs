@@ -9,7 +9,6 @@ import { acquireWatcherLock, releaseWatcherLock, assertCanonicalWatcherCheckout,
 import { installDevWatcherService } from "./dev-watcher-service.mjs";
 import { createRepositoryScopedGitEnvironment, execRepositoryGitSync as git } from "./repository-git.mjs";
 
-// The managed launchd/shell watcher is a POSIX development tool.
 const test = process.platform === "win32" ? nodeTest.skip : nodeTest;
 
 function fixture(t) {

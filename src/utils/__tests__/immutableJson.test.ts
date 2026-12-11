@@ -41,8 +41,6 @@ describe("immutableJson", () => {
     expect(before[0]).toBe(frozen);
     expect(sameContentKeys(before, contentKeys([frozen, mutable]))).toBe(true);
 
-    // An equal frozen copy still matches; an in-place edit of a mutable
-    // message does not, because its content was captured when keyed.
     expect(sameContentKeys(before, contentKeys([deepFreeze({ text: "one", id: "a" }), mutable])))
       .toBe(true);
     mutable.text = "edited";

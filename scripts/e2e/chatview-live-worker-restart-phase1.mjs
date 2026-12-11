@@ -50,7 +50,5 @@ export default {
     },
     { label: "Worker-restart phase one transcript", action: "snapshot", params: { scope: "chat" } },
   ],
-  // Restart only the local Worker after this phase. Keep Obsidian loaded so the
-  // exact driver ownership and saved-chat identity remain available to phase two.
   cleanup: [],
 };

@@ -29,8 +29,6 @@ const BUILD_TARGETS = Object.freeze({
     buildStamp: null,
     testDriver: false,
   }),
-  // The persistent watcher deploys this route into the everyday vault, so it
-  // leaves the E2E driver out. Live QA opts in with production-watch-e2e.
   'production-watch': Object.freeze({
     name: 'production-watch',
     production: true,
@@ -119,7 +117,6 @@ export function normalizeApiBaseUrl(value = CANONICAL_API_BASE_URL) {
   return raw;
 }
 
-/** Resolve only named build routes. Unknown or absent routes never become development builds. */
 export function resolvePluginBuildTarget(value) {
   const name = typeof value === 'string' ? value : '';
   const target = Object.hasOwn(BUILD_TARGETS, name) ? BUILD_TARGETS[name] : null;
@@ -131,11 +128,6 @@ export function resolvePluginBuildTarget(value) {
   return target;
 }
 
-/**
- * Names the persistent watcher route. Only the production watcher, which
- * usually targets the everyday vault, omits the E2E driver; e2eDriver opts in.
- * Staging and local-agent watchers are QA routes and always include it.
- */
 export function resolveWatcherBuildTargetName({ target = 'production', e2eDriver = false } = {}) {
   const base = String(target || 'production');
   if (e2eDriver === true && base !== 'production') {
@@ -152,7 +144,6 @@ export function resolvePluginBuildArguments(args) {
   return resolvePluginBuildTarget(args[0]);
 }
 
-/** Environment variables cannot silently change a named build route. */
 export function assertNoRetiredBuildOverrides(environment = {}) {
   const configured = ['SYSTEMSCULPT_API_BASE_URL'].filter(
     (key) => String(environment?.[key] ?? '').trim().length > 0,
@@ -232,7 +223,6 @@ export function createPluginBuildOptions({
     banner: { js: pluginBanner },
     entryPoints: [entryPoint],
     bundle: true,
-    // Obsidian supplies these editor modules, including language-pack peers.
     external: [
       'obsidian',
       '@codemirror/autocomplete', '@codemirror/commands', '@codemirror/language',
@@ -246,14 +236,10 @@ export function createPluginBuildOptions({
     write,
     loader: { '.wasm': 'file' },
     ...safeOverrides,
-    // Internal provenance must not be replaceable by generic esbuild overrides.
     plugins: [artifactIdentityPlugin, ...plugins],
-    // Keep release-sensitive options after generic esbuild overrides.
     minifyWhitespace: production,
     minifyIdentifiers: production,
-    // Preserve audited expressions, including legacy credential-key cleanup.
     minifySyntax: false,
-    // Retain useful class/function names in error reports and host integration.
     keepNames: production,
     sourcemap: production ? false : (safeOverrides.sourcemap ?? 'inline'),
     define: {

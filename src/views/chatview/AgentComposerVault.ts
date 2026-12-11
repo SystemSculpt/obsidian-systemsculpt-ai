@@ -4,7 +4,6 @@ import { isSupportedChatAttachmentName } from "./attachments/ChatMessageAttachme
 const SUGGESTION_LIMIT = 8;
 const IMAGE_EXTENSIONS = new Set(["png", "jpg", "jpeg", "webp"]);
 
-/** Markdown first, then PDFs and images, then other text files. */
 function typeRank(file: TFile): number {
   const extension = file.extension.toLowerCase();
   if (extension === "md") return 0;
@@ -19,17 +18,12 @@ type ObsidianDraggable = Readonly<{
   files?: unknown;
 }>;
 
-/**
- * The composer's narrow, read-only view of the vault: the active note, file
- * suggestions for mentions, reading a file into an attachment, and opening it.
- */
 export class AgentComposerVault {
   constructor(
     private readonly app: App,
     private readonly sourcePath: () => string = () => "",
   ) {}
 
-  /** The note the user last worked in, when the composer can attach it. */
   public activeNote(): TFile | null {
     const file = this.app.workspace.getActiveFile?.() ?? null;
     return file instanceof TFile && isSupportedChatAttachmentName(file.name) ? file : null;
@@ -40,10 +34,6 @@ export class AgentComposerVault {
     return file instanceof TFile ? file : null;
   }
 
-  /**
-   * Up to eight attachable files for a mention query. An empty query lists
-   * recently opened files, then the most recently changed notes.
-   */
   public suggest(query: string, limit = SUGGESTION_LIMIT): TFile[] {
     const files = this.app.vault.getFiles().filter((file) => isSupportedChatAttachmentName(file.name));
     const trimmed = query.trim();
@@ -63,7 +53,6 @@ export class AgentComposerVault {
         prefix: file.basename.toLowerCase().startsWith(lowered),
       });
     }
-    // Name matches, then markdown before PDFs and images, then the closest name.
     scored.sort((left, right) =>
       Number(right.nameMatch) - Number(left.nameMatch)
       || typeRank(left.file) - typeRank(right.file)
@@ -75,13 +64,11 @@ export class AgentComposerVault {
     return scored.slice(0, limit).map((entry) => entry.file);
   }
 
-  /** Reads a vault file into a browser File for the attachment gate. */
   public async read(file: TFile): Promise<File> {
     const bytes = await this.app.vault.readBinary(file);
     return new File([bytes], file.name, { lastModified: file.stat.mtime });
   }
 
-  /** The shortest unambiguous wiki link text, as Obsidian would write it. */
   public linkText(file: TFile): string {
     const metadataCache = this.app.metadataCache;
     if (typeof metadataCache.fileToLinktext === "function") {
@@ -94,15 +81,10 @@ export class AgentComposerVault {
     await this.app.workspace.getLeaf(false).openFile(file);
   }
 
-  /** Whether a drag in progress carries files from Obsidian's own panes. */
   public isDraggingVaultFiles(): boolean {
     return this.draggedFiles().length > 0;
   }
 
-  /**
-   * Files dragged from Obsidian's file explorer, search, or another note.
-   * Obsidian keeps these on its drag manager rather than the DataTransfer.
-   */
   public draggedFiles(transfer?: DataTransfer | null): TFile[] {
     const manager = (this.app as unknown as { dragManager?: { draggable?: ObsidianDraggable | null } })
       .dragManager;
@@ -133,7 +115,6 @@ export class AgentComposerVault {
     return [...ordered, ...remaining].slice(0, limit);
   }
 
-  /** Reads obsidian://open links, which Obsidian writes for cross-window drags. */
   private filesFromObsidianUrls(transfer: DataTransfer): TFile[] {
     const text = [transfer.getData("text/uri-list"), transfer.getData("text/plain")].join("\n");
     const files: TFile[] = [];

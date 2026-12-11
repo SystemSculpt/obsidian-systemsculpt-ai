@@ -9,7 +9,6 @@ export type ChatTranscriptCommittedEvent = Readonly<{
   messageId: string;
 }>;
 
-/** Emit only after the corresponding vault write has completed. */
 export function emitChatTranscriptCommitted(
   workspace: Workspace,
   event: ChatTranscriptCommittedEvent,

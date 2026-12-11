@@ -16,7 +16,6 @@ type StudioSearchableDropdownOptions = {
 
 export type StudioSearchableDropdownHandle = Readonly<{
   rootEl: HTMLElement;
-  /** Disabling closes an open list. */
   setDisabled: (disabled: boolean) => void;
   destroy: () => void;
 }>;
@@ -100,18 +99,9 @@ export function renderStudioSearchableDropdown(
   const positionPanel = (): void => {
     if (!panel) return;
     const { panelEl, listEl } = panel;
-    // Reset sizing constraints from any previous pass BEFORE measuring.
-    // Without this, the first pass (measured while the list still shows the
-    // empty "Loading options..." state) writes a collapsed list max-height,
-    // and every later re-measure reads the panel WITH that stale constraint
-    // applied — a feedback loop that pins the list at a few pixels tall.
     panelEl.setCssStyles({ maxHeight: "" });
     listEl.setCssStyles({ maxHeight: "" });
 
-    // The panel renders inside the zoomed graph canvas (CSS scale()), so a
-    // CSS pixel applied here occupies `scale` visual pixels. Measure the
-    // scale from the trigger and convert every visual-viewport budget into
-    // local CSS pixels before applying it.
     const rootRect = rootEl.getBoundingClientRect();
     const rawScale = rootEl.offsetWidth > 0 ? rootRect.width / rootEl.offsetWidth : 1;
     const scale = Number.isFinite(rawScale) && rawScale > 0 ? rawScale : 1;
@@ -120,7 +110,6 @@ export function renderStudioSearchableDropdown(
     const viewportWidth = ownerWindow.innerWidth || ownerDocument.documentElement?.clientWidth || 0;
     const viewportHeight = ownerWindow.innerHeight || ownerDocument.documentElement?.clientHeight || 0;
     if (!viewportWidth) {
-      // Static full-width reset lives in views/studio/editor-dropdowns.css.
       panelEl.classList.add("ss-studio-searchable-select-panel--full-width");
       panelEl.setCssStyles({ left: "" });
       panelEl.setCssStyles({ right: "" });
@@ -169,21 +158,16 @@ export function renderStudioSearchableDropdown(
     const availableAbove = toLocalPx(
       Math.max(0, rootRect.top - viewportMargin) - STUDIO_DROPDOWN_PANEL_GAP_PX
     );
-    // Measured with constraints cleared, so these reflect natural content.
-    // scrollHeight is already in local CSS pixels.
     const naturalPanelHeight = Math.max(
       panelEl.scrollHeight || 0,
       STUDIO_DROPDOWN_FALLBACK_PANEL_HEIGHT_PX
     );
-    // Chrome = everything except the list (search box, borders, padding).
     const chromeHeight = Math.max(
       STUDIO_DROPDOWN_FALLBACK_PANEL_CHROME_PX,
       (panelEl.scrollHeight || 0) - (listEl.scrollHeight || 0)
     );
     const openUpward = availableBelow < naturalPanelHeight && availableAbove > availableBelow;
     const availableVerticalSpace = Math.max(0, openUpward ? availableAbove : availableBelow);
-    // The list keeps a usable floor no matter how tight the space math gets;
-    // the panel budget follows from it instead of the other way around.
     const listMaxHeight = Math.max(
       STUDIO_DROPDOWN_MIN_LIST_HEIGHT_PX,
       Math.min(naturalPanelHeight, availableVerticalSpace) - chromeHeight
@@ -439,12 +423,9 @@ export function renderStudioSearchableDropdown(
         closePanel();
       },
       optionCommitEvent: "pointerdown",
-      // Closing disposes this control; the callback may already have done so.
       closeOnCommit: false,
       focusTargetAfterClose: triggerEl,
       onOpenChange: (nextOpen) => {
-        // Restore the stylesheet's flex-column layout when opening. An inline
-        // display value would override it and break the list's flex sizing.
         panelEl.setCssStyles({ display: nextOpen ? "" : "none" });
         rootEl.classList.toggle("is-open", nextOpen);
         triggerEl.setAttribute("aria-expanded", String(nextOpen));

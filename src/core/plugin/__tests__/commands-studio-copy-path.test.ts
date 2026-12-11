@@ -31,9 +31,6 @@ describe("CommandManager copy-current-file-path command", () => {
   }) {
     const app = new App();
     (app.workspace.getActiveFile as jest.Mock).mockReturnValue(options?.activeFile ?? null);
-    // CommandManager reads the focused view through getActiveViewOfType(View)
-    // rather than the deprecated workspace.activeLeaf, so the harness resolves
-    // it from the leaf it builds below.
     let activeLeafView: unknown = null;
     (app.workspace.getActiveViewOfType as jest.Mock).mockImplementation(() => activeLeafView);
 
@@ -59,8 +56,6 @@ describe("CommandManager copy-current-file-path command", () => {
           state: { file: options.activeLeafStateFile },
         };
       }
-      // A real leaf always has a view, even when the path only lives in its
-      // view state, and the view is how CommandManager reaches the leaf.
       (activeLeaf as any).view = (activeLeaf as any).view ?? {};
       (activeLeaf as any).view.leaf = activeLeaf;
       activeLeafView = (activeLeaf as any).view;

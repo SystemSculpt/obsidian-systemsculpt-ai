@@ -208,9 +208,6 @@ describe("AgentStreamingTransport", () => {
     await transport.connect();
     await transport.sendSubmit(submit(turnId));
 
-    // The promise resolving is the turn boundary: the server closed the
-    // stream, so there is nothing left to wait on.
-    // connect() synchronizes first, so the snapshot leads the turn's frames.
     expect(seen).toEqual(["session_snapshot", "run_state", "terminal"]);
     expect(transport.state).toBe("open");
     const turnCall = calls.find((call) => String(call.url).includes("/agent/turn"));
@@ -306,8 +303,6 @@ describe("AgentStreamingTransport", () => {
       );
       await transport.sendSubmit(submit("user_native_buffered"));
 
-      // The submit consumes the prewarmed failure decision; it does not put a
-      // new connectivity round trip on the state-changing command's TTFT.
       expect(fetchMock).toHaveBeenCalledTimes(1);
       const stateChangingRequests = nativeRequest.mock.calls.filter(
         ([input]) => input.url.endsWith("/agent/turn"),
@@ -1552,9 +1547,6 @@ describe("AgentStreamingTransport", () => {
     const recovery = transport.forceReconnect();
     while (!snapshotGate.release) await Promise.resolve();
 
-    // The replacement generation is already active while its snapshot is
-    // gated, so the orphaned command's late ACK cannot settle a replay even
-    // before its reader is physically cancelled.
     const controller = staleController as ReadableStreamDefaultController<Uint8Array>;
     controller.enqueue(new TextEncoder().encode(
       `data: ${JSON.stringify({
@@ -1815,11 +1807,9 @@ describe("AgentStreamingTransport", () => {
   it("ignores a frame it cannot parse rather than surfacing partial state", async () => {
     const { transport } = harness([]);
     await transport.connect();
-    // Listen after synchronizing so only the malformed chunk could appear.
     const seen: unknown[] = [];
     transport.addAuthoritativeFrameListener((frame) => seen.push(frame));
 
-    // Reach the private emitter the way a truncated stream chunk would.
     (transport as unknown as { emit: (chunk: string) => void })
       .emit("data: {not json");
 
@@ -1873,7 +1863,6 @@ describe("AgentStreamingTransport", () => {
           session: { id: `session_${"c".repeat(32)}` },
           access: {
             token: "access_token_near_expiry",
-            // Inside the 20s background-refresh window.
             expires_at: new Date(Date.now() + 5_000).toISOString(),
           },
           accepted_capabilities: [{ id: "obsidian.vault", version: 1 }],
@@ -1918,8 +1907,6 @@ describe("AgentStreamingTransport", () => {
       onSegmentSummary: (summary) => summaries.push(summary),
     });
     await transport.connect();
-    // The ASCII prefix crosses the conservative UTF-16 bound while remaining
-    // below 64MB. The multi-byte suffix then crosses the exact UTF-8 bound.
     const prefix = "a".repeat(22_400_000);
     const suffix = "€".repeat(15_000_000);
     request.mockResolvedValueOnce(new Response(

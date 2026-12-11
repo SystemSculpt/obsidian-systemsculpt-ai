@@ -6,15 +6,9 @@ import {
 } from "./StudioFillText";
 import type { StudioJsonValue } from "./types";
 
-/**
- * How a text node that fills its box looks, apart from its text and its box,
- * and how that is saved in the node's config. The box is the node's size and
- * the layout itself is declared in StudioNodeGeometry.
- */
 export type StudioFillTextLook = {
   style: StudioFillTextStyle;
   align: StudioFillTextAlign;
-  /** Null takes the colour of the surface the text sits on. */
   color: string | null;
 };
 
@@ -29,7 +23,6 @@ function readChoice<T extends string>(value: unknown, choices: readonly T[], fal
   return (choices as readonly string[]).includes(candidate) ? (candidate as T) : fallback;
 }
 
-/** The saved look: plain, centred and in the canvas's own ink wherever the config says nothing usable. */
 export function readStudioFillTextLook(config: Record<string, unknown>): StudioFillTextLook {
   const color = config[CONFIG_KEYS.color];
   const hex = typeof color === "string" ? color.trim().toLowerCase() : "";
@@ -40,7 +33,6 @@ export function readStudioFillTextLook(config: Record<string, unknown>): StudioF
   };
 }
 
-/** The config entries that save `change`. No colour of its own is saved as an empty value. */
 export function studioFillTextLookConfig(
   change: Partial<StudioFillTextLook>
 ): Array<[key: string, value: StudioJsonValue]> {

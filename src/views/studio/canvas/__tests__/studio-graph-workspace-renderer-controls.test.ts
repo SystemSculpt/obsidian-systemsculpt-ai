@@ -161,7 +161,6 @@ describe("StudioGraphWorkspaceRenderer controls", () => {
       expect(options.graphInteraction.startMarqueeSelection).not.toHaveBeenCalled();
       workspace.viewportEl!.dispatchEvent(createPointerDown("touch"));
       expect(options.graphInteraction.startCanvasPan).toHaveBeenCalledTimes(1);
-      // Access changes replace the workspace so no formerly disabled card keeps stale controls.
       expect(workspace.refresh({ ...options, readOnly: false })).toBe(false);
     }
     expect(zoomOutSpy).toHaveBeenCalledTimes(1);
@@ -467,7 +466,6 @@ describe("StudioGraphWorkspaceRenderer controls", () => {
         ".ss-studio-graph-workspace-control-row.is-tools .ss-studio-graph-workspace-control-button",
       ),
     );
-    // The cursor, one button per shape kind, then the arrow.
     expect(toolButtons.map((button) => button.dataset.testid)).toEqual([
       "studio.workspace.tool.select",
       "studio.workspace.tool.square",
@@ -488,7 +486,6 @@ describe("StudioGraphWorkspaceRenderer controls", () => {
     click('button[aria-label="Circle tool"]');
     click('button[aria-label="Diamond tool"]');
     click('button[aria-label="Cylinder tool"]');
-    // Clicking the already-armed tool disarms it back to the pointer.
     click('button[aria-label="Arrow tool"]');
 
     expect(selectToolSpy.mock.calls).toEqual([

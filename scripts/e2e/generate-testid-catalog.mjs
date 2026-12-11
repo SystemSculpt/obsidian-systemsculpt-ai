@@ -4,21 +4,11 @@ import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 
-/**
- * Generates the canonical `data-testid` catalog from source.
- *
- * Every interactive element carries a dot-namespaced testid (see
- * UiActionOptions.testId). This script extracts those identities statically
- * and writes the sorted catalog consumed by `npm run e2e -- targets` and
- * validated for freshness by the script gate. Dynamic segments become `*`
- * wildcards (for example `studio.config.option.*`).
- */
 
 export const TESTID_CATALOG_PATH = "testing/e2e/testid-catalog.json";
 
 export const TESTID_GRAMMAR = /^[a-z][a-z0-9-]*(\.([a-z0-9-]+|\*))+$/;
 
-/** Wrapper factories whose call sites carry a positional testid argument. */
 const POSITIONAL_WRAPPERS = [
   "addActionButton",
   "addLink",

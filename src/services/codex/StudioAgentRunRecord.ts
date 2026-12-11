@@ -11,19 +11,16 @@ export type StudioAgentRun = {
   schema: 'studio.agent-run.v1'; id: string; projectId: string; projectPath: string; nodeId: string; title: string;
   workflow?: StudioWorkflow; workflowId?: string; assignmentId?: string; preparationPending?: boolean;
   parentRunId?: string; owner: string;
-  /** The executing machine: its hostname, shown to people, and its stable device ID, absent on records saved before machines had one. */
   machine: string; machineId?: string;
   status: AgentRunStatus; createdAt: string; updatedAt: string; finishedAt?: string;
   threadId: string; turnId: string; request: CodexRequest; result: string; error: string; currentActivity: string;
   activity: CodexActivity[]; messages: AgentRunMessage[]; persistenceError?: string;
 };
-/** Live observation views: only StudioAgentRuns may mutate the retained records. */
 export type StudioAgentRunView = DeepReadonly<StudioAgentRun>;
 export type AgentRunMessageView = DeepReadonly<AgentRunMessage>;
 
 export const isActiveAgentRun = (status: AgentRunStatus): boolean => ['queued', 'running', 'waiting'].includes(status);
 
-// Presentation protocol limits, shared by the live projection and its disk reader.
 export const AGENT_RUN_MAX_RESULT_CHARS = 64_000;
 export const AGENT_RUN_MAX_ACTIVITY_DETAIL_CHARS = 2000;
 export const AGENT_RUN_MAX_ACTIVITY = 40;

@@ -191,7 +191,6 @@ describe("SystemSculptHistoryModal lifecycle", () => {
       expect(listbox.querySelectorAll("[role=option]")).toHaveLength(1);
       expect(listbox.textContent).toContain("Plan chat");
 
-      // Title matches still filter on every keystroke.
       type("studio");
       expect(listbox.querySelectorAll("[role=option]")).toHaveLength(1);
       expect(listbox.textContent).toContain("Studio board");
@@ -301,7 +300,6 @@ describe("SystemSculptHistoryModal lifecycle", () => {
       expect(entries[2].loadSearchText).not.toHaveBeenCalled();
       expect(shown()).toEqual(["First"]);
 
-      // Leaving and returning to the query keeps its running search.
       type("quarterlyx");
       type("quarterly");
       await jest.advanceTimersByTimeAsync(300);

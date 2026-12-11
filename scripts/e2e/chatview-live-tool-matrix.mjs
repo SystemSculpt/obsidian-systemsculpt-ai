@@ -1,20 +1,3 @@
-/**
- * Visible, CLI-driven first-party tool matrix for the real Obsidian ChatView.
- *
- * The journey stays in Ask Approval, owns one fresh marker subtree, and uses
- * exact-effect approval for every mutation: the pending mutation must plan to
- * the identical marker-contained vault outcome as the scenario's expected
- * input. Each submitted turn must finish all
- * of its current-turn tool cards before its continuation marker, and the
- * driver's content-free diagnostics must prove one local start, result-send
- * attempt, and command acknowledgement before continuation, followed by one
- * clean send completion after the command stream closes.
- *
- * `find` is intentionally constrained to one unique marker-owned basename and
- * one requested result; content search is additionally scoped to the marker
- * root. Server-owned `web_search` is not part of this client matrix because an
- * external search result is not deterministic enough for a local release gate.
- */
 
 import {
   LATEST_DURABLE_ASSISTANT_TEXT,
@@ -25,12 +8,6 @@ import {
 const RUN_TIMEOUT_MS = 180000;
 const TOOL_SETTLEMENT_TIMEOUT_MS = 60000;
 
-/**
- * The unique run-scoped marker must be present in the latest durable assistant
- * text. Containment, not byte equality: the live model may legally wrap its
- * reply in benign prose, and every hard guarantee (file bytes, tool states,
- * settlement ordering, banners) is asserted separately and exactly.
- */
 function exactMarkerStep(label, marker) {
   return {
     label,

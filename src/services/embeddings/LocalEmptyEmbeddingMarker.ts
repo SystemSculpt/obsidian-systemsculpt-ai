@@ -4,12 +4,6 @@ import { buildVectorId } from "./utils/vectorId";
 
 const LOCAL_EMPTY_DIMENSION = 1;
 
-/**
- * A local-only namespace for files whose markdown has no semantic text after
- * normalization (for example, frontmatter-only or image-only notes). Keeping
- * it outside the managed namespace prevents it from becoming an embedding
- * dimension hint.
- */
 export const LOCAL_EMPTY_EMBEDDING_NAMESPACE = "systemsculpt:local-empty:v1:1";
 
 export interface LocalEmptyEmbeddingRevision {

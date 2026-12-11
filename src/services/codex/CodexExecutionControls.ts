@@ -8,10 +8,6 @@ import { detectLocalAgents, subscribeLocalAgentDetection, type LocalAgentDetecti
 
 import { CODEX_APPROVAL_MODES, CODEX_APPROVAL_LABELS, isCodexApprovalMode } from './CodexApprovalPolicy';
 
-/**
- * Settings defaults for new chats: provider, Codex and Claude Code choices.
- * Chat itself switches these from its run line (AgentRunLine).
- */
 export function mountCodexExecutionControls(parent: HTMLElement, plugin: SystemSculptPlugin, context?: Record<string, never>): () => void {
   const desktop = hasHostCapability('local-cli', parent);
   const root = parent.createDiv({ cls: 'ss-codex-controls', attr: { role: 'group', 'aria-label': 'Text execution' } });
@@ -39,7 +35,6 @@ export function mountCodexExecutionControls(parent: HTMLElement, plugin: SystemS
   mode.title = 'Auto reviews requests in the vault workspace. Ask lets you review; Codex settings inherits your own configuration.';
   root.append(permissions);
   const claude = mountClaudeExecutionControls(root, plugin, () => desktop && backend() === 'claude');
-  // Detection belongs to the provider group, after its current choices.
   root.append(...[detect, detectionStatus].filter((element) => element !== undefined));
   const render = () => {
     if (disposed) return;

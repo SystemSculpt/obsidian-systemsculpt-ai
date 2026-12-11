@@ -364,8 +364,6 @@ export class AudioProcessorApiClient {
     try {
       if (text && text.length <= MAX_JSON_RESPONSE_CHARS) payload = JSON.parse(text);
     } catch {
-      // Gateways can return HTML or text for HTTP failures. Preserve their
-      // status and Retry-After instead of treating them as malformed success.
       if (response.ok) malformed("The audio service returned malformed JSON.");
     }
     if (!response.ok) {

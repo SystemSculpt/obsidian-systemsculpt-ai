@@ -1,21 +1,11 @@
-/**
- * Pure geometry for the Studio image board.
- *
- * Board boxes are stored normalized to the base image (0..1 spans the image,
- * values outside hang off it) with a rotation in degrees about the box
- * centre. Every calculation that involves rotation happens in base pixels so
- * a rotated box stays rectangular on non-square images.
- */
 
 export type StudioImageBoardPoint = { x: number; y: number };
 export type StudioImageBoardSize = { width: number; height: number };
 export type StudioImageBoardFrame = { x: number; y: number; width: number; height: number };
 export type StudioImageBoardBox = StudioImageBoardFrame & { rotation: number };
 
-/** Canvas `setTransform` order: x' = a·x + c·y + e, y' = b·x + d·y + f. */
 export type StudioImageBoardAffine = readonly [number, number, number, number, number, number];
 
-/** -1 / 0 / 1 per axis: which side of the box a resize handle sits on. */
 export type StudioImageBoardHandle = { x: -1 | 0 | 1; y: -1 | 0 | 1 };
 
 export const STUDIO_IMAGE_BOARD_UNIT_FRAME: StudioImageBoardFrame = { x: 0, y: 0, width: 1, height: 1 };
@@ -27,7 +17,6 @@ export function clampNumber(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
 
-/** Degrees folded into (-180, 180]. */
 export function normalizeRotation(degrees: number): number {
   if (!Number.isFinite(degrees)) {
     return 0;
@@ -45,7 +34,7 @@ export function scaleAffine(x: number, y: number): StudioImageBoardAffine {
   return [x, 0, 0, y, 0, 0];
 }
 
-/** @internal Unit-tested directly. */
+/** @internal */
 export function rotateAffine(degrees: number): StudioImageBoardAffine {
   const radians = (degrees * Math.PI) / 180;
   const cos = Math.cos(radians);
@@ -53,7 +42,6 @@ export function rotateAffine(degrees: number): StudioImageBoardAffine {
   return [cos, sin, -sin, cos, 0, 0];
 }
 
-/** `outer ∘ inner`: a point is transformed by `inner` first. */
 export function multiplyAffine(
   outer: StudioImageBoardAffine,
   inner: StudioImageBoardAffine
@@ -108,7 +96,6 @@ function boxCenterPx(box: StudioImageBoardFrame, base: StudioImageBoardSize): St
   };
 }
 
-/** Box-local pixels (origin at the box centre) → base pixels. */
 export function boxLocalTransform(
   box: StudioImageBoardBox,
   base: StudioImageBoardSize
@@ -117,7 +104,6 @@ export function boxLocalTransform(
   return multiplyAffine(translateAffine(center.x, center.y), rotateAffine(box.rotation));
 }
 
-/** Base pixels → target pixels for a target that shows exactly `view`. */
 export function viewTransform(
   view: StudioImageBoardFrame,
   base: StudioImageBoardSize,
@@ -131,7 +117,6 @@ export function viewTransform(
   );
 }
 
-/** The four corners in normalized board units, clockwise from top-left. */
 function boxCorners(
   box: StudioImageBoardBox,
   base: StudioImageBoardSize
@@ -151,7 +136,6 @@ function boxCorners(
   });
 }
 
-/** Axis-aligned bounds of a (possibly rotated) box, normalized. */
 export function boxBounds(
   box: StudioImageBoardBox,
   base: StudioImageBoardSize
@@ -175,10 +159,6 @@ export function unionFrames(frames: StudioImageBoardFrame[]): StudioImageBoardFr
   return { x: left, y: top, width: right - left, height: bottom - top };
 }
 
-/**
- * `frame` moved the least distance that puts it inside `within`. On an axis
- * where it is too large to fit, it is centred instead.
- */
 export function keepFrameWithin(
   frame: StudioImageBoardFrame,
   within: StudioImageBoardFrame
@@ -203,7 +183,6 @@ export function padFrame(frame: StudioImageBoardFrame, ratio: number): StudioIma
   };
 }
 
-/** A normalized point expressed in the box's own unrotated pixel frame. */
 export function pointInBoxLocal(
   box: StudioImageBoardBox,
   base: StudioImageBoardSize,
@@ -214,7 +193,6 @@ export function pointInBoxLocal(
   return inverse ? applyAffine(inverse, pixel) : pixel;
 }
 
-/** `slopPx` widens the hit area so thin boxes stay grabbable. */
 export function hitTestBox(
   box: StudioImageBoardBox,
   base: StudioImageBoardSize,
@@ -229,11 +207,6 @@ export function hitTestBox(
   );
 }
 
-/**
- * Drags one handle of `box` to `pointer` while the opposite side stays put,
- * exactly like a design tool: the anchor is fixed in base pixels, so the
- * result is correct for rotated boxes too.
- */
 export function resizeBox(
   box: StudioImageBoardBox,
   base: StudioImageBoardSize,
@@ -251,7 +224,6 @@ export function resizeBox(
   if (options.keepAspect && size.width > 0 && size.height > 0) {
     const aspect = size.width / size.height;
     if (handle.x !== 0 && handle.y !== 0) {
-      // Follow whichever axis the pointer pushed further.
       if (width / size.width >= height / size.height) {
         height = width / aspect;
       } else {
@@ -278,7 +250,6 @@ export function resizeBox(
   };
 }
 
-/** Angle in degrees of `pointer` around the box centre; 0 points straight up. */
 export function rotationToward(
   box: StudioImageBoardFrame,
   base: StudioImageBoardSize,
@@ -293,7 +264,6 @@ export function rotationToward(
   return normalizeRotation((Math.atan2(dy, dx) * 180) / Math.PI + 90);
 }
 
-/** A box spanning two points along its own x axis: how arrows are drawn. */
 export function boxBetweenPoints(
   start: StudioImageBoardPoint,
   end: StudioImageBoardPoint,
@@ -325,7 +295,6 @@ export function frameFromPoints(
   };
 }
 
-/** True when two boxes overlap or touch, within `slopPx` base pixels, whatever their rotation. */
 export function boxesTouch(
   a: StudioImageBoardBox,
   b: StudioImageBoardBox,
@@ -336,8 +305,6 @@ export function boxesTouch(
     boxCorners(box, base).map((corner) => ({ x: corner.x * base.width, y: corner.y * base.height }));
   const first = cornersPx(a);
   const second = cornersPx(b);
-  // Separating axes: two rectangles are apart only if one of their four edge
-  // directions shows a gap between them.
   for (const corners of [first, second]) {
     for (let index = 0; index < 2; index += 1) {
       const edge = { x: corners[index + 1].x - corners[index].x, y: corners[index + 1].y - corners[index].y };
@@ -360,12 +327,10 @@ export function boxesTouch(
   return true;
 }
 
-/** Edges a box may line up with while it is moved, resized or drawn; normalized. */
 export type StudioImageBoardSnapLines = { x: readonly number[]; y: readonly number[] };
 
 export type StudioImageBoardSnap<T> = {
   value: T;
-  /** The line landed on along each axis, for drawing a guide; null when free. */
   guideX: number | null;
   guideY: number | null;
 };
@@ -381,7 +346,6 @@ function nearestLine(value: number, lines: readonly number[], reach: number): nu
   return best;
 }
 
-/** Snaps a point to the nearest line on each axis independently. */
 export function snapPointToLines(
   point: StudioImageBoardPoint,
   lines: StudioImageBoardSnapLines,
@@ -392,7 +356,6 @@ export function snapPointToLines(
   return { value: { x: guideX ?? point.x, y: guideY ?? point.y }, guideX, guideY };
 }
 
-/** Moves a frame, without resizing it, so its nearest edge on each axis lands on a line. */
 export function snapFrameMove(
   frame: StudioImageBoardFrame,
   lines: StudioImageBoardSnapLines,
@@ -411,7 +374,6 @@ export function snapFrameMove(
   return { value: { ...frame, x: x.start, y: y.start }, guideX: x.guide, guideY: y.guide };
 }
 
-/** Lands the edges a resize handle drags on the nearest lines; the opposite edges stay put. */
 export function snapFrameResize(
   frame: StudioImageBoardFrame,
   handle: StudioImageBoardHandle,
@@ -450,7 +412,6 @@ export function framesOverlap(a: StudioImageBoardFrame, b: StudioImageBoardFrame
   return a.x <= b.x + b.width && b.x <= a.x + a.width && a.y <= b.y + b.height && b.y <= a.y + a.height;
 }
 
-/** The smallest convex outline around `points`, in order around it. */
 export function convexHull(points: readonly StudioImageBoardPoint[]): StudioImageBoardPoint[] {
   const sorted = points.slice().sort((a, b) => a.x - b.x || a.y - b.y);
   if (sorted.length < 3) {
@@ -458,7 +419,6 @@ export function convexHull(points: readonly StudioImageBoardPoint[]): StudioImag
   }
   const turn = (o: StudioImageBoardPoint, a: StudioImageBoardPoint, b: StudioImageBoardPoint): number =>
     (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
-  // Andrew's monotone chain: one pass along the bottom, one back along the top.
   const half = (ordered: readonly StudioImageBoardPoint[]): StudioImageBoardPoint[] => {
     const chain: StudioImageBoardPoint[] = [];
     for (const point of ordered) {

@@ -322,7 +322,6 @@ it.each(['new-chat', 'close'] as const)('fences a reattachment superseded by %s 
   allowDetach.resolve();
   await Promise.all([loading, departing]);
   const departedIdentity = h.view.chatId;
-  // A closed/superseded pane must not regain a transcript or metadata subscription.
   peer.chatFontSize = 'small';
   h.finish.resolve({ text: 'Answer after superseded reattachment' });
   await run;

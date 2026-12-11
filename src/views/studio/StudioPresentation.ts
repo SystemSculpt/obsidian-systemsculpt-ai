@@ -1,9 +1,3 @@
-/**
- * Owns a leaf's presentation-only subscriptions and clocks. Hidden cards keep
- * their DOM and local controls, but release their observers. Showing reads the
- * current source once instead of replaying every update received while hidden.
- * Execution and persistence must never be registered here.
- */
 export class StudioPresentation {
   private visible = true;
   private readonly bindings = new Set<{ start: () => void; stop: () => void }>();
@@ -27,7 +21,6 @@ export class StudioPresentation {
     }
   }
 
-  /** Deliver an asynchronous preview only when its leaf can present it. */
   deliver(paint: () => void): Promise<void> {
     if (this.disposed) return Promise.resolve();
     if (this.visible) { paint(); return Promise.resolve(); }
@@ -45,7 +38,6 @@ export class StudioPresentation {
   watch(paint: () => void, subscribe: (refresh: () => void) => () => void): { refresh: () => void; dispose: () => void } {
     let disposed = false;
     let detach: (() => void) | null = null;
-    // Async load completions use this same gate, including after card removal.
     const refresh = (): void => { if (!disposed && this.visible) paint(); };
     const binding = {
       start: (): void => { detach = subscribe(refresh); refresh(); },

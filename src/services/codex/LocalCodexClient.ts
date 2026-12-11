@@ -12,7 +12,6 @@ export type CodexCallbacks = {
   log: (text: string) => void;
   request: (method: string, params: CodexJson, signal: AbortSignal, requestId?: string | number) => Promise<unknown>;
   thread: (threadId: string) => void | Promise<void>;
-  /** Tail snapshot plus its absolute character offset in this turn's text. */
   text?: (text: string, offset?: number) => void;
   activity?: (activity: CodexActivity, item?: CodexJson) => void;
   ready?: (control: { turnId: string; send: (text: string) => Promise<void> }) => void;
@@ -26,7 +25,6 @@ type CodexLiveConnection = {
 };
 const codexConnectionKey = (input: CodexRequest) => JSON.stringify([input.workingDirectory, resolveCodexOptions(input), 'approvalMode' in input ? input.approvalMode : undefined, input.dynamicTools]);
 
-/** Retain a loaded native thread while this chat is attached; Codex owns its approval scopes. */
 export class CodexChatTransport {
   connection?: CodexLiveConnection;
   closing: Promise<void> = Promise.resolve();
@@ -48,13 +46,11 @@ export class CodexChatTransport {
   async close(): Promise<void> { const connection = this.connection; this.connection = undefined; if (connection) this.closing = connection.close(); await this.closing; }
 }
 
-/** A single native thread by default; chat may explicitly retain its loaded thread. */
 export async function runLocalCodex(input: CodexRequest, signal: AbortSignal, callbacks: CodexCallbacks, owner?: CodexChatTransport): Promise<CodexResult> {
   if (!input.prompt.trim() || input.prompt.length > 256_000) throw new Error('A Codex prompt must contain 1–256,000 characters.');
   if (signal.aborted) throw new Error('Codex run canceled.');
   if (owner?.connection) return owner.connection.next(input, signal, callbacks);
   const options = resolveCodexOptions(input);
-  // Chat supplies its Auto default explicitly; Studio keeps native inheritance.
   const approvalMode = resolveCodexApprovalMode(input.approvalMode ?? 'settings');
   const approvalParameters = codexApprovalParameters(approvalMode, input.workingDirectory);
   const approvalItems = new Map<string, CodexJson>();
@@ -72,7 +68,6 @@ export async function runLocalCodex(input: CodexRequest, signal: AbortSignal, ca
   let completion = new Promise<CodexResult>((resolve, reject) => { complete = resolve; fail = reject; });
   void completion.catch(() => {});
   try {
-    // Reserve a known thread before resume can change its native configuration.
     if (input.threadId) claimThread(input.threadId);
     connection = await connectCodex(input.workingDirectory, owner ? lifetime.signal : signal, {
       error: error => {
@@ -134,8 +129,6 @@ export async function runLocalCodex(input: CodexRequest, signal: AbortSignal, ca
       }
       if (isRecord(last) && last.status === 'inProgress') throw new Error('The saved native turn is still active. Reconnect after Codex finishes; Studio will not start a duplicate turn.');
     }
-    // Settings resumes refresh historic permissions from today's native config.
-    // The ephemeral thread resolves policy only; it never runs a model turn.
     const native = input.threadId && approvalMode === 'settings' ? await connection.request('thread/start', { ...parameters, ephemeral: true }) : undefined;
     if (native && (native.approvalPolicy == null || typeof native.approvalsReviewer !== 'string' || !isRecord(native.sandbox))) {
       throw new Error('Codex did not resolve its configured permissions.');
@@ -143,7 +136,6 @@ export async function runLocalCodex(input: CodexRequest, signal: AbortSignal, ca
     const profile = native && isRecord(native.activePermissionProfile) ? native.activePermissionProfile.id : undefined;
     const thread = await connection.request(input.threadId ? 'thread/resume' : 'thread/start', {
       ...(!input.threadId && input.dynamicTools?.length ? { dynamicTools: input.dynamicTools } : {}),
-      // Chat never reads resumed history, and it can repeat every earlier image inline.
       ...parameters, ...approvalParameters.thread, ...(input.threadId ? { threadId: input.threadId, excludeTurns: true } : {}),
       ...(native ? { approvalPolicy: native.approvalPolicy,
         approvalsReviewer: native.approvalsReviewer, ...(typeof profile === 'string' ? { permissions: profile } : {}) } : {}),

@@ -35,7 +35,6 @@ import {
   resultDeliveryCommandProof,
 } from "./toolResultDelivery";
 
-/** Assertions that bind captured tool completion to assistant continuation. */
 
 export function capturedContinuationEntries(
   capture: ToolLifecycleCapture,
@@ -80,12 +79,6 @@ export function capturedContinuationEntries(
     consumed.add(historical);
     rebound.push([historicalElement, live[1]]);
   }
-  // Reopening a saved chat re-renders every settled turn into fresh elements,
-  // leaving the prior render generation behind as disconnected twins. A
-  // disconnected rendered part whose turn currently shows exactly the same
-  // text in a connected element is that superseded generation, not extra
-  // content — drop it. Genuine duplication keeps both copies connected and a
-  // genuine content change breaks the exact-text match, so both still fail.
   const connectedTexts = new Map<string | null, Set<string>>();
   for (const [element, observation] of [
     ...entries.filter((entry) => !consumed.has(entry)),

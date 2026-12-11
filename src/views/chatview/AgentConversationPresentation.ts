@@ -18,26 +18,22 @@ export type PresentedAgentError = Readonly<{
   message: string;
   action?: "see-plans" | "monthly" | "update-card" | "add-credits" | "detect" | "sign-in" | "use-hosted";
   details?: string;
-  /** Local report id, or a legacy server incident id while capture settles. */
   reportId?: string;
 }>;
 
 const LOCAL_REPORT_ID = /^report_(?!0{32}$)[a-f0-9]{32}$/;
 const SERVER_INCIDENT_ID = /^incident_(?!0{32}$)[a-f0-9]{32}$/;
 
-/** @internal Unit-tested directly. */
+/** @internal */
 export function presentAgentErrorMessage(
   _message: string,
   interrupted: boolean,
 ): string {
-  // Service messages are not a product copy contract. Keep implementation,
-  // transport, and upstream identities behind the first-party boundary.
   return interrupted
     ? "Retry this message to continue."
     : "SystemSculpt could not complete the response.";
 }
 
-/** Final defense before service failures become visible product copy. */
 export function presentAgentError(
   error: ManagedAgentError,
   retryable: boolean,
@@ -75,7 +71,6 @@ export function presentAgentError(
     return {
       heading: "Payment failed",
       message: "Your last payment failed. Update your card to get your monthly credits.",
-      // Fix the card on the existing plan, never a second checkout (T-5348).
       action: "update-card",
     };
   }
@@ -83,7 +78,6 @@ export function presentAgentError(
     return {
       heading: "Out of credits",
       message: "$9 a month for 10,000 credits.",
-      // One tap to the Monthly checkout, not the pricing page (T-5302).
       action: "monthly",
     };
   }
@@ -113,8 +107,6 @@ export function presentAgentError(
     INTERRUPTED_ERROR_CODE.test(error.code)
     || INTERRUPTED_UI_WORDING.test(error.message)
   );
-  // A valid incident id lets the user copy the local content-free report.
-  // Keep it available even when retrying may recover the interrupted turn.
   const reportId = error.reportId && LOCAL_REPORT_ID.test(error.reportId)
     ? error.reportId
     : error.incidentId && SERVER_INCIDENT_ID.test(error.incidentId)
@@ -128,7 +120,7 @@ export function presentAgentError(
   };
 }
 
-/** @internal Tests type their fixtures with this. */
+/** @internal */
 export type AgentPresentationPhase =
   | "idle"
   | "submitting"
@@ -146,7 +138,6 @@ export type AgentConversationPresentation = Readonly<{
   phase: AgentPresentationPhase;
   busy: boolean;
   composerRunning: boolean;
-  /** Whether parts can show live progress; approval waits suppress the tail separately. */
   progressActive: boolean;
   visibleParts: readonly AgentPart[];
   activityStatus: string;
@@ -196,9 +187,6 @@ function activityStatus(
   snapshot: AgentConversationSnapshot | null,
   phase: AgentPresentationPhase,
 ): string {
-  // Terminal truth wins even when the final journal retains an in-flight tool
-  // record. Otherwise a failed search can present a completed checkmark beside
-  // "Searching", making two lifecycle presenters contradict each other.
   if (phase === "idle") return "Idle";
   if (phase === "completed") return "Done";
   if (phase === "cancelled") return "Stopped";
@@ -210,7 +198,6 @@ function activityStatus(
       ? "Waiting for your answer"
       : "Waiting for your approval";
   }
-  // Recovery outranks stale tool activity without inventing a tool outcome.
   if (snapshot?.statusLabel === "Connection interrupted") return "Reconnecting";
   if (phase === "recovering") return "Continuing";
   const activeTools = snapshot?.parts.filter((part): part is AgentToolPart =>
@@ -242,11 +229,6 @@ function activityStatus(
   }
 }
 
-/**
- * The only projection from transport lifecycle into chat presentation.
- * Idle and terminal snapshots override the outer pending promise. Recovery
- * keeps the run stoppable, but frozen parts must not imply live progress.
- */
 export function presentAgentConversation(
   snapshot: AgentConversationSnapshot | null,
   requestPending: boolean,

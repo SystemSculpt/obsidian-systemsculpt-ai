@@ -18,7 +18,6 @@ export class SystemSculptSearchModal extends StandardModal {
   private searchInputEl: HTMLInputElement | null = null;
   private statusEl: HTMLElement | null = null;
   private listEl: HTMLElement | null = null;
-  /** Each excerpt's full text, so a narrower or wider list can fit it again. */
   private readonly excerptSources = new WeakMap<HTMLElement, { text: string; query: string }>();
   private listResizeObserver: ResizeObserver | null = null;
   private excerptWidth = 0;
@@ -28,10 +27,6 @@ export class SystemSculptSearchModal extends StandardModal {
   private readonly RECENT_LIMIT = 25;
   private readonly STABLE_TOP_COUNT = 14;
   private readonly SEARCH_DEBOUNCE_MS = 180;
-  /**
-   * Semantic results cost a managed query, so they wait until typing pauses
-   * this long, and never run for one- or two-character prefixes.
-   */
   private readonly SEMANTIC_IDLE_MS = 400;
   private readonly SEMANTIC_MIN_CHARS = 3;
   private readonly listId = `ss-search-results-${++SystemSculptSearchModal.nextListId}`;
@@ -42,11 +37,9 @@ export class SystemSculptSearchModal extends StandardModal {
   private semanticHandle: number | null = null;
   private searchAbortController: AbortController | null = null;
   private semanticAbortController: AbortController | null = null;
-  /** The pointer moved over this query's results: the person may be about to click one. */
   private pointerOverResults = false;
   private previewAbortController: AbortController | null = null;
   private querySerial = 0;
-  /** Keeps the engine's index while the modal is open; it is freed some minutes after close. */
   private releaseEngine: (() => void) | null = null;
 
   constructor(plugin: SystemSculptPlugin) {
@@ -198,7 +191,6 @@ export class SystemSculptSearchModal extends StandardModal {
       this.ownerWindow.clearTimeout(this.debounceHandle);
       this.debounceHandle = null;
     }
-    // An emptied box shows recents at once, never the cleared query's results.
     if (!query.trim()) {
       void this.executeSearch(query);
       return;
@@ -233,8 +225,6 @@ export class SystemSculptSearchModal extends StandardModal {
     }
 
     try {
-      // Lexical results on every debounced keystroke; semantic ones follow
-      // once typing pauses.
       const response = await this.engine.search(trimmed, {
         mode: "smart",
         sort: "relevance",
@@ -247,8 +237,6 @@ export class SystemSculptSearchModal extends StandardModal {
       const indexing = response.stats.indexingPending && response.stats.metadataOnly;
       const semanticFollows = !indexing && trimmed.length >= this.SEMANTIC_MIN_CHARS;
       if (semanticFollows && response.results.length === 0) {
-        // A question that matches no words yet may still match by meaning:
-        // keep what is on screen until the semantic pass decides.
         if (!this.hasRenderedResults()) this.renderLoading("Searching...");
       } else {
         this.renderResponse(response);
@@ -278,7 +266,6 @@ export class SystemSculptSearchModal extends StandardModal {
     }, Math.max(0, this.SEMANTIC_IDLE_MS - this.SEARCH_DEBOUNCE_MS));
   }
 
-  /** Also stops waiting for a pass already running: its query is out of date. */
   private cancelSemanticPass() {
     if (this.semanticHandle !== null) {
       this.ownerWindow.clearTimeout(this.semanticHandle);
@@ -303,10 +290,8 @@ export class SystemSculptSearchModal extends StandardModal {
       if (current() && response.stats.usedEmbeddings) {
         this.renderResponse(response, { stabilize: true });
       } else if (current() && lexical.results.length === 0) {
-        // No semantic answer: the empty lexical result is the answer.
         this.renderResponse(lexical);
       }
-      // Otherwise the lexical results already on screen stand.
     } catch {
       if (current() && lexical.results.length === 0) this.renderResponse(lexical);
     } finally {
@@ -396,8 +381,6 @@ export class SystemSculptSearchModal extends StandardModal {
   ) {
     if (!this.listEl) return;
     const previousState = this.captureListState();
-    // A refresh of the same query takes its better order unless the person is
-    // already choosing a result; then the rows they can see stay put.
     const orderedResults = options.stabilize && previousState.choosing
       ? this.stabilizeResults(results, previousState.renderedPaths, previousState.focusedPath)
       : results;
@@ -427,7 +410,6 @@ export class SystemSculptSearchModal extends StandardModal {
     this.syncListFade();
   }
 
-  /** Rows below the fold fade out at the edge instead of being cut through. */
   private syncListFade() {
     const list = this.listEl;
     if (!list) return;
@@ -442,8 +424,6 @@ export class SystemSculptSearchModal extends StandardModal {
     const titleEl = header.createDiv({ cls: "ss-search__title" });
     this.appendHighlightedText(titleEl, result.title, query);
 
-    // The title already names the note; the meta line says where it lives and
-    // when it changed. A long folder shortens before the date ever does.
     const meta = item.createDiv({ cls: "ss-search__meta" });
     const slash = result.path.lastIndexOf("/");
     if (slash > 0) {
@@ -460,11 +440,6 @@ export class SystemSculptSearchModal extends StandardModal {
     return item;
   }
 
-  /**
-   * An excerpt longer than its lines ends on the last whole word that fits,
-   * then an ellipsis. CSS line-clamp alone cuts through a word ("hea…"); it
-   * stays as the fallback while the list is not laid out yet.
-   */
   private fitExcerpt(el: HTMLElement) {
     const source = this.excerptSources.get(el);
     if (!source) return;
@@ -624,7 +599,6 @@ export class SystemSculptSearchModal extends StandardModal {
       renderedPaths: items.map((item) => item.getAttribute("data-path") ?? "").filter(Boolean),
       focusedPath: activeItem?.getAttribute("data-path") ?? null,
       hadListFocus: !!activeItem,
-      // A focused result, a pointer moving over the results, or a scrolled list.
       choosing: !!activeItem || this.pointerOverResults || (this.listEl?.scrollTop ?? 0) > 0,
     };
   }
@@ -702,10 +676,6 @@ export class SystemSculptSearchModal extends StandardModal {
 
     const rawMatches: Array<{ start: number; end: number }> = [];
     for (const term of terms) {
-      // A term marks words that start with it ("cross" in "crossing"), never
-      // the inside of another word ("the" in "then"). Scripts written without
-      // spaces between words match anywhere. No lookbehind: iOS before 16.4
-      // rejects it, so the boundary is captured and skipped.
       const boundary = UNSPACED_SCRIPT.test(term) ? "()" : "(^|[^\\p{L}\\p{N}])";
       const pattern = new RegExp(`${boundary}(${escapeRegExp(term)})`, "giu");
       for (const match of text.matchAll(pattern)) {
@@ -741,10 +711,6 @@ export class SystemSculptSearchModal extends StandardModal {
   }
 }
 
-/**
- * Words a question is made of rather than what it is about. Marking every
- * "the" and "is" in a result hides the words that made it match.
- */
 const HIGHLIGHT_STOP_WORDS = new Set([
   "a", "about", "an", "and", "any", "are", "as", "at", "be", "but", "by", "can", "could", "did", "do", "does",
   "for", "from", "had", "has", "have", "how", "i", "if", "in", "into", "is", "it", "its", "me", "my", "of", "on",
@@ -753,21 +719,14 @@ const HIGHLIGHT_STOP_WORDS = new Set([
   "you", "your",
 ]);
 
-/**
- * The query's content words, longest first. A one-word query keeps its word
- * even when it is a common one; a half-typed question ("when did the") marks
- * nothing rather than every "the".
- * @internal Exported for focused query tests, not a public plugin API.
- */
+/** @internal */
 export function highlightTerms(query: string): string[] {
   const typed = query.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
   const words = [...new Set(typed)];
   const last = typed.length > 1 ? typed[typed.length - 1] : null;
   const content = words.filter((word) =>
     !HIGHLIGHT_STOP_WORDS.has(word)
-    // A lone letter is a fragment ("s" of "what's", "e" of "e-mail"), not a word to mark.
     && (word.length > 1 || UNSPACED_SCRIPT.test(word))
-    // The word still being typed ("th" on the way to "the") waits until it is a word.
     && !(word === last && isStopWordPrefix(word)));
   return (content.length > 0 || words.length !== 1 ? content : words).sort((a, b) => b.length - a.length);
 }
@@ -777,7 +736,6 @@ function isStopWordPrefix(word: string): boolean {
   return false;
 }
 
-/** Scripts written without spaces between words. */
 const UNSPACED_SCRIPT = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u;
 
 function escapeRegExp(value: string): string {

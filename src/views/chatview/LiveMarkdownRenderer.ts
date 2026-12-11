@@ -36,7 +36,6 @@ const LEASED_STREAM_MARKDOWN_SELECTOR = [
 ].join(",");
 const FENCE_OPEN = /^([ \t]*)(`{3,}|~{3,})(.*)$/;
 const FENCE_CLOSE = /^([ \t]*)(`{3,}|~{3,})[ \t]*$/;
-/** CommonMark: a closing fence is indented at most three spaces. */
 const FENCE_CLOSE_MAX_INDENT = 3;
 const LIST_ITEM_LINE = /^[ \t]{0,3}(?:[-*+]|\d{1,9}[.)])(?:[ \t]|$)/;
 const LIST_ITEM_PARTS = /^([ \t]{0,3})([-*+]|\d{1,9}[.)])([ \t]*)(.*)$/;
@@ -91,11 +90,6 @@ type PreservedDomState = Readonly<{
   }>[];
 }>;
 
-/**
- * The trailing run of a target's child nodes that one commit may replace.
- * Nodes up to and including `after` belong to settled Markdown blocks and are
- * never touched while the rest of the message streams.
- */
 type DomRegion = Readonly<{
   root: HTMLElement;
   after: Node | null;
@@ -129,22 +123,12 @@ type PlainBlockRange = Readonly<{
   start: number;
 }>;
 
-/**
- * Markdown blocks that can no longer change while the message streams. They
- * are parsed and mounted once; only the open tail after them is re-rendered.
- */
 type SettledMarkdown = {
   markdown: string;
   anchor: Node | null;
   leases: Component[];
 };
 
-/*
- * `tailStart` is where the re-rendered open region begins. Zero renders the
- * whole message, which is the only shape a final render may take. Blocks in
- * [settleStart, tailStart) became complete since the last commit and are
- * parsed once on their own before joining the settled prefix.
- */
 type RenderPlan = Readonly<{
   markdown: string;
   resetSettled: boolean;
@@ -159,11 +143,9 @@ type LiveMarkdownState = {
   committedRevision: number;
   committedMarkdown: string | null;
   committedFinal: boolean;
-  /** Block signatures of the committed open region only. */
   committedBlocks: readonly RenderedMarkdownBlock[];
   committedTail: string | null;
   committedTailStart: number;
-  /** Lease for the nodes of the committed open region. */
   lease: Component | null;
   settled: SettledMarkdown;
   failedRevision: number | null;
@@ -218,7 +200,6 @@ function isDomInstance<T extends Element>(
     : Object.prototype.isPrototypeOf.call(constructor.prototype, node);
 }
 
-/** The width of leading indentation, with tab stops every four columns. */
 function indentColumns(indent: string): number {
   let columns = 0;
   for (const character of indent) {
@@ -227,10 +208,6 @@ function indentColumns(indent: string): number {
   return columns;
 }
 
-/**
- * The column where a list item's content starts: after its marker and one to
- * four spaces, or one space when the item is blank or starts with indented code.
- */
 function listContentColumn(line: string): number {
   const [, lead = "", marker = "", gap = "", rest = ""] = LIST_ITEM_PARTS.exec(line) ?? [];
   const markerEnd = indentColumns(lead) + marker.length;
@@ -248,20 +225,7 @@ function countOccurrences(line: string, token: string): number {
   return count;
 }
 
-/**
- * Returns the offset where the last streamed Markdown block that may still
- * change begins, scanning from a previous boundary. Everything before it is a
- * run of complete top-level blocks: a blank line ends them, the next line
- * starts at column zero, and no fence, math block, comment, or loose list
- * spans the boundary. Unknown shapes keep more text in the open tail, which
- * costs time but never changes what is shown. The final render always parses
- * the whole message, so reference links and footnotes resolve on settlement.
- *
- * A closing fence may be indented at most three columns past the content of
- * the list item that holds its opening fence, or three spaces outside a list;
- * a deeper fence line, such as one inside a docstring, is code.
- * @internal Unit-tested directly.
- */
+/** @internal */
 export function stableMarkdownBoundary(markdown: string, start = 0): number {
   let boundary = start;
   let fence: Readonly<{ char: string; length: number; maxCloseIndent: number }> | null = null;
@@ -269,7 +233,6 @@ export function stableMarkdownBoundary(markdown: string, start = 0): number {
   let obsidianComment = false;
   let htmlComment = false;
   let blockHasListItem = false;
-  // Content columns of the list items still open in this block, outermost first.
   let listColumns: number[] = [];
   let blankAfterContent = false;
   let sawContent = false;
@@ -339,13 +302,9 @@ export function stableMarkdownBoundary(markdown: string, start = 0): number {
   return boundary;
 }
 
-/** Obsidian tables cannot interrupt prose. Add a render-only block break. */
 function markdownWithTableBreaks(markdown: string): string | Promise<string> {
   if (!markdown.includes("|") || !/(?:^|\n) {0,3}\|?[ \t]*:?-{3,}/.test(markdown)) return markdown;
-  // Reuse Studio's bundled language pack, but never evaluate it on plugin load
-  // or for ordinary prose. Its syntax trees own fences, HTML and indentation.
   return import("@codemirror/lang-markdown").then(({ commonmarkLanguage, markdownLanguage }) => {
-    // Lezer expects LF. Keep offsets aligned without changing rendered bytes.
     const source = markdown.replace(/\r(?=\n)/g, " ");
     const original = commonmarkLanguage.parser.parse(source);
     const paragraphAt = (offset: number) => {
@@ -364,19 +323,13 @@ function markdownWithTableBreaks(markdown: string): string | Promise<string> {
       if (separator.index === 0) continue;
       const lineStart = source.lastIndexOf("\n", separator.index - 2) + 1;
       if (lineStart < tableParagraphEnd) continue;
-      // Parse only this header and delimiter: an earlier pipe-containing prose
-      // line can prevent Lezer's full-document parser from discovering a table.
       const candidate = source.slice(lineStart, separator.index + separator[0].length);
       const table = markdownLanguage.parser.parse(candidate).topNode.firstChild;
       if (table?.name !== "Table") continue;
       const delimiter = table.getChild("TableDelimiter");
       const paragraph = paragraphAt(lineStart + table.from);
-      // Single-line code/HTML in a cell is formatting, not a literal block.
-      // Reject only literals spanning the header or delimiter's line break.
       if (!paragraph || !delimiter
         || paragraphAt(lineStart + delimiter.from)?.from !== paragraph.from) continue;
-      // CommonMark keeps table body rows in the same paragraph. Do not split
-      // those rows into another table when they resemble a header/delimiter.
       tableParagraphEnd = paragraph.to;
       if (lineStart <= paragraph.from) continue;
       const newline = markdown.slice(lineStart - 2, lineStart) === "\r\n" ? "\r\n" : "\n";
@@ -891,10 +844,6 @@ function reconcileCompatibleTree(current: Node, incoming: Node): void {
   reconcileChildNodes(current, Array.from(current.childNodes), incoming);
 }
 
-/*
- * The current nodes always run to the end of their parent, so appended
- * incoming nodes land after them.
- */
 function reconcileChildNodes(
   currentParent: Node,
   current: readonly ChildNode[],
@@ -960,12 +909,7 @@ function reconcileRegion(region: DomRegion, staging: HTMLElement): void {
   restoreDomState(region, preserved);
 }
 
-/**
- * Applies a detached Markdown render without remounting stable nodes.
- * Compatible changed blocks are updated in place so text nodes,
- * selection, focus and code controls remain stable during ordinary deltas.
- * @internal Tests exercise the shared reconciler through this whole-root adapter.
- */
+/** @internal */
 export function reconcileLiveMarkdownDom(
   target: HTMLElement,
   staging: HTMLElement,
@@ -1001,14 +945,6 @@ function emptySettledMarkdown(): SettledMarkdown {
   return { markdown: "", anchor: null, leases: [] };
 }
 
-/**
- * Coalesces token snapshots into detached Obsidian Markdown renders. Streaming
- * updates never await the parser. Blocks that can no longer change are parsed
- * and mounted once; later frames re-render only the open tail after them, so
- * the work for one streamed message stays linear in its length. Settlement
- * reuses an exact committed whole-message render or parses the newest
- * snapshot in full.
- */
 export class LiveMarkdownRenderer extends Component {
   private readonly states = new Map<HTMLElement, LiveMarkdownState>();
   private readonly throttleMs: number;
@@ -1165,11 +1101,6 @@ export class LiveMarkdownRenderer extends Component {
     });
   }
 
-  /*
-   * The interval runs from the end of the previous parse and stretches to its
-   * duration, so slow renders leave the main thread idle at least half the
-   * time instead of running back to back.
-   */
   private schedule(state: LiveMarkdownState, immediate: boolean): void {
     if (state.disposed || !this.visible) return;
     if (state.inFlight) {
@@ -1275,8 +1206,6 @@ export class LiveMarkdownRenderer extends Component {
           after: plan.resetSettled ? null : state.settled.anchor,
         };
         if (region.after && region.after.parentNode !== state.target) {
-          // Something outside this renderer rewrote the target. Parse the
-          // whole message again rather than splice into unknown nodes.
           this.disposeSettled(state);
           state.committedTail = null;
           return { status: "stale", retry: true };
@@ -1290,8 +1219,6 @@ export class LiveMarkdownRenderer extends Component {
             const previousLease = state.lease;
             const previousSettled = plan.resetSettled ? state.settled : null;
             if (!settlingLeased && !hasLeasedContent && previousLease === null) {
-              // Plain blocks keep their mounted nodes: the newly complete
-              // blocks usually match what the previous frame already showed.
               reconcileRegion(
                 region,
                 cloneRenderedMarkdownDom(settling.staging, staging),
@@ -1320,15 +1247,9 @@ export class LiveMarkdownRenderer extends Component {
           });
           return { status: "committed" };
         }
-        // A settle request can arrive while an identical streaming parse is
-        // already in flight. Promote that parse to the final install instead
-        // of scheduling the same Markdown twice. Only a whole-message parse
-        // can become final.
         const installFinalRender = exactLatestMarkdown
           && state.finalRevision !== null
           && plan.tailStart === 0;
-        // Final renders install the full tree and never compare block
-        // signatures again. Avoid retaining a serialized copy of rich HTML.
         const blocks = !installFinalRender && (hasLeasedContent || state.lease !== null)
           ? renderedMarkdownBlocks(staging)
           : [];
@@ -1347,22 +1268,14 @@ export class LiveMarkdownRenderer extends Component {
         this.commitDom(state.target, () => {
           const previousSettled = plan.resetSettled ? state.settled : null;
           if (plainRange) {
-            // An append-only plain range can update around unchanged rich
-            // blocks. Their connected nodes keep the lease that created them;
-            // this detached render and its duplicate rich nodes are discarded.
             reconcilePlainBlockRange(region, staging, plainRange);
           } else if (installFinalRender || hasLeasedContent) {
             const previousLease = state.lease;
-            // Final renders always install their actual staging tree. Known
-            // changed interactive ranges do the same, so callbacks cannot keep
-            // render-local state from an older snapshot.
             replaceRegion(region, staging);
             state.lease = lease;
             retainedLease = true;
             this.disposeLease(previousLease);
           } else {
-            // Plain streamed Markdown stays stable through in-place
-            // reconciliation. Its detached render lease is not retained.
             reconcileRegion(region, cloneRenderedMarkdownDom(staging));
             const previousLease = state.lease;
             state.lease = null;
@@ -1390,8 +1303,6 @@ export class LiveMarkdownRenderer extends Component {
           failedRevision = state.revision;
           state.failedRevision = failedRevision;
           if (state.finalRevision === failedRevision) {
-            // A terminal parser or postprocessor failure must never leave an
-            // older streamed revision looking like the final answer.
             this.showFinalFallback(state, markdown);
           }
         }
@@ -1456,8 +1367,6 @@ export class LiveMarkdownRenderer extends Component {
       || state.committedMarkdown !== state.markdown
     ) return false;
     if (requireFinal && !state.committedFinal) {
-      // Only a whole-message parse with its live lease can stand in for the
-      // final render; settled streaming blocks were parsed out of context.
       if (
         state.inFlight
         || !state.lease

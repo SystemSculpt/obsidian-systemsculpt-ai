@@ -9,13 +9,13 @@ import { flashButtonResult } from "../core/ui/notifications";
 import { hasHostCapability } from "../platform/hostCapabilities";
 
 export function displayAdvancedTabContent(containerEl: HTMLElement, tabInstance: SystemSculptSettingTab) {
-    containerEl.empty(); // Ensure clean slate
+    containerEl.empty();
     if (containerEl.classList.contains('systemsculpt-tab-content')) {
         containerEl.dataset.tab = "advanced";
     }
     const { app, plugin } = tabInstance;
 
-    containerEl.createEl("h3", { text: "Advanced settings" }); // Added header for clarity
+    containerEl.createEl("h3", { text: "Advanced settings" });
     tabInstance.renderQuickActionsSection(containerEl);
 
     createCatalogSetting(containerEl, "advanced.relative-line-numbers")
@@ -29,7 +29,6 @@ export function displayAdvancedTabContent(containerEl: HTMLElement, tabInstance:
                 });
         });
 
-    // Reset to Factory Settings button
     const resetSetting = createCatalogSetting(containerEl, "advanced.reset");
 
     const resetButton = new ButtonComponent(resetSetting.controlEl);
@@ -51,15 +50,10 @@ export function displayAdvancedTabContent(containerEl: HTMLElement, tabInstance:
         }
 
         try {
-            // Reset settings to default
             await plugin.saveData(null);
-            // Ensure DEFAULT_SETTINGS includes the new title gen fields
-            await plugin.getSettingsManager().updateSettings({...DEFAULT_SETTINGS}); // Spread to ensure defaults are fresh
+            await plugin.getSettingsManager().updateSettings({...DEFAULT_SETTINGS});
 
-            // No need to manually clear specific settings
-            // The updateSettings call with DEFAULT_SETTINGS will handle everything
 
-            // Force reload to ensure clean state
              resetButton.setButtonText("Reloading…").setDisabled(true);
              const ownerWindow = getSurfaceOwnerWindow(containerEl);
              ownerWindow.setTimeout(() => ownerWindow.location.reload(), 1000);
@@ -70,7 +64,6 @@ export function displayAdvancedTabContent(containerEl: HTMLElement, tabInstance:
         }
     });
 
-    // Add a divider
     containerEl.createEl("hr", { cls: "settings-separator" });
 
     containerEl.createEl("h3", { text: "Diagnostics" });

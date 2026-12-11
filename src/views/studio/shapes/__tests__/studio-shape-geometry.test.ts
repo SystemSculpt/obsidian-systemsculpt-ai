@@ -53,7 +53,6 @@ describe("studio shape outlines", () => {
     const outline = buildStudioShapeOutline("note", { width: 200, height: 200 });
 
     expect(outline.polygon).toHaveLength(5);
-    // The corner is gone from the body, so the fold line has something to fold.
     expect(outline.polygon).not.toContainEqual({ x: 200, y: 0 });
     expect(outline.detail).not.toBe("");
   });
@@ -79,7 +78,6 @@ describe("studio shape arrows", () => {
       shape("rectangle", 400, 100)
     );
 
-    // Right border of the source to 3px before the left border of the target.
     expect(path.line).toBe("M 200.00 150.00 L 397.00 150.00");
     expect(path.head).toContain("Z");
   });
@@ -101,8 +99,6 @@ describe("studio shape arrows", () => {
     );
 
     expect(path.line).toContain("C");
-    // Dominant axis is horizontal: the arrow leaves the right side and enters
-    // the left side, both at the shapes' own mid-height.
     expect(path.start).toEqual({ x: 200, y: 150 });
     expect(path.end.y).toBeCloseTo(450, 5);
     expect(path.end.x).toBeCloseTo(497, 5);
@@ -136,7 +132,6 @@ describe("studio shape arrows", () => {
 
     const path = buildStudioShapeArrowPath(diamond, target);
 
-    // The right vertex of the diamond, which a bounding box would miss by 50px.
     expect(path.start).toEqual({ x: 100, y: 50 });
     expect(studioShapeBorderPoint(diamond, { x: 50, y: -200 })).toEqual({ x: 50, y: 0 });
   });

@@ -27,7 +27,6 @@ export type ManagedTranscriptionContext = Readonly<{
   language?: string;
   signal?: AbortSignal;
   onProgress?: (progress: number, status: string) => void;
-  /** Persist an exact-source operation adopted from recovery before resuming it. */
   onOperationIdAdopted?: (operationId: string) => void | Promise<void>;
   maxAudioBytes?: number;
   allowPendingLocalReceipt?: boolean;
@@ -181,8 +180,6 @@ export class ManagedTranscriptionAdapter {
         return await this.resumeRecord(preserved, source, context, signal, releaseSource);
       }
 
-      // Cancel must not wait on a slow license check: admission stops
-      // waiting as soon as the signal aborts.
       throwIfAborted(signal);
       const lease = await this.dependencies.admission.acquireLease({ alias: "systemsculpt/transcription" }, signal);
       throwIfAborted(signal);
@@ -317,11 +314,6 @@ export class ManagedTranscriptionAdapter {
     await this.dependencies.recovery.delete(CAPABILITY, operationId, record.revision);
   }
 
-  /**
-   * Studio publishes its local output atomically before cleanup. This method
-   * makes the post-publication cleanup retryable across restarts and
-   * idempotent when retained run logs are scanned more than once.
-   */
   async finalizePublishedLocalCommit(operationId: string, signal?: AbortSignal): Promise<void> {
     await this.ensureInitialized();
     if (signal) throwIfAborted(signal);
@@ -352,7 +344,7 @@ export class ManagedTranscriptionAdapter {
         const abandoned = await this.dependencies.recovery.abandon(CAPABILITY, operationId, record.revision);
         await this.dependencies.recovery.delete(CAPABILITY, operationId, abandoned.revision);
       } catch {
-        // No server job was acknowledged, so a new operation remains safe.
+        // empty
       }
       return new ManagedTranscriptionInterruptedError(operationId, false, record.phase);
     }
@@ -361,7 +353,7 @@ export class ManagedTranscriptionAdapter {
       try {
         await this.dependencies.recovery.delete(CAPABILITY, operationId, record.revision);
       } catch {
-        // Best-effort pruning; the upload is already terminal.
+        // empty
       }
       return new ManagedTranscriptionInterruptedError(operationId, false, record.phase);
     }
@@ -382,7 +374,7 @@ export class ManagedTranscriptionAdapter {
         try {
           await this.dependencies.recovery.delete(CAPABILITY, operationId, aborted.revision);
         } catch {
-          // Best-effort pruning; a later initialization can remove it.
+          // empty
         }
         return new ManagedTranscriptionInterruptedError(operationId, false, aborted.phase);
       } catch {
@@ -390,7 +382,7 @@ export class ManagedTranscriptionAdapter {
         try {
           preserved = await this.dependencies.recovery.read(CAPABILITY, operationId);
         } catch {
-          // The last acknowledged in-memory phase is still the safest available classification.
+          // empty
         }
         const retryDisposition: ManagedTranscriptionRetryDisposition = [
           "complete_dispatching",
@@ -431,7 +423,7 @@ export class ManagedTranscriptionAdapter {
       try {
         current = await this.dependencies.recovery.read(CAPABILITY, operationId);
       } catch {
-        // Classify from the most recent acknowledged in-memory phase.
+        // empty
       }
     }
     if (!current) return error instanceof Error ? error : new Error(String(error));
@@ -444,7 +436,7 @@ export class ManagedTranscriptionAdapter {
       try {
         await this.dependencies.recovery.delete(CAPABILITY, operationId, current.revision);
       } catch {
-        // Best-effort cleanup; the upload is already terminal.
+        // empty
       }
       return new ManagedTranscriptionRetryError(operationId, "restart", current.phase, error);
     }
@@ -457,7 +449,7 @@ export class ManagedTranscriptionAdapter {
         );
         await this.dependencies.recovery.delete(CAPABILITY, operationId, abandoned.revision);
       } catch {
-        // Terminal server work or a pre-dispatch failure is safe to retry with a fresh operation.
+        // empty
       }
       return new ManagedTranscriptionRetryError(
         operationId,
@@ -482,7 +474,7 @@ export class ManagedTranscriptionAdapter {
       try {
         current = await this.dependencies.recovery.read(CAPABILITY, operationId);
       } catch {
-        // Fall back to the last acknowledged phase below.
+        // empty
       }
     }
 
@@ -573,8 +565,7 @@ export class ManagedTranscriptionAdapter {
                 completed.revision,
               );
             } catch {
-              // Exact-source recovery ignores this retired record and startup
-              // pruning can remove it later.
+              // empty
             }
             throw new ManagedTranscriptionRetryError(
               record.operationId,
@@ -865,7 +856,7 @@ export class ManagedTranscriptionAdapter {
     try {
       source.release?.();
     } catch {
-      // Releasing caller-owned readers is best-effort.
+      // empty
     }
   }
 
@@ -886,7 +877,7 @@ export class ManagedTranscriptionAdapter {
       try {
         await this.dependencies.recovery.delete(CAPABILITY, record.operationId, aborted.revision);
       } catch {
-        // Best-effort pruning.
+        // empty
       }
       return true;
     } catch {

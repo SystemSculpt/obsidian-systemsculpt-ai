@@ -1,7 +1,6 @@
 import { win32 } from 'node:path';
 import { desktopHost } from '../../../../platform/desktopOnly';
 
-/** npm cmd-shim's Node launcher, also checked against npm-generated shims on Windows CI. */
 export function npmNodeShim(target: string): string {
   return [
     '@ECHO off', 'GOTO start', ':find_dp0', 'SET dp0=%~dp0', 'EXIT /b', ':start', 'SETLOCAL', 'CALL :find_dp0', '',
@@ -15,7 +14,6 @@ export function npmNativeShim(target: string): string {
   return ['@ECHO off', 'GOTO start', ':find_dp0', 'SET dp0=%~dp0', 'EXIT /b', ':start', 'SETLOCAL', 'CALL :find_dp0', `"%dp0%\\${target}"   %*`, ''].join('\r\n');
 }
 
-/** Only installed shim text and SystemSculpt launch config may be read; never native credentials. */
 export function windowsNpmHost() {
   const home = 'C:\\Users\\A & B', cwd = 'D:\\Vault %PATH% !name! & notes';
   const folder = win32.join(home, 'AppData', 'Roaming', 'npm'), node = 'C:\\Program Files\\nodejs\\node.exe';

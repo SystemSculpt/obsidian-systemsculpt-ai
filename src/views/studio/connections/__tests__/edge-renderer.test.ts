@@ -29,16 +29,11 @@ describe("StudioEdgeRenderer", () => {
     expect(line).not.toBeNull();
     expect(line!.getAttribute("d")).toBeTruthy();
     expect(line!.getAttribute("d")!.startsWith("M 100 100")).toBe(true);
-    // The base stroke is inline (through --ss-studio-edge-stroke with
-    // fallbacks) so no stylesheet regression can blank the line; static
-    // presentation and run-state visuals live on .ss-studio-edge-* rules in
-    // src/css/views/studio/connections.css and activity.css.
     expect(line!.style.stroke).toContain("--ss-studio-edge-stroke");
     expect(line!.style.display).not.toBe("none");
 
     const group = layer.querySelector(".ss-studio-edge-group") as SVGGElement;
     expect(group.dataset.activity).toBe("idle");
-    // hit target, glow, energy, and arrow are present too
     expect(layer.querySelector(".ss-studio-edge-hit")).not.toBeNull();
     expect(layer.querySelector(".ss-studio-edge-glow")?.getAttribute("d")).toBe(line!.getAttribute("d"));
     expect(layer.querySelector(".ss-studio-edge-energy")?.getAttribute("d")).toBe(line!.getAttribute("d"));
@@ -66,7 +61,6 @@ describe("StudioEdgeRenderer", () => {
     renderer.applyEdgeActivity("e1", "delivered", { pulse: true });
     expect(group.dataset.activity).toBe("delivered");
     expect(group.dataset.activityPulse).toBe("delivered");
-    // Geometry re-renders keep the same group and its phase.
     renderer.render();
     expect(layer.querySelector(".ss-studio-edge-group")).toBe(group);
     expect(group.dataset.activity).toBe("delivered");
@@ -151,7 +145,6 @@ describe("StudioEdgeRenderer", () => {
     expect(preview!.getAttribute("d")).toBeTruthy();
     expect(preview!.style.strokeDasharray).toBe("6 6");
 
-    // clears when the drag ends
     store.setDragState(null);
     renderer.render();
     expect(layer.querySelector(".ss-studio-edge-preview")).toBeNull();
@@ -190,7 +183,6 @@ describe("StudioEdgeRenderer", () => {
       log.length = 0;
       targets.c = { x: 320, y: 420 };
       renderer.render();
-      // Only the edge whose geometry moved is rewritten: four lines and its arrow.
       expect(log.filter(entry => entry.startsWith("write:"))).toEqual(Array(5).fill("write:e2"));
     } finally {
       setAttribute.mockRestore();

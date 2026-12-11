@@ -21,7 +21,6 @@ export type MicrophoneDeviceCatalogResult =
   | { status: "cancelled"; devices: readonly [] };
 
 export interface MicrophoneDeviceCatalogOptions {
-  /** Ask for audio permission when the browser initially hides labels. */
   requestLabels?: boolean;
 }
 
@@ -41,13 +40,6 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/**
- * Owns microphone discovery for one mounted browser realm.
- *
- * Refreshes are latest-wins. Disposal or an external abort makes pending
- * results inert, while a late permission stream is still stopped before the
- * cancelled result settles.
- */
 export class MicrophoneDeviceCatalog {
   private readonly ownerNavigator: Navigator;
   private readonly requestLabels: boolean;
@@ -67,7 +59,6 @@ export class MicrophoneDeviceCatalog {
     return this.refreshInternal(this.requestLabels, signal);
   }
 
-  /** Refresh device labels after an explicit user action that may request permission. */
   async refreshWithLabelPermission(signal?: AbortSignal): Promise<MicrophoneDeviceCatalogResult> {
     return this.refreshInternal(true, signal);
   }
@@ -107,8 +98,6 @@ export class MicrophoneDeviceCatalog {
         status: "ready",
         labelRefresh,
         devices: devices
-          // An empty id is the browser's permission-gated default device. The
-          // settings UI already owns one explicit Default microphone option.
           .filter((device) => {
             const id = device.deviceId;
             if (
@@ -173,11 +162,11 @@ export class MicrophoneDeviceCatalog {
         try {
           track.stop();
         } catch {
-          // A track may already have ended while permission was resolving.
+          // empty
         }
       }
     } catch {
-      // Treat malformed host streams as already released.
+      // empty
     }
   }
 }

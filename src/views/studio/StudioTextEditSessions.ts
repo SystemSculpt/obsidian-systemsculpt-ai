@@ -17,7 +17,6 @@ export type StudioTextEditorMountState = {
   initialEditorSnapshot?: StudioTextNodeMarkdownEditorSnapshot;
 };
 
-/** Owns native editor lifetime and remount state; never mutates the graph or history. */
 export class StudioTextEditSessions {
   private readonly sessions = new Map<string, EditSession>();
   private autofocusNodeId: string | null = null;
@@ -49,7 +48,6 @@ export class StudioTextEditSessions {
     if (session?.editing) session.dirty = true;
   }
 
-  /** Ends a user edit, returning its transaction state without destroying mounted DOM. */
   public end(nodeId: string): { dirty: boolean } | null {
     const id = nodeId.trim();
     const session = this.sessions.get(id);
@@ -65,7 +63,6 @@ export class StudioTextEditSessions {
     return result;
   }
 
-  /** Project/history reset cancels edit transactions; the next DOM teardown still destroys every editor. */
   public clear(): void {
     for (const id of this.sessions.keys()) this.end(id);
   }
@@ -95,14 +92,12 @@ export class StudioTextEditSessions {
     const previous = session.teardown;
     session.teardown = undefined;
     this.disposeEditor(id, session, previous, "replace");
-    // Native destruction can synchronously end the session through blur callbacks.
     const current = this.sessions.get(id) ?? session;
     current.teardown = teardown;
     this.sessions.set(id, current);
   }
 
   public disposeMountedEditors(): void {
-    // Detach every old handle first: a teardown may synchronously mount a replacement.
     const mounted = Array.from(this.sessions, ([id, session]) => {
       const teardown = session.teardown;
       session.teardown = undefined;

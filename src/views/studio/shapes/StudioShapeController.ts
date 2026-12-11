@@ -31,15 +31,6 @@ import {
   type StudioShapeTarget,
 } from "./StudioShapeLayer";
 
-/**
- * Owns the diagram half of the canvas selection and every shape edit.
- *
- * Selection, delete, and drag are deliberately NOT diagram-only concepts: a
- * marquee sweeps nodes and shapes together, and dragging either kind moves the
- * whole selection. This controller therefore exposes the same three-step
- * translation contract the node side does — begin, apply, finish — so whichever
- * layer owns the gesture can move the other one through it.
- */
 export type StudioShapeControllerHost = {
   isBusy: () => boolean;
   getCanvasEl: () => HTMLElement | null;
@@ -51,7 +42,6 @@ export type StudioShapeControllerHost = {
   ) => boolean;
   getCurrentProject: () => StudioProjectV1 | null;
   requestRender: () => void;
-  /** Node side of a drag that started on a shape. */
   createMovementSnap?: () => StudioMovementSnap;
   beginNodeTranslation: () => void;
   translateNodes: (project: StudioProjectV1, delta: { x: number; y: number }) => boolean;
@@ -94,21 +84,12 @@ export class StudioShapeController {
     this.selection.clear("arrow");
   }
 
-  /**
-   * Replaces the diagram selection outright — the paste path, where the caller
-   * already owns the node selection and the render that follows.
-   */
   setSelectedShapeIds(shapeIds: readonly string[]): void {
     this.selection.replace("shape", shapeIds);
     this.selection.clear("arrow");
     this.refreshSelectionVisuals();
   }
 
-  /**
-   * Drops the selection without a re-render. Deselecting happens during a
-   * pointerdown another layer may still need (a node drag starting on its
-   * card), so the visuals are cleared in place instead.
-   */
   clearSelectionInPlace(): void {
     if (!this.hasSelection()) {
       return;
@@ -125,7 +106,6 @@ export class StudioShapeController {
     if (additive) {
       this.selection.toggle(target.type, target.id);
     } else {
-      // Pointerdown on a selected shape starts a drag of the whole selection.
       if (this.selection.ids(target.type).has(target.id)
         && (target.type === "shape" || this.shapeIds.size + this.arrowIds.size === 1)) return;
       this.selection.selectOnly(target.type, target.id);
@@ -133,11 +113,6 @@ export class StudioShapeController {
     this.host.requestRender();
   }
 
-  /**
-   * Marquee pass for the diagram layer, driven by the graph's marquee so one
-   * sweep collects nodes and shapes. Visuals are refreshed in place because the
-   * gesture is still live.
-   */
   beginMarquee(): void {
     this.marqueeBaseline = this.getSelection();
   }
@@ -195,10 +170,6 @@ export class StudioShapeController {
     this.layerHandle?.refreshArrows(itemIds);
   }
 
-  /**
-   * Snapshots where shapes started, for a drag of any layer. Defaults to the
-   * selection; a group drag passes its own members instead.
-   */
   beginTranslation(shapeIds?: readonly string[]): void {
     const project = this.host.getCurrentProject();
     const moving = shapeIds ? new Set(shapeIds) : this.shapeIds;
@@ -209,7 +180,6 @@ export class StudioShapeController {
       : [];
   }
 
-  /** Writes the dragged shapes to `origin + delta`; part of the caller's mutation. */
   applyTranslation(project: StudioProjectV1, delta: { x: number; y: number }): boolean {
     if (this.translationOrigins.length === 0) {
       return false;
@@ -231,7 +201,6 @@ export class StudioShapeController {
     return changed;
   }
 
-  /** Pushes committed positions into the live layer without a re-render. */
   previewTranslation(): void {
     const project = this.host.getCurrentProject();
     if (!project || !this.layerHandle || this.translationOrigins.length === 0) {
@@ -250,10 +219,6 @@ export class StudioShapeController {
     this.translationOrigins = [];
   }
 
-  /**
-   * Freeform draw: the armed tool turns a canvas drag into the new shape's
-   * bounds. `onSettled` runs on commit AND cancel so the caller can disarm.
-   */
   startDrawGesture(shape: StudioShapeKind, startEvent: PointerEvent, onSettled: () => void): void {
     const canvasEl = this.host.getCanvasEl();
     if (!canvasEl) {
@@ -288,7 +253,6 @@ export class StudioShapeController {
     });
   }
 
-  /** Delete for the diagram layer; false when nothing was selected. */
   removeSelection(): boolean {
     if (!this.hasSelection() || this.host.isBusy()) {
       return false;
@@ -303,7 +267,6 @@ export class StudioShapeController {
       for (const shapeId of shapeIds) {
         removed = removeStudioShape(project, shapeId) || removed;
       }
-      // A deleted shape leaves its group, exactly like a deleted node.
       removed = removeShapesFromGroups(project, shapeIds) || removed;
       return removed;
     });
@@ -312,7 +275,6 @@ export class StudioShapeController {
     return changed;
   }
 
-  /** Callbacks handed to the renderer; the layer drives its own gestures. */
   layerOptions(): Pick<
     StudioShapeLayerOptions,
     | "selection"
@@ -337,11 +299,6 @@ export class StudioShapeController {
     };
   }
 
-  /**
-   * A drag that started on a shape. One mutation moves the shapes and the
-   * selected nodes, so a mixed selection travels together and undo takes one
-   * step back — the same contract as dragging from a node card.
-   */
   private moveSelection(delta: { x: number; y: number }, phase: StudioShapeDragPhase): void {
     if (phase.first) {
       this.beginTranslation();
@@ -406,7 +363,6 @@ export class StudioShapeController {
     }
   }
 
-  /** Marquee visuals only: classes, never a re-render mid-gesture. */
   private refreshSelectionVisuals(): void {
     const canvasEl = this.host.getCanvasEl();
     if (!canvasEl) {

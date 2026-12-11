@@ -16,7 +16,7 @@ export function isStudioProjectDocumentPath(path: string): boolean {
   return normalizeVaultRelativePath(path, { preserveCharacters: true }).toLowerCase().endsWith(".systemsculpt");
 }
 
-/** @internal Unit-tested directly. */
+/** @internal */
 export function isStudioOwnedPersistencePath(path: string): boolean {
   const normalized = normalizeVaultRelativePath(path, { preserveCharacters: true }).toLowerCase();
   return normalized === ".systemsculpt/studio"
@@ -38,10 +38,6 @@ function parseAgentProjectDocument(rawText: string): Record<string, unknown> {
   return document;
 }
 
-/**
- * Safety boundary for generic agent file tools. Every proposed Studio project
- * is parsed and compiled before FileOperations writes bytes.
- */
 export function assertValidStudioProjectAgentFileMutation(
   mutation: StudioProjectAgentFileMutation
 ): void {
@@ -72,7 +68,6 @@ export function assertValidStudioProjectAgentFileMutation(
       const previous = parseAgentProjectDocument(mutation.previousContent);
       assertStableStudioProjectAgentDocumentFieldsUnchanged(document, previous);
     }
-    // Validate what Studio will adopt: a v1 file's retired node kinds are migrated on import.
     admitStudioProjectText(mutation.content, { projectPath: path });
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);

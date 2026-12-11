@@ -3,8 +3,6 @@
  */
 import { setIcon } from "obsidian";
 
-// This module only reaches for setIcon; the jest.fn lets the icon assertion
-// below check which glyph was requested.
 jest.mock("obsidian", () => ({
   setIcon: jest.fn(),
 }));
@@ -40,8 +38,6 @@ describe("uiHelpers", () => {
       expect(link.target).toBe("_blank");
       expect(link.rel).toBe("noopener noreferrer");
       expect(link.classList.contains("ss-help-link")).toBe(true);
-      // Screen readers get the "opens in new tab" warning the visual target
-      // attribute cannot convey.
       expect(link.getAttribute("aria-label")).toBe("Help (opens in new tab)");
       expect(link.title).toBe("Help (opens in new tab)");
       expect(link.dataset.testId).toBeUndefined();
@@ -66,8 +62,6 @@ describe("uiHelpers", () => {
     });
 
     it("creates the link and its icon in the container's own document", () => {
-      // Settings can render into an Obsidian popout window, where elements
-      // built from the main document would not be adoptable.
       const popoutDocument = document.implementation.createHTMLDocument("Obsidian popout");
       const popoutContainer = popoutDocument.createElement("div");
 

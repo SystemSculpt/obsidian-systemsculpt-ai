@@ -71,7 +71,7 @@ describe("persistent Studio graph workspace", () => {
     const handle = renderStudioGraphWorkspace(initial);
     try {
       const card = initial.root.querySelector<HTMLElement>('[data-node-id="Notes"]')!;
-      card.style.width = "145px"; // Settled fitAutoWidth measurement.
+      card.style.width = "145px";
       const transform = card.style.transform;
       initial.shapeLayer.selection = { shapeIds: ["plan"], arrowIds: [] };
       expect(handle.refresh(initial)).toBe(true);
@@ -233,7 +233,6 @@ describe("persistent Studio graph workspace", () => {
     expect(handle.refresh(running)).toBe(true);
     expect(card("worker")).toBe(worker);
     expect(controls().map(control => control.disabled)).toEqual([true, true, true]);
-    // A command center shows its targets' run status, so it remounts.
     expect(card("center")).not.toBe(firstCenter);
 
     const finished = { ...options(initial.currentProject!), root: initial.root, busy: false };
@@ -256,7 +255,6 @@ describe("persistent Studio graph workspace", () => {
     expect(title.disabled).toBe(false);
     expect(document.activeElement).toBe(title);
 
-    // Focus leaving the card refreshes it on its own.
     title.blur();
     await Promise.resolve();
     expect(initial.root.querySelector('[data-node-id="typing"]')).toBe(typing);

@@ -1,16 +1,5 @@
 import { resolveElectronModule } from "../platform/hostCapabilities";
 
-/**
- * Open an external URL safely.
- *
- * - Only `http:`/`https:` schemes are honored — a `javascript:`/`data:` URL
- *   (e.g. an untrusted value that reached us via server metadata) is rejected.
- * - Prefers the system browser via Electron `shell.openExternal` on desktop.
- * - Falls back to `window.open(..., "_blank", "noopener,noreferrer")` to avoid
- *   reverse-tabnabbing / opener abuse.
- *
- * Returns `true` if the URL was safe and an open was attempted, `false` otherwise.
- */
 export async function openExternalUrl(url: string, ownerWindow?: Window): Promise<boolean> {
   const trimmed = String(url || "").trim();
   if (!trimmed) return false;
@@ -36,12 +25,8 @@ export async function openExternalUrl(url: string, ownerWindow?: Window): Promis
       return true;
     }
   } catch {
-    // Fall back to window.open below.
+    // empty
   }
-  // No Electron (mobile host): a synthetic anchor click routes through the
-  // webview's external-link handling — the same path as tapping a link in a
-  // note. WKWebView on iOS silently ignores window.open with a features
-  // string, so the anchor is the reliable route; window.open stays last.
   const doc = targetWindow?.document;
   if (doc?.body && typeof doc.body.createEl === "function") {
     const anchor = doc.body.createEl("a", {

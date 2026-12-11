@@ -6,13 +6,6 @@ import {
   requestSurfaceAnimationFrame,
 } from "../../core/ui/surface/SurfaceDomContext";
 
-/**
- * Studio DOM ownership seam.
- *
- * Obsidian can move a leaf into a popout window. Every listener, timer, focus
- * lookup, and created SVG node must therefore follow the mounted Studio DOM
- * instead of the plugin's primary global window.
- */
 export function getStudioOwnerDocument(host: Node): Document {
   return getSurfaceOwnerDocument(host);
 }

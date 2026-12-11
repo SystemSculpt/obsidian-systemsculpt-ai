@@ -58,7 +58,6 @@ function fieldKeyToCssSuffix(key: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
-/** Host hook that opens the media model catalog modal for one field and commits the chosen id. */
 export type StudioMediaModelPickerOpener = (
   source: StudioNodeConfigDynamicOptionsSource,
   node: StudioNodeInstance,
@@ -178,8 +177,6 @@ function renderInlineConfigSelectField(options: InlineConfigFieldOptions): void 
     const badgeEl = triggerEl.createSpan({ cls: "ss-studio-media-model-picker-trigger-badge" });
     badgeEl.hidden = true;
     triggerEl.createSpan({ cls: "ss-studio-media-model-picker-trigger-chevron", text: "↗" });
-    // The catalog resolves the stored id to its display name and price; until
-    // it answers, the raw id is still an honest label.
     const showOption = (value: string, label?: string): void => {
       labelEl.setText(label || value || resolveSearchableSelectPlaceholder(field));
       if (!resolveDynamicSelectOptions) return;
@@ -412,7 +409,7 @@ function renderInlineConfigJsonObjectField(options: InlineConfigFieldOptions): v
       }
       setValue(parsed as Record<string, StudioJsonValue>, { mode: "discrete" });
     } catch {
-      // Keep local text for user correction; validation will fail loudly on run.
+      // empty
     }
   };
 
@@ -871,7 +868,6 @@ export function renderInlineConfigPanel(options: InlineConfigPanelOptions): bool
       cls: "ss-studio-node-inline-config-label",
       text: normalizeFieldLabel(field),
     });
-    // Help lives in the label's tooltip; the card stays a form, not a manual.
     if (showFieldHelp && field.description) {
       labelEl.title = field.description;
     }
@@ -880,8 +876,6 @@ export function renderInlineConfigPanel(options: InlineConfigPanelOptions): bool
     if (!renderField) continue;
     const newFieldGroup = () => Symbol(`field:${node.id}:${field.key}`);
     let historyGroup = newFieldGroup();
-    // Capture blur, which does not bubble, including individual note paths.
-    // A new mount also gets a fresh token; groups never leak across remounts.
     fieldEl.addEventListener("blur", () => { historyGroup = newFieldGroup(); }, true);
     renderField({
       node, definition, field, fieldEl, interactionLocked,

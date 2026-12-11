@@ -52,15 +52,7 @@ const LEGACY_ALLOWLIST = new Set([
 const TOOL_COMPATIBILITY_ALLOWLIST = new Set([
   "src/tools/toolNames.ts",
 ]);
-// Mirrors the OpenAI rule in scripts/plugin-artifacts.mjs so a provider
-// identity is rejected at the source, not only in the compiled bundle.
 const UPSTREAM_PROVIDER_IDENTITY = /\bopenai\b|openai(?:api|client|credential|key|model|provider|secret)|api\.openai\.com/i;
-// The retired BYOK credential key that schema v4 prunes from data.json. Its
-// name is an upstream provider identity, so SettingsMigrator spells it with
-// character codes instead of a literal. That is the ONLY sanctioned encoded
-// identifier in src: the named constant must decode to exactly this value, the
-// sanctioned file may hold no other encoded literal, and no other production
-// file may hard-code a character-code string at all.
 const ENCODED_IDENTIFIER_ALLOWLIST = new Map([
   [
     "src/core/settings/migrations/SettingsMigrator.ts",
@@ -290,11 +282,6 @@ function importedBindings(source, fileName) {
   return Array.from(bindings.values());
 }
 
-/**
- * `String.fromCharCode(<numeric literals only>)` calls: the one way to smuggle
- * a forbidden identifier past a text policy. Dynamic decoding (spread of a
- * byte view, a loop variable) is ordinary binary handling and is not reported.
- */
 function encodedStringLiterals(source, fileName) {
   const sourceFile = ts.createSourceFile(
     fileName,

@@ -1,11 +1,5 @@
 const CHARS_PER_TOKEN = 4;
 
-/**
- * Approximate text size for local display and response-budget diagnostics,
- * without retaining disposable strings such as trial tool pages.
- * This estimate never controls managed request admission, batching, or content;
- * the SystemSculpt API remains authoritative for those decisions.
- */
 export function estimateTextTokens(text: string): number {
   if (!text) return 0;
   const words = text.trim().split(/\s+/).filter((word) => word.length > 0);

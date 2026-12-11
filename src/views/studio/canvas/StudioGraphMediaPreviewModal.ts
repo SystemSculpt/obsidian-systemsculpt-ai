@@ -24,8 +24,6 @@ export function resolveStudioAssetPreviewSrc(app: App, assetPath: string): strin
   const file = app.vault.getAbstractFileByPath(normalized);
   if (!(file instanceof TFile)) {
     if (isAbsolutePath) {
-      // app:// resource URLs for absolute non-vault paths resolve to invalid vault-prefixed routes.
-      // media_ingest should provide preview_path (vault asset) for these cases.
       return null;
     }
     if (typeof adapter.getResourcePath === "function") {

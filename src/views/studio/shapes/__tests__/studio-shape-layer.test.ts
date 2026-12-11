@@ -94,7 +94,6 @@ describe("studio shape layer", () => {
     expect(first.style.width).toBe("100px");
     expect(canvas.querySelector(".ss-studio-shape-label")?.textContent).toBe("One");
 
-    // Border to border along the center line, stopping 3px short of the target.
     const line = canvas.querySelector(".ss-studio-shape-arrow-line")?.getAttribute("d");
     expect(line).toBe("M 200.00 150.00 L 397.00 150.00");
   });
@@ -129,7 +128,6 @@ describe("studio shape layer", () => {
     expect(diamond.querySelector(".ss-studio-shape-outline-body")?.getAttribute("d")).toBe(
       "M 100.00 0.00 L 200.00 50.00 L 100.00 100.00 L 0.00 50.00 Z"
     );
-    // Only kinds with an interior line carry one: the cylinder rim, not the diamond.
     expect(diamond.querySelector(".ss-studio-shape-outline-detail")?.getAttribute("d")).toBe("");
     expect(
       shapeEl(canvas, "s2").querySelector(".ss-studio-shape-outline-detail")?.getAttribute("d")
@@ -157,7 +155,6 @@ describe("studio shape layer", () => {
     expect(shapeEl(canvas, "s1").style.left).toBe("200px");
 
     expect(onSelect).toHaveBeenCalledWith({ type: "shape", id: "s1" }, { additive: false });
-    // Only the first frame opens the history entry, so the drag undoes as one.
     expect(onMoveSelection.mock.calls[0]).toEqual([{ x: 40, y: 20 }, { first: true, final: false }]);
     expect(onMoveSelection.mock.calls[1]).toEqual([
       { x: 100, y: 50 },
@@ -574,7 +571,6 @@ describe("studio shape layer", () => {
 
     shapeEl(canvas, "s1").dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
     const editor = canvas.querySelector<HTMLElement>('[data-testid="studio.shape.label-editor"]');
-    // The label element itself becomes the editor; nothing is swapped in.
     expect(editor?.classList.contains("ss-studio-shape-label")).toBe(true);
     expect(editor?.textContent).toBe("One");
 
@@ -591,7 +587,6 @@ describe("studio shape layer", () => {
     shapeEl(canvas, "s1").dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
     const editor = canvas.querySelector<HTMLElement>('[data-testid="studio.shape.label-editor"]');
     editor!.textContent = "Renamed";
-    // Plain Enter stays inside the editor: it is the newline key, not commit.
     editor!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
     expect(onLabelChange).not.toHaveBeenCalled();
     editor!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", metaKey: true }));
@@ -604,7 +599,6 @@ describe("studio shape layer", () => {
 
     expect(onLabelChange).toHaveBeenCalledTimes(1);
     expect(canvas.querySelector('[data-testid="studio.shape.label-editor"]')).toBeNull();
-    // The revert restores the text the edit started from.
     expect(canvas.querySelector(".ss-studio-shape-label")?.textContent).toBe("One");
   });
 
@@ -616,7 +610,6 @@ describe("studio shape layer", () => {
     const label = canvas.querySelector<HTMLElement>(".ss-studio-shape-arrow-label");
     expect(label?.textContent).toBe("flows");
     expect(label?.dataset.arrowId).toBe("a1");
-    // Halfway along "M 200.00 150.00 L 397.00 150.00".
     expect(label?.style.left).toBe("298.5px");
     expect(label?.style.top).toBe("150px");
   });
@@ -676,7 +669,6 @@ describe("studio shape layer", () => {
     window.dispatchEvent(pointerEvent("pointermove", 400, 300));
     window.dispatchEvent(pointerEvent("pointerup", 400, 300));
 
-    // 100 screen px at 2× zoom is 50 graph px.
     expect(onMoveSelection).toHaveBeenCalledWith({ x: 50, y: 0 }, { first: true, final: false });
   });
 });

@@ -221,10 +221,6 @@ export function assertSafePluginArtifactPathsForBuild({
   return files;
 }
 
-/**
- * Marker embedded by src/testing/driver/protocol.ts. Kept as a literal here
- * because build scripts cannot import TypeScript sources.
- */
 export const TEST_DRIVER_BUNDLE_MARKER = "SystemSculptTestDriver/v1";
 
 export function inspectPluginArtifacts({

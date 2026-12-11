@@ -22,7 +22,6 @@ export interface ConfirmationListModalOptions {
   confirmIcon?: string;
 }
 
-/** Formats a file-size total once for the Janitor dashboard and confirmations. */
 export function formatJanitorFileSize(
   files: readonly { stat: { size: number } }[],
 ): string {
@@ -47,7 +46,6 @@ export function janitorFileIcon(extension: string): string {
   return "file";
 }
 
-/** One confirmation lifecycle and preview renderer for every Janitor cleanup. */
 export class JanitorConfirmationListModal extends StandardModal {
   private resolver: ((confirmed: boolean) => void) | null = null;
 

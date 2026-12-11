@@ -25,7 +25,6 @@ const cases = [
   { agent: 'codex', name: 'Codex', code: 'usageLimitExceeded' },
 ];
 
-/** Replay public native JSON at stdio; the real transports, sessions and renderer stay connected. */
 function nativeHost(agent: string, code: string, partial: boolean, options: { streamedNotice?: boolean; earlyClose?: boolean; pendingText?: string } = {}) {
   const child = Object.assign(new EventEmitter(), {
     stdout: Object.assign(new EventEmitter(), { setEncoding: jest.fn() }),

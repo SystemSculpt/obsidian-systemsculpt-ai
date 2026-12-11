@@ -29,7 +29,6 @@ import {
   supportDiagnosticKey,
 } from "./toolResultDelivery";
 
-/** Live DOM observation, tool identity tracking, and capture reports. */
 
 function nextToolObservation(
   capture: ToolLifecycleCapture,
@@ -592,12 +591,6 @@ function readLiveAndSettledToolIdentities(
   const view = activeChatView(ctx);
   if (!view) return null;
   const identities = new Map(view.agent?.active?.toolIdentities ?? []);
-  // A fast run can settle between capture flushes: a tool introduced in the
-  // final frames loses its live identity map before the next poll reads it.
-  // The settled transcript carries the same server-echoed name and input, so
-  // it backfills identities for calls the live map no longer covers. Live
-  // entries keep precedence so a genuine mid-run identity change still
-  // surfaces as a conflict.
   for (const message of view.messages ?? []) {
     for (const call of message.tool_calls ?? []) {
       if (!call.id || identities.has(call.id)) continue;

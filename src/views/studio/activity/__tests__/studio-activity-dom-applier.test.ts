@@ -89,7 +89,6 @@ describe("StudioActivityDomApplier", () => {
     expect(pins.get("n2:in:prompt")?.dataset.activity).toBeUndefined();
     expect(edgeCalls[1].get("e1")).toEqual({ phase: "delivered", pulse: true });
 
-    // Re-applying the same snapshot (e.g. after a structural re-render) never replays the pulse.
     const fresh = card();
     nodes.set("n1", fresh);
     applier.apply(snapshot({ nodes: { n1: createNodeActivity("done"), n2: createNodeActivity("active") }, edges: { e1: "delivered" } }));

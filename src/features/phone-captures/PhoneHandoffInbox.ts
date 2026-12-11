@@ -8,7 +8,7 @@ import { PHONE_CAPTURE_MIN_SYNC_GAP_MS, PHONE_CAPTURE_POLL_INTERVAL_MS } from ".
 
 export type HandoffAgent = "systemsculpt" | "claude_code" | "codex";
 type HandoffStatus = "pending" | "claimed" | "running" | "needs_approval" | "completed" | "failed" | "cancelled";
-/** @internal Tests type their fixtures with this. */
+/** @internal */
 export type PhoneHandoff = Readonly<{
   id: string;
   capture_id: string;
@@ -42,7 +42,6 @@ type Options = Readonly<{
   settings: () => Settings;
   instanceId: string;
   availableAgents: () => Promise<readonly HandoffAgent[]>;
-  /** One native or managed ChatSession turn. The session, not this inbox, owns execution and approvals. */
   execute: (execution: HandoffExecution) => Promise<string>;
   requestClient?: PlatformRequestClient;
   baseUrl?: string;
@@ -55,8 +54,6 @@ const UUID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
 const AGENTS = new Set<unknown>(["systemsculpt", "claude_code", "codex"]);
 const STATUSES = new Set<unknown>(["pending", "claimed", "running", "needs_approval", "completed", "failed", "cancelled"]);
 const RESULT_FOLDER = "SystemSculpt/Handoffs";
-// Two existing inbox polling periods leave room for a delayed heartbeat. This
-// is queue ownership, not an execution timeout: it renews throughout approvals.
 const LEASE_MS = PHONE_CAPTURE_POLL_INTERVAL_MS * 2;
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -66,7 +63,7 @@ function relativeMarkdownPath(value: unknown): value is string {
   return typeof value === "string" && !value.includes("\\") && ![...value].some(char => char.charCodeAt(0) < 32) && !value.startsWith("/")
     && !value.includes(":") && value.endsWith(".md") && value.split("/").every(part => part !== ".." && part !== "." && part !== "");
 }
-/** @internal Unit-tested directly. */
+/** @internal */
 export function decodePhoneHandoff(value: unknown): PhoneHandoff | null {
   if (!record(value) || typeof value.id !== "string" || !UUID.test(value.id)
     || typeof value.capture_id !== "string" || !UUID.test(value.capture_id)
@@ -80,7 +77,6 @@ class HandoffApiError extends Error {
   constructor(readonly status: number, readonly code: string) { super(`Handoff request failed (${status}).`); }
 }
 
-/** Queue delivery and vault receipts only; never an agent continuation loop. */
 export class PhoneHandoffInbox {
   private readonly client: PlatformRequestClient;
   private readonly baseUrl: string;
@@ -109,7 +105,6 @@ export class PhoneHandoffInbox {
   private current(key: string): boolean { return !this.disposed && this.options.settings().licenseKey.trim() === key; }
   private requireCurrent(key: string): void { if (!this.current(key)) throw new Error("The handoff account changed."); }
 
-  /** Called on startup, focus and the existing five-minute capture timer. */
   poll(): Promise<void> {
     const key = this.options.settings().licenseKey.trim();
     if (key !== this.account) {
@@ -174,7 +169,6 @@ export class PhoneHandoffInbox {
     this.emit();
   }
 
-  /** Explicit Run, or the user's opt-in setting. Claim before any local effect. */
   async run(id: string, reveal = true): Promise<void> {
     const entry = this.entries.get(id);
     if (!entry?.item.source || entry.item.state !== "pending" || this.active.has(id) || this.disposed) return;
@@ -206,8 +200,6 @@ export class PhoneHandoffInbox {
           await this.complete(id, run, receipt.data.handoff_result, receipt.file);
           return;
         }
-        // A lease cannot fence native side effects. Never replay a turn whose
-        // durable start receipt exists, including after its note moved.
         throw new Error("This handoff was already started. Review its agent workspace and result note before sending a new handoff.");
       }
       if (this.options.app.vault.getAbstractFileByPath(path)) throw new Error("The handoff result path is occupied.");
@@ -227,7 +219,6 @@ export class PhoneHandoffInbox {
       });
       this.requireLease(run);
       if (!result.trim()) throw new Error("The agent did not return a result. Review the agent workspace before sending a new handoff.");
-      // Preserve a user's edits or a concurrent writer rather than overwriting.
       const completed = this.note(entry, account, result);
       await this.options.app.vault.process(file, contents => {
         this.requireLease(run);
@@ -244,8 +235,6 @@ export class PhoneHandoffInbox {
         const failure = run.reportError ?? error;
         const message = this.failureMessage(failure);
         this.update(id, { state: "failed", message });
-        // Do not terminally fail after a transport error: completion may already
-        // have committed, or a verified result needs reporting on the next poll.
         if (run.leaseToken && !(failure instanceof HandoffApiError) && run.expiresAt > this.now()) {
           await run.reports;
           await this.request(key, "POST", `/handoffs/${id}/fail`, { ...this.owner(run), error_message: message }).catch(() => undefined);
@@ -279,18 +268,13 @@ export class PhoneHandoffInbox {
       this.requireLease(run);
       this.update(id, { state: status });
     }).catch(error => {
-      // Preserve the transport cause so a lost heartbeat does not become a
-      // terminal /fail when the stopped execution unwinds through requireLease.
       run.reportError ??= error instanceof Error ? error : new Error("Handoff progress failed.");
-      // An uncertain heartbeat must not let an unfenced native run continue.
       run.abort.abort();
       if (this.current(run.licenseKey) && this.active.get(id) === run) this.update(id, { state: "failed", message: this.failureMessage(error) });
     });
     return run.reports;
   }
   private async complete(id: string, run: Active, result: string, file: TFile): Promise<void> {
-    // Drain existing status writes, but never race a new heartbeat against a
-    // terminal request: its late lease-loss reply could undo the local receipt.
     run.completing = true;
     await run.reports;
     this.requireLease(run);
@@ -306,7 +290,6 @@ export class PhoneHandoffInbox {
     this.update(id, { state: "completed", resultPath: path, message: undefined });
   }
 
-  /** The pending feed omits terminal work, including a completion whose reply was lost. */
   private async reconcileStatus(key: string): Promise<void> {
     for (const id of this.pendingStatus) {
       const entry = this.entries.get(id);
@@ -347,7 +330,6 @@ export class PhoneHandoffInbox {
     return data ? { file, data } : null;
   }
 
-  /** Notes may move. Metadata narrows reads; unindexed or changing notes fail closed. */
   private async findReceipt(id: string, key: string): Promise<Receipt | null> {
     const { vault, metadataCache } = this.options.app;
     const account = this.accountHash(key);
@@ -399,7 +381,6 @@ export class PhoneHandoffInbox {
       if ([401, 403].includes(error.status)) return "Sign in to SystemSculpt to receive iPhone handoffs.";
       if (error.status === 426) return "Update SystemSculpt to receive iPhone handoffs.";
     }
-    // No subprocess messages, request content or raw logs go back to the phone.
     return "The handoff could not finish. Review its agent workspace and result note before sending it again.";
   }
   private async request(key: string, method: string, path: string, body?: unknown): Promise<unknown> {

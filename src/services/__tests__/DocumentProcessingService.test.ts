@@ -147,7 +147,6 @@ describe("DocumentProcessingService managed local effects", () => {
     const { app, dependencies, managed, plugin, staging } = harness({ images: true });
     const controller = new AbortController();
     jest.mocked(sha256HexFromArrayBuffer)
-      // Fingerprint window, then verification of the upload slice, then image.
       .mockImplementationOnce(async (bytes) => sha256HexFromBytesPortable(new Uint8Array(bytes)))
       .mockImplementationOnce(async (bytes) => sha256HexFromBytesPortable(new Uint8Array(bytes)))
       .mockImplementationOnce(async (bytes) => {

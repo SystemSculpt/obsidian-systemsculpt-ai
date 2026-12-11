@@ -6,7 +6,6 @@ export type ManagedVideoModelEstimate = Readonly<{
   generateAudio: boolean;
   durationSeconds: number;
   estimatedCredits: number;
-  /** Present when attaching a frame image changes the price. */
   estimatedCreditsWithFrameImage?: number;
 }>;
 
@@ -27,7 +26,6 @@ export type ManagedVideoModel = Readonly<{
   durationsSeconds: readonly number[];
   estimates: readonly ManagedVideoModelEstimate[];
   typicalDurationMs: number | null;
-  /** ISO day the model was published upstream, when the service knows it. */
   releasedAt?: string;
   inputModalities: readonly string[];
 }>;
@@ -81,8 +79,6 @@ function parseModel(raw: unknown, ids: Set<string>): ManagedVideoModel | null {
   if (!Array.isArray(durations) || durations.length > 128) throw new Error("Invalid video durations.");
   const estimates = model.estimates;
   if (!Array.isArray(estimates) || estimates.length < 1 || estimates.length > 4096) throw new Error("Invalid video estimates.");
-  // A progress hint must never take a model off the menu: anything outside a
-  // sane range degrades to "unknown" instead of failing the catalog.
   const typical = model.typical_duration_ms;
   const typicalDurationMs = Number.isSafeInteger(typical) && (typical as number) > 0 && (typical as number) <= 86_400_000 ? typical as number : null;
   const released = releasedAt(model.released_at);
@@ -108,13 +104,7 @@ function parseModel(raw: unknown, ids: Set<string>): ManagedVideoModel | null {
   });
 }
 
-/**
- * Server-owned discovery for `/api/plugin/videos/models`. Unknown additive
- * fields are ignored. Models the server marks unbillable are dropped, and a
- * model whose entry does not parse is skipped rather than blanking the whole
- * picker; only a wrong contract or a duplicate identity rejects the catalog.
- * @internal Unit-tested directly.
- */
+/** @internal */
 export function parseManagedVideoModelCatalog(value: unknown): ManagedVideoModelCatalogSnapshot {
   const body = record(value);
   if (body.contract !== "systemsculpt-media-models-v1" || !Array.isArray(body.models) || body.models.length > 512) {
@@ -135,7 +125,6 @@ export function parseManagedVideoModelCatalog(value: unknown): ManagedVideoModel
   return Object.freeze({ models: Object.freeze(models) });
 }
 
-/** The published price for one selectable combination, or null when the model does not quote it. */
 export function findManagedVideoEstimate(
   model: ManagedVideoModel,
   selection: { resolution: string; generateAudio: boolean; durationSeconds: number },
@@ -154,12 +143,6 @@ export type ManagedVideoRequestOptions = Readonly<{
   generateAudio?: boolean;
 }>;
 
-/**
- * Saved Studio configs go stale when a model's allowed options change
- * server-side, and the server hard-rejects unsupported combinations. Snap
- * unsupported selections to the model's own defaults (durations to the
- * nearest allowed value) so old projects keep running.
- */
 export function snapManagedVideoRequestToModel(model: ManagedVideoModel, options: ManagedVideoRequestOptions): ManagedVideoRequestOptions {
   const snapped: { -readonly [K in keyof ManagedVideoRequestOptions]: ManagedVideoRequestOptions[K] } = { ...options };
   if (snapped.resolution !== undefined && model.resolutions.length > 0 && !model.resolutions.includes(snapped.resolution)) {

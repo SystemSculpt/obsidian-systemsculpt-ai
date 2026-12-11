@@ -160,7 +160,6 @@ describe("PhoneCaptureInbox", () => {
     expect(h.files.get(path)).toBe(MEETING_NOTE);
     expect(h.vault.read).toHaveBeenCalled();
     expect(h.server.acks).toEqual([expect.objectContaining({ id: MEETING.id, body: { vault_path: path } })]);
-    // A background save is its own receipt: the note is in the vault.
     expect(h.notify).not.toHaveBeenCalled();
   });
 
@@ -320,7 +319,6 @@ describe("PhoneCaptureInbox", () => {
   it("saves a capture whose name differs from an existing note only in letter case", async () => {
     const existing = "SystemSculpt/Inbox/Friday Oat Milk 2026-10-14.md";
     const { inbox, files, vault, server } = setup({ files: { [existing]: "mine" } });
-    // A case-insensitive disk (macOS, Windows, iOS) refuses the differently cased name.
     const create = vault.create.getMockImplementation()!;
     vault.create.mockImplementation(async (path: string, content: string) => {
       if ([...files.keys()].some((p) => p.toLowerCase() === path.toLowerCase())) throw new Error("File already exists.");
@@ -397,8 +395,6 @@ describe("PhoneCaptureInbox", () => {
   it("reconciles an empty cached snapshot of a nonempty URI-created note", async () => {
     const path = "From URI.md";
     const h = setup({ files: { [path]: "---\ncapture_id: cap_1\n---\nBody" } });
-    // Obsidian's URI handler creates an empty file, then modifies its content.
-    // getFileCache can still return the indexed empty-file snapshot at sync.
     h.metadataCache.getFileCache.mockReturnValue({} as ReturnType<typeof h.metadataCache.getFileCache>);
     expect(await h.makeInbox().sync()).toMatchObject({ saved: [], alreadyInVault: 1, failed: 0 });
     expect(h.files.size).toBe(1);
@@ -520,7 +516,6 @@ describe("PhoneCaptureInbox", () => {
     expect(h.server.acks).toHaveLength(50);
     expect(h.vault.getMarkdownFiles).toHaveBeenCalledTimes(1);
     expect(h.metadataCache.getFileCache).toHaveBeenCalledTimes(10_000);
-    // Twenty pre-existing unknowns plus read-back of fifty newly saved notes.
     expect(h.vault.read).toHaveBeenCalledTimes(70);
     expect(h.listeners.size).toBe(0);
   });

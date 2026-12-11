@@ -65,8 +65,6 @@ describe.each(["desktop", "mobile"])("chat-open entry points in the built bundle
     app.workspace.revealLeaf = jest.fn(async () => undefined);
     app.workspace.getLeaf = jest.fn(() => {
       const leaf = new WorkspaceLeaf(app) as any;
-      // Obsidian owns view construction/opening. Model that boundary here,
-      // rather than the base mock's state-only setViewState implementation.
       leaf.open = jest.fn(async (view) => {
         if (leaf.view) await leaf.view.onClose();
         leaf.view = view;
@@ -123,7 +121,6 @@ describe.each(["desktop", "mobile"])("chat-open entry points in the built bundle
     expectProductionStartupIdentity(startupIdentity, manifest.version);
     plugin.settings.licenseKey = "chat-open-integration-license";
     plugin.settings.licenseValid = true;
-    // Deliberately select hosted execution; no native CLI or real network.
     plugin.settings.textExecutionBackend = "systemsculpt";
     plugin.settings.textExecutionBackendExplicit = true;
     const registeredFactory = plugin._views.get(CHAT_VIEW_TYPE);

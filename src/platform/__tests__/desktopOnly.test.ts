@@ -28,7 +28,6 @@ describe("desktop host seam (#207)", () => {
   });
 
   describe("desktopHost", () => {
-    // The node test environment has no window; each case installs the desktop one it needs.
     const host = globalThis as unknown as { window?: { require: jest.Mock } };
 
     afterEach(() => {

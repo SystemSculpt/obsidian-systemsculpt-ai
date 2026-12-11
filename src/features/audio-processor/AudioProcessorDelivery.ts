@@ -32,14 +32,6 @@ type DeliveryIdentity = Readonly<{
   recoverMovedFiles: boolean;
 }>;
 
-/**
- * Owns the vault-side delivery transaction for a completed server job.
- *
- * The server owns transcription and rendering. This module only validates the
- * artifact provenance, adds vault-native navigation, and durably creates the
- * two local files. Paths are deterministic so a restart after either create
- * resumes the same delivery instead of creating numbered duplicates.
- */
 export class AudioProcessorDelivery {
   constructor(
     private readonly plugin: SystemSculptPlugin,
@@ -62,9 +54,7 @@ export class AudioProcessorDelivery {
     input: DeliveryIdentity & Readonly<{
       kind: AudioProcessorArtifactKind;
       source: ArtifactSource;
-      /** Recovered transcripts can be saved before a primary note exists. */
       standalone?: boolean;
-      /** A progress-time save verifies content before refreshing a recovered delivery alias. */
       refreshDeliveryAlias?: boolean;
     }>,
     signal: AbortSignal,
@@ -179,9 +169,6 @@ export class AudioProcessorDelivery {
       assertAudioArtifact(markdown.transcript, artifactJobId, "transcript");
     }
 
-    // Create the transcript first so the primary note is never surfaced with
-    // a broken transcript link during the successful path. If the second
-    // create is interrupted, the deterministic plan repairs it on resume.
     const transcript = plan.transcript.file ?? await this.createArtifact(
       plan.transcript.path,
       addDeliveryJobMarker(
@@ -288,9 +275,6 @@ export class AudioProcessorDelivery {
     try {
       return await this.plugin.app.vault.create(path, markdown);
     } catch (error) {
-      // A concurrent retry or a create whose response was interrupted may
-      // already have committed the exact artifact. Read back only this direct
-      // path before deciding whether the original error is still actionable.
       const recovered = await this.inspectSlot(path, artifactJobId, kind);
       if (recovered?.file) return recovered.file;
       throw error;
@@ -304,9 +288,6 @@ export class AudioProcessorDelivery {
     deliveryJobId: string,
     linkedPath?: string,
   ): Promise<void> {
-    // The markers are derived from the note's own text, so the write has to
-    // see the same bytes the transform ran on. `process` recomputes under
-    // Obsidian's file lock; the pre-read only exists to skip a no-op write.
     const applyMarkers = (content: string): string => {
       const withNavigation = linkedPath
         ? addVaultNavigation(content, kind, linkedPath)
@@ -365,30 +346,19 @@ function sanitizeMarkdownFilename(filename: string): string {
   });
 }
 
-/** Styled by src/css/components/audio-note-callouts.css. */
 const OWN_CALLOUT_METADATA = "systemsculpt";
 
-/** Host presentation only: verify server bytes before adapting them for Obsidian. */
 function formatVaultAudioMarkdown(markdown: string): string {
   const frontmatter = FRONTMATTER.exec(markdown)?.[0] ?? "";
   let body = markdown.slice(frontmatter.length);
-  // The first heading is the server's document title; Obsidian supplies it
-  // from the filename. Do not remove headings within the summary/transcript.
   body = body.replace(/^\s*# [^\n]*(?:\n|$)/u, "\n");
   body = body.replace(/^\s*> \[!info\] Source\n(?:>[^\n]*(?:\n|$))*/u, (source) => source
-    // Both values remain in the original frontmatter, alongside job provenance.
     .replace(/(Uploaded media) `(?:sha256:)?[a-f0-9]{64}`/giu, "$1")
     .replace(/ · processed \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z/gu, ""));
   body = tagOwnCallouts(body);
   return frontmatter + body;
 }
 
-/**
- * Marks the callouts SystemSculpt writes (Outcome, Source) with callout
- * metadata so the plugin can lift their titles to text contrast without
- * restyling the person's own callouts. Obsidian ignores unknown metadata, so
- * the note reads the same without the plugin.
- */
 function tagOwnCallouts(body: string): string {
   return body.replace(/^> \[!(summary|info)\] (Outcome|Source)$/gmu, `> [!$1|${OWN_CALLOUT_METADATA}] $2`);
 }
@@ -401,8 +371,6 @@ function addVaultNavigation(
   const field = kind !== "transcript"
     ? "systemsculpt-audio-transcript-link"
     : "systemsculpt-audio-note-link";
-  // Frontmatter stays out of Live Preview's Markdown body. Migrate our old
-  // HTML marker without adding a second navigation callout on resume.
   const legacyMarker = `<!-- ${field} -->`;
   if (markdown.includes(legacyMarker)) {
     return setFrontmatterField(markdown.replace(`${legacyMarker}\n`, "").replace(legacyMarker, ""), field, "true");

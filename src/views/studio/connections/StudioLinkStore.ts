@@ -9,11 +9,6 @@ export type EdgeIdentity = {
   target: PortAnchor;
 };
 
-/**
- * Edge identity as the link store tracks it. Run activity is not stored
- * here: cables read their phase from the activity snapshot
- * (src/views/studio/activity) through the connection engine.
- */
 export type EdgeState = EdgeIdentity;
 
 type DragValidity = "valid" | "near" | "invalid";
@@ -26,7 +21,6 @@ export type DragState = {
   validity: DragValidity;
 };
 
-/** "drag" means only the pending connection changed; every cable is where it was. */
 export type LinkStoreChange = "edges" | "drag";
 
 export type LinkStoreListener = (change: LinkStoreChange) => void;

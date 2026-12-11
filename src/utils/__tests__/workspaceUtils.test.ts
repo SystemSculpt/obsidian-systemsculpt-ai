@@ -4,14 +4,10 @@
 import { findLeafByPath, openFileInMainWorkspace } from "../workspaceUtils";
 import { Notice, TFile, WorkspaceLeaf } from "obsidian";
 
-// Opening a file is its own feedback: no navigation notices.
 jest.mock("obsidian", () => ({ ...jest.requireActual("obsidian"), Notice: jest.fn() }));
 
-// Production compares leaf parents by identity only, so a plain object stands
-// in for a tab group.
 type MockLeafOverrides = Omit<Partial<WorkspaceLeaf>, "parent"> & { parent?: object | null };
 
-// Create mock leaf
 const createMockLeaf = (overrides: MockLeafOverrides = {}): WorkspaceLeaf =>
   ({
     view: { file: null },
@@ -22,7 +18,6 @@ const createMockLeaf = (overrides: MockLeafOverrides = {}): WorkspaceLeaf =>
     ...overrides,
   } as unknown as WorkspaceLeaf);
 
-// Create mock workspace
 const createMockWorkspace = (leaves: WorkspaceLeaf[] = []) => {
   const workspace = {
     iterateAllLeaves: jest.fn((callback: (leaf: WorkspaceLeaf) => void) => {
@@ -38,12 +33,10 @@ const createMockWorkspace = (leaves: WorkspaceLeaf[] = []) => {
   return workspace;
 };
 
-// Create mock vault
 const createMockVault = () => ({
   getAbstractFileByPath: jest.fn(),
 });
 
-// Create mock app
 const createMockApp = (workspace = createMockWorkspace(), vault = createMockVault()) => ({
   workspace,
   vault,
@@ -142,7 +135,6 @@ describe("workspaceUtils", () => {
       const workspace = createMockWorkspace([leaf]);
       const mockApp = createMockApp(workspace);
 
-      // Should match even with slightly different path format
       const result = findLeafByPath(mockApp as any, "notes/test.md");
 
       expect(result).toBe(leaf);
@@ -169,7 +161,7 @@ describe("workspaceUtils", () => {
     });
 
     it("returns error when path is not a file", async () => {
-      mockApp.vault.getAbstractFileByPath.mockReturnValue({ path: "folder" }); // Not a TFile
+      mockApp.vault.getAbstractFileByPath.mockReturnValue({ path: "folder" });
 
       const result = await openFileInMainWorkspace(
         mockApp as any,

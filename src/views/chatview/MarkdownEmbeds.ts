@@ -1,10 +1,5 @@
 import { setIcon } from "obsidian";
 
-/**
- * Embedded PDFs, audio and video in an answer play in place; their controls
- * take every click, so each gets its file name as a vault link beneath it.
- * Images open their file on click instead (see AgentConversationRenderer).
- */
 const SOURCE_EMBEDS: ReadonlyArray<readonly [kind: string, icon: string, extensions: ReadonlySet<string>]> = [
   ["pdf", "file-text", new Set(["pdf"])],
   ["audio", "audio-lines", new Set(["mp3", "wav", "m4a", "ogg", "flac", "3gp", "opus", "aac"])],

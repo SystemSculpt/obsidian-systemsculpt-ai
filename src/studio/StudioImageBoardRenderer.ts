@@ -39,15 +39,6 @@ import {
   synthesizeStudioRedactionFill,
 } from "./StudioImageBoardRedaction";
 
-/**
- * The one painter for the image board. The in-place editor, the card preview,
- * clipboard copy, and the node's exported asset all go through
- * paintStudioImageBoard, so what is edited is exactly what is produced.
- *
- * Output is always a flattened raster. There is deliberately no vector
- * fallback: a document that still embeds the source image would leak whatever
- * a crop or redaction was meant to remove.
- */
 
 export type StudioImageBoardImage = {
   source: CanvasImageSource;
@@ -59,22 +50,15 @@ export type StudioImageBoardDecodedImage = StudioImageBoardImage & { close: () =
 
 export type StudioImageBoardScene = {
   board: StudioImageBoard;
-  /** Pixel size every normalized coordinate refers to: the node image's. */
   baseSize: StudioImageBoardSize;
-  /** The node image, painted by the base layer. */
   base: StudioImageBoardImage | null;
-  /** Stacked images by asset path. */
   images: ReadonlyMap<string, StudioImageBoardImage>;
 };
 
 export type StudioImageBoardPaintOptions = {
-  /** Normalized region shown by the whole target canvas. */
   view: StudioImageBoardFrame;
-  /** A layer drawn elsewhere for now, e.g. text being typed in place. */
   skipLayerId?: string | null;
-  /** Darkens everything outside this frame; the crop tool's mask. */
   dimOutside?: StudioImageBoardFrame | null;
-  /** Reused intermediate canvases; pass one per long-lived surface. */
   scratch?: StudioImageBoardScratch;
 };
 
@@ -83,7 +67,7 @@ export type StudioRenderedImageBoard = StudioEncodedImageBoard & {
   height: number;
 };
 
-/** @internal Tests assert against this value. */
+/** @internal */
 export const STUDIO_IMAGE_BOARD_MAX_OUTPUT_SIDE = 8192;
 export const STUDIO_IMAGE_BOARD_RENDER_UNAVAILABLE =
   "Image rendering is unavailable here, so this edited image cannot be produced.";
@@ -92,28 +76,23 @@ const INK = "#000000";
 const HIGHLIGHT_ALPHA = 0.4;
 const CROP_MASK = "rgba(0, 0, 0, 0.58)";
 const REDACT_EDGE_PX = 1;
-/** A lens's rim, as a share of the node image's shorter side, so every lens on a picture matches. */
 const LENS_RIM = 0.005;
-/** The rest of a lens's look, as shares of its own shorter side. */
 const LENS_CORNER = 0.09;
 const LENS_SHADOW_BLUR = 0.1;
 const LENS_SHADOW_DROP = 0.035;
 const LENS_SHADOW = "rgba(0, 0, 0, 0.5)";
 const LENS_EDGE_COLOR = "rgba(0, 0, 0, 0.4)";
-/** The beam from a marked area to its lens: strongest where it leaves the area. */
 const LENS_BEAM_NEAR = 0.34;
 const LENS_BEAM_FAR = 0.08;
 const LENS_BEAM_EDGE = 0.7;
 const LENS_ROUND_STEPS = 48;
 const LENS_CORNER_STEPS = 6;
 const LENS_GLASS_MAX_SIDE = 4096;
-/** How many lenses may look at one another before the innermost is left empty. */
 const LENS_MAX_DEPTH = 3;
 const REDACT_GRAIN_TILE = 64;
 const REDACT_GRAIN_ALPHA = 0.02;
 const REDACT_GRAIN_READY = new WeakSet<HTMLCanvasElement>();
 
-/** Intermediate canvases keyed by role and resized on demand. */
 export class StudioImageBoardScratch {
   private readonly canvases = new Map<string, HTMLCanvasElement>();
 
@@ -145,10 +124,6 @@ export class StudioImageBoardScratch {
 
 type ScratchSource = Pick<StudioImageBoardScratch, "context">;
 
-/**
- * The scratch canvases for a picture painted inside another: the same roles
- * under their own names, so the two never fight over one canvas.
- */
 function scratchAt(scratch: StudioImageBoardScratch, depth: number): ScratchSource {
   return depth === 0
     ? scratch
@@ -210,7 +185,6 @@ function paintShape(
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
   if (layer.shape === "arrow") {
-    // The box is the arrow: its length runs along x and its height is the head.
     const shaft = Math.max(1, height * 0.3);
     const head = Math.min(width * 0.6, height * 1.15);
     ctx.lineWidth = shaft;
@@ -226,7 +200,6 @@ function paintShape(
     ctx.fill();
     return;
   }
-  // The stroke stays inside the box so the selection frame hugs what is drawn.
   const stroke = Math.max(
     1,
     Math.min(layer.strokeWidth * Math.min(baseSize.width, baseSize.height), width / 2, height / 2)
@@ -280,11 +253,9 @@ function paintText(
     : layer.align === "right"
       ? size.width / 2 - layout.padPx
       : 0;
-  // Capitals sit high in the em box; nudge all-caps text back to optical centre.
   const opticalShift = layer.style === "meme" ? layout.fontPx * 0.04 : 0;
   const top = -(layout.lines.length * layout.lineHeightPx) / 2;
   if (layer.style === "shadow") {
-    // Shadows are specified in device pixels, not in the current transform.
     ctx.shadowColor = "rgba(0, 0, 0, 0.85)";
     ctx.shadowBlur = layout.fontPx * 0.22 * deviceScale;
     ctx.shadowOffsetY = layout.fontPx * 0.07 * deviceScale;
@@ -300,7 +271,6 @@ function paintText(
   });
 }
 
-/** The noise tile for the frosted grain: seeded, so every render is identical. */
 function redactionGrain(scratch: ScratchSource): HTMLCanvasElement {
   const context = scratch.context("redact-grain", REDACT_GRAIN_TILE, REDACT_GRAIN_TILE);
   if (!REDACT_GRAIN_READY.has(context.canvas)) {
@@ -319,7 +289,6 @@ function redactionGrain(scratch: ScratchSource): HTMLCanvasElement {
   return context.canvas;
 }
 
-/** One redaction box with where it lands on the canvas being painted. */
 type RedactionTarget = {
   layer: StudioImageBoardRedactLayer;
   local: StudioImageBoardAffine;
@@ -337,11 +306,6 @@ function redactionCorners(target: RedactionTarget, grow: number): StudioImageBoa
   ].map((corner) => applyAffine(target.local, corner));
 }
 
-/**
- * Paints `members` as one hidden region. `pending` is every redaction not yet
- * painted, the members included: all of it is taken out of the picture before
- * the surroundings are sampled.
- */
 function paintRedaction(
   ctx: CanvasRenderingContext2D,
   members: readonly RedactionTarget[],
@@ -351,8 +315,6 @@ function paintRedaction(
   const seed = members[0];
   const style = seed.layer.style;
   const deviceScale = affineScale(seed.local);
-  // The cover reaches one device pixel past each box, so a pixel a box only
-  // partly overlaps is covered whole instead of blended with what it hides.
   const edge = REDACT_EDGE_PX / deviceScale;
   const coverPath = (): void => {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -377,8 +339,6 @@ function paintRedaction(
     return;
   }
 
-  // The region's frame: the lowest member's orientation, around the bounds of
-  // them all. One box alone is its own frame exactly.
   let left = Infinity;
   let top = Infinity;
   let right = -Infinity;
@@ -406,9 +366,6 @@ function paintRedaction(
   );
   const canvas = ctx.canvas;
 
-  // 1. Copy what is painted so far and erase from the copy everything this
-  //    and every later redaction hides, a device pixel wider than its cover.
-  //    From here on those pixels do not exist for anything that samples it.
   const copy = scratch.context("redact-copy", canvas.width, canvas.height);
   copy.setTransform(1, 0, 0, 1, 0, 0);
   copy.globalCompositeOperation = "copy";
@@ -427,8 +384,6 @@ function paintRedaction(
   }
   copy.globalCompositeOperation = "source-over";
 
-  // 2. Shrink the region and a band of its surroundings into a small patch
-  //    and read it. Only the surroundings hold anything by now.
   const cellWidth = width / grid.columns;
   const cellHeight = height / grid.rows;
   const patchColumns = grid.columns + grid.bandColumns * 2;
@@ -446,7 +401,6 @@ function paintRedaction(
   patch.drawImage(copy.canvas, 0, 0);
   const surroundings = patch.getImageData(0, 0, patchColumns, patchRows).data;
 
-  // 3. Synthesize the fill from the surroundings alone and paint it over the covers.
   const fromCells = invertAffine(toCells);
   const hidden = members.length > 1 && fromCells
     ? rasterizeStudioRedactionMask(
@@ -482,20 +436,14 @@ function paintRedaction(
   fillContext.putImageData(fillImage, 0, 0);
   coverPath();
   ctx.clip();
-  // Replace what is hidden outright first. A scaled image can land a hair
-  // short of opaque, and whatever shows through it must not be the secret.
   ctx.fillStyle = INK;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   setTransform(ctx, frame);
   ctx.imageSmoothingEnabled = style === "blur";
   ctx.imageSmoothingQuality = "high";
-  // Drawn a little past the cover, so the image's own soft edge falls outside
-  // the clip instead of letting the underlay show as a hairline.
   const bleed = edge * 3;
   ctx.drawImage(fillContext.canvas, -width / 2 - bleed, -height / 2 - bleed, width + bleed * 2, height + bleed * 2);
   if (style === "blur") {
-    // Fine grain, one device pixel across: frosted glass rather than a smear,
-    // and no banding in the smooth fill.
     const grain = ctx.createPattern(redactionGrain(scratch), "repeat");
     if (grain) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -511,10 +459,8 @@ type MagnifierTarget = {
   size: StudioImageBoardSize;
 };
 
-/** What shows in a lens: the part of `canvas` to enlarge into it. */
 type LensGlass = StudioImageBoardFrame & { canvas: HTMLCanvasElement };
 
-/** A lens outline around the origin of its own box. */
 type LensOutline = {
   shape: StudioImageBoardLensShape;
   width: number;
@@ -526,7 +472,6 @@ function lensOutline(shape: StudioImageBoardLensShape, size: StudioImageBoardSiz
   return { shape, width: size.width, height: size.height, radius: Math.min(size.width, size.height) * LENS_CORNER };
 }
 
-/** Traces `outline`, pulled in by `inset` on every side (pushed out when negative). */
 function lensPath(ctx: CanvasRenderingContext2D, outline: LensOutline, inset: number): void {
   const width = Math.max(1e-3, outline.width - inset * 2);
   const height = Math.max(1e-3, outline.height - inset * 2);
@@ -538,7 +483,6 @@ function lensPath(ctx: CanvasRenderingContext2D, outline: LensOutline, inset: nu
   roundedRectPath(ctx, -width / 2, -height / 2, width, height, Math.max(0, outline.radius - inset));
 }
 
-/** Points around `outline`, close enough together to stand in for its curves. */
 function lensOutlinePoints(outline: LensOutline): StudioImageBoardPoint[] {
   const { width, height } = outline;
   if (outline.shape === "ellipse") {
@@ -549,7 +493,6 @@ function lensOutlinePoints(outline: LensOutline): StudioImageBoardPoint[] {
   }
   const radius = Math.max(0, Math.min(outline.radius, width / 2, height / 2));
   const points: StudioImageBoardPoint[] = [];
-  // Each corner's quarter turn, clockwise from the top right.
   for (const [signX, signY, start] of [[1, -1, -90], [1, 1, 0], [-1, 1, 90], [-1, -1, 180]]) {
     for (let step = 0; step <= LENS_CORNER_STEPS; step += 1) {
       const angle = ((start + (step / LENS_CORNER_STEPS) * 90) * Math.PI) / 180;
@@ -562,19 +505,12 @@ function lensOutlinePoints(outline: LensOutline): StudioImageBoardPoint[] {
   return points;
 }
 
-/** `color` (#rgb or #rrggbb) at `alpha`. */
 function withAlpha(color: string, alpha: number): string {
   const hex = color.length === 4 ? color.replace(/[0-9a-f]/gi, "$&$&") : color;
   const channel = (at: number): number => parseInt(hex.slice(at, at + 2), 16) || 0;
   return `rgba(${channel(1)}, ${channel(3)}, ${channel(5)}, ${alpha})`;
 }
 
-/**
- * Paints a lens: the outline of the area it enlarges, a beam of light from
- * that area to the lens, and the lens itself, rimmed and casting a shadow so
- * it reads as lifted off the page. `area` is the marked area on this canvas;
- * `glass` is what shows in the lens.
- */
 function paintMagnifier(
   ctx: CanvasRenderingContext2D,
   target: MagnifierTarget,
@@ -594,8 +530,6 @@ function paintMagnifier(
   const lens = lensOutline(layer.shape, size);
   const marked = lensOutline(layer.shape, area.size);
 
-  // 1. The beam: everything between the two outlines, but not the area
-  //    itself, which stays exactly as it is in the picture.
   const from = lensOutlinePoints(marked).map((point) => applyAffine(area.local, point));
   const onto = lensOutlinePoints(lens).map((point) => applyAffine(local, point));
   const trace = (points: readonly StudioImageBoardPoint[]): void => {
@@ -628,7 +562,6 @@ function paintMagnifier(
   trace(beam);
   ctx.stroke();
 
-  // 2. The marked area, outlined just outside its edge.
   setTransform(ctx, area.local);
   const line = Math.max(1.5 / deviceScale, rim * 0.6);
   ctx.strokeStyle = LENS_EDGE_COLOR;
@@ -640,7 +573,6 @@ function paintMagnifier(
   lensPath(ctx, marked, -line / 2);
   ctx.stroke();
 
-  // 3. The shadow the lens casts. Shadows are set in device pixels.
   setTransform(ctx, local);
   ctx.shadowColor = LENS_SHADOW;
   ctx.shadowBlur = short * LENS_SHADOW_BLUR * deviceScale;
@@ -652,7 +584,6 @@ function paintMagnifier(
   ctx.shadowBlur = 0;
   ctx.shadowOffsetY = 0;
 
-  // 4. The glass: emptied, then filled with the enlarged area.
   ctx.save();
   lensPath(ctx, lens, 0);
   ctx.clip();
@@ -676,8 +607,6 @@ function paintMagnifier(
   }
   ctx.restore();
 
-  // 5. The rim: a band of the lens's colour with a dark line on either side,
-  //    so it stands out on a pale picture as well as on a dark one.
   setTransform(ctx, local);
   ctx.strokeStyle = layer.color;
   ctx.lineWidth = rim;
@@ -719,7 +648,6 @@ function paintLayer(
       return;
     case "redact":
     case "magnify":
-      // Painted by paintLayers, which knows the rest of the stack.
       return;
   }
 }
@@ -727,11 +655,9 @@ function paintLayer(
 type PaintPass = {
   scratch: StudioImageBoardScratch;
   skipLayerId: string | null;
-  /** 0 for the picture itself; one more for each lens this pass is seen through. */
   depth: number;
 };
 
-/** Paints `layers`, bottom first, so that `frame` exactly fills the context's canvas. */
 function paintLayers(
   ctx: CanvasRenderingContext2D,
   scene: StudioImageBoardScene,
@@ -751,7 +677,6 @@ function paintLayers(
     if (layer.id === pass.skipLayerId || !studioImageBoardLayerIsVisible(layer)) {
       return [];
     }
-    // Through a lens only a corner of the picture shows; the rest is not worth painting.
     if (pass.depth > 0 && !framesOverlap(studioImageBoardPaintReach(layer, scene.baseSize), frame)) {
       return [];
     }
@@ -765,17 +690,6 @@ function paintLayers(
   const isMagnifier = (entry: (typeof painted)[number]): entry is MagnifierTarget => entry.layer.kind === "magnify";
   const redactions = planStudioImageBoardRedactions(painted.map((entry) => entry.layer), scene.baseSize);
 
-  /**
-   * What shows in a lens: the picture beneath it, painted afresh so it is as
-   * sharp as the picture allows, and only then enlarged. The lens sees every
-   * layer under it and every redaction above it: without those, a lens under
-   * a blur would show what the blur hides.
-   *
-   * It is painted at the picture's own pixel size, on the picture's own pixel
-   * grid, and never larger. Enlarging happens afterwards, from pixels that
-   * are already redacted; enlarging first would smear the pixels just inside
-   * a blur out past its edge before the blur could replace them.
-   */
   const glassFor = (lens: MagnifierTarget): LensGlass | null => {
     if (pass.depth >= LENS_MAX_DEPTH) {
       return null;
@@ -784,7 +698,6 @@ function paintLayers(
     const shown = studioImageBoardLensView(lens.layer);
     const shownWidth = shown.width * base.width;
     const shownHeight = shown.height * base.height;
-    // Device pixels the lens has for each pixel of the picture, when that is fewer than one.
     const scale = Math.min(
       1,
       (lens.size.width * affineScale(lens.local)) / shownWidth,
@@ -807,7 +720,6 @@ function paintLayers(
     const at = layers.indexOf(lens.layer);
     const seen = [...layers.slice(0, at), ...layers.slice(at + 1).filter((layer) => layer.kind === "redact")];
     paintLayers(glass, scene, seen, frame, { ...pass, depth: pass.depth + 1 });
-    // A lens shows the picture, and what is cropped off is not in the picture.
     const output = studioImageBoardOutputFrame(scene.board);
     setTransform(glass, viewTransform(frame, base, { width: glass.canvas.width, height: glass.canvas.height }));
     glass.globalCompositeOperation = "destination-in";
@@ -855,7 +767,6 @@ function paintLayers(
   });
 }
 
-/** Paints `scene` so that `options.view` exactly fills the context's canvas. */
 export function paintStudioImageBoard(
   ctx: CanvasRenderingContext2D,
   scene: StudioImageBoardScene,
@@ -894,7 +805,6 @@ export function paintStudioImageBoard(
   }
 }
 
-/** Pixel size of the output frame, scaled down only if a side would be enormous. */
 export function resolveStudioImageBoardOutputSize(
   board: StudioImageBoard,
   baseSize: StudioImageBoardSize
@@ -925,12 +835,11 @@ export async function decodeStudioImageBoardImage(
           try {
             bitmap.close();
           } catch {
-            // Already released.
+            // empty
           }
         },
       };
     } catch (error) {
-      // Vector sources decode only through an image element.
       if (!mimeType.includes("svg")) {
         throw error;
       }
@@ -959,7 +868,6 @@ export async function decodeStudioImageBoardImage(
   }
 }
 
-/** Flattens at full output resolution; omitted source MIME keeps clipboard renders PNG. */
 export async function renderStudioImageBoardScene(
   scene: StudioImageBoardScene,
   sourceMimeType: string = "image/png"
@@ -979,10 +887,7 @@ export async function renderStudioImageBoardScene(
   }
 }
 
-/**
- * Decodes the node image and every stacked image, renders, and releases them.
- * @internal Unit-tested directly.
- */
+/** @internal */
 export async function renderStudioImageBoard(options: {
   board: StudioImageBoard;
   baseImage: StudioAssetRef;
@@ -1016,7 +921,6 @@ export async function renderStudioImageBoard(options: {
   }
 }
 
-/** The node's output asset: the node image itself when nothing was edited. */
 export async function composeStudioImageBoardAsset(options: {
   baseImage: StudioAssetRef;
   board: StudioImageBoard;

@@ -2,12 +2,6 @@ import { apiVersion } from "obsidian";
 import { API_BASE_URL } from "../../constants/api";
 import { getHostOperatingSystem } from "../../platform/hostCapabilities";
 
-/**
- * Client tags sent only to the first-party SystemSculpt API so its server-side
- * usage metrics can split by plugin version, Obsidian version and platform.
- * Obsidian forbids client-side telemetry; these headers ride on requests the
- * plugin already makes and carry no note content, ids or keys.
- */
 let pluginVersion = "";
 
 export function setClientPluginVersion(version: string): void {
@@ -44,7 +38,6 @@ function clientIdentityHeaders(): Record<string, string> {
   return headers;
 }
 
-/** Identity headers for API URLs; caller headers win on a name clash. */
 export function withClientIdentityHeaders(
   url: string,
   headers: Record<string, string>,

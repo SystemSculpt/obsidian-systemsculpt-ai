@@ -14,11 +14,6 @@ export function isAgentBillingFailure(error: unknown): boolean {
     );
 }
 
-/**
- * A hosted 401 or 403: the server refused the license key the turn carried.
- * The license manager decides what it means; only a key the server no longer
- * knows signs the plugin out.
- */
 export function isAgentAuthorizationRejection(error: unknown): boolean {
   if (!error || typeof error !== "object") return false;
   const { status } = error as { status?: unknown };

@@ -27,9 +27,6 @@ import SystemSculptPlugin from "../../../main";
 import { searchVaultExclusions } from "../../../services/search/VaultExclusions";
 import { resolveFolderNotePath } from "../folderNotes";
 
-/**
- * Directory operations for first-party vault tools.
- */
 export class DirectoryOperations {
   constructor(
     private app: App,
@@ -41,14 +38,9 @@ export class DirectoryOperations {
     return isHiddenSystemPath(path);
   }
 
-  /**
-   * Create multiple directories. New folders whose requested names would not
-   * sync are created under portable names, reported as `path` plus a `notice`.
-   */
   async createDirectories(params: CreateDirectoriesParams): Promise<{ results: Array<{ path: string, success: boolean, error?: string, requestedPath?: string, notice?: string }> }> {
     const { paths } = params;
     
-    // Limit operations to prevent resource exhaustion
     if (paths.length > FILESYSTEM_LIMITS.MAX_OPERATIONS) {
       throw new Error(`Too many directories requested (${paths.length}). Maximum allowed is ${FILESYSTEM_LIMITS.MAX_OPERATIONS}`);
     }
@@ -80,7 +72,7 @@ export class DirectoryOperations {
       } catch (error) {
         const errorMessage = error instanceof Error ? error.message : 'Unknown error';
         if (errorMessage.includes("already exists")) {
-          return { path, success: true, ...renamed }; // Directory already exists
+          return { path, success: true, ...renamed };
         }
         return { path, success: false, error: errorMessage };
       }
@@ -88,9 +80,6 @@ export class DirectoryOperations {
     return { results };
   }
 
-  /**
-   * List directory contents, with filtering, sorting, and optional recursion
-   */
   async listDirectories(params: ListDirectoriesParams): Promise<{ results: ListDirectoryResult[] }> {
     const { paths } = params;
     const filter = params.filter ?? "all";
@@ -110,7 +99,6 @@ export class DirectoryOperations {
     }
     const pageOrders = new WeakMap<ListDirectoryResult, Array<{ type: "file" | "folder"; path: string }>>();
     
-    // Semantic filter is no longer supported - removed complex search engine
     if (typeof filter === 'object' && (filter).semantic) {
       return { results: [{
         path: paths[0] || '',
@@ -127,7 +115,7 @@ export class DirectoryOperations {
           return { path, error: `Access denied: ${path}`, offset, totalItems: 0, nextOffset: null };
         }
         
-        const MAX_RESULTS = FILESYSTEM_LIMITS.MAX_SEARCH_RESULTS * 3; // Capped to ~75 items max to stay under 25k chars
+        const MAX_RESULTS = FILESYSTEM_LIMITS.MAX_SEARCH_RESULTS * 3;
         const normalizedCandidate = normalizePath(normalizeVaultPath(path));
         const normalizedPath = normalizedCandidate === "." ? "" : normalizedCandidate;
         if (normalizedPath && this.shouldUseAdapter(normalizedPath)) {
@@ -267,15 +255,12 @@ export class DirectoryOperations {
             pathResult.directories = [];
         }
 
-        // Naming an excluded folder directly must not bypass the exclusion
-        // that hides it from its parent's listing.
         const exclusions = searchVaultExclusions(this.plugin);
         if (exclusions.isFolderExcluded(folder.path)) {
           pathResult.notice = `${path} is excluded from vault search and listings by the exclusion settings, so its contents are not listed.`;
           return pathResult;
         }
 
-        // Collect all items (with recursion if needed)
         let allItems: (TFile | TFolder)[] = [];
 
         const isVisible = (child: TFile | TFolder) => child instanceof TFile
@@ -284,7 +269,6 @@ export class DirectoryOperations {
         const collectItems = (folder: TFolder) => {
           for (const child of folder.children) {
             if (child instanceof TFile || child instanceof TFolder) {
-              // Skip excluded files and folders, such as chat history and system folders
               if (!isVisible(child)) {
                 continue;
               }
@@ -303,33 +287,30 @@ export class DirectoryOperations {
           || filter === "directories" && item instanceof TFolder
         );
         
-        // Sort items based on the sort parameter
         allItems.sort((a, b) => {
           const sortType = sort;
           switch (sortType) {
             case "size": {
-              // Folders don't have size, put them last
               const aSize = a instanceof TFile ? a.stat.size : -1;
               const bSize = b instanceof TFile ? b.stat.size : -1;
-              return bSize - aSize || a.path.localeCompare(b.path); // Largest first
+              return bSize - aSize || a.path.localeCompare(b.path);
             }
             case "name":
               return a.path.localeCompare(b.path);
             case "created": {
               const aCtime = a instanceof TFile ? a.stat.ctime : 0;
               const bCtime = b instanceof TFile ? b.stat.ctime : 0;
-              return bCtime - aCtime || a.path.localeCompare(b.path); // Newest first
+              return bCtime - aCtime || a.path.localeCompare(b.path);
             }
             case "modified":
             default: {
               const aMtime = a instanceof TFile ? a.stat.mtime : 0;
               const bMtime = b instanceof TFile ? b.stat.mtime : 0;
-              return bMtime - aMtime || a.path.localeCompare(b.path); // Newest first
+              return bMtime - aMtime || a.path.localeCompare(b.path);
             }
           }
         });
         
-        // Limit results to keep responses within transport budget
         const effectiveLimit = Math.min(limit, MAX_RESULTS);
         const children = allItems.slice(offset, offset + effectiveLimit);
         pageOrders.set(pathResult, children.map((child) => ({
@@ -341,9 +322,8 @@ export class DirectoryOperations {
         let dirCount = 0;
         let totalSize = 0;
 
-        // Limit previews to avoid heavy IO
         const PREVIEW_MAX_FILES = 12;
-        const PREVIEW_MAX_BYTES = 200 * 1024; // 200KB
+        const PREVIEW_MAX_BYTES = 200 * 1024;
         let previewsGenerated = 0;
 
         for (const child of children) {
@@ -351,7 +331,6 @@ export class DirectoryOperations {
                 fileCount++;
                 totalSize += child.stat.size;
                 
-                // Get file metadata and preview
                 const fileInfo: FileInfo = {
                   path: child.path,
                   name: child.name,
@@ -361,18 +340,16 @@ export class DirectoryOperations {
                   extension: child.extension
                 };
                 
-                // Add preview for small text files, capped to a few items
                 if (previewsGenerated < PREVIEW_MAX_FILES && (child.extension === 'md' || child.extension === 'txt' || child.extension === 'base' || child.extension === 'systemsculpt') && (child.stat.size || 0) <= PREVIEW_MAX_BYTES) {
                   try {
                     const content = await this.app.vault.cachedRead(child);
-                    // Get first non-empty line or first 150 chars
                     const lines = content.split('\n').filter(line => line.trim());
                     fileInfo.preview = lines[0] ? 
                       (lines[0].length > 150 ? lines[0].substring(0, 150) + '...' : lines[0]) : 
                       (content.length > 150 ? content.substring(0, 150) + '...' : content);
                     previewsGenerated++;
                   } catch {
-                    // Ignore preview errors
+                    // empty
                   }
                 }
                 
@@ -380,20 +357,18 @@ export class DirectoryOperations {
             } else if (child instanceof TFolder && pathResult.directories) {
                 dirCount++;
                 
-                // Get folder metadata
                 const folderInfo: DirectoryInfo = {
                   path: child.path,
                   name: child.name,
                   itemCount: child.children.filter((entry) =>
                     (entry instanceof TFile || entry instanceof TFolder) && isVisible(entry)).length,
-                  modified: undefined // Folders don't have stat in Obsidian API
+                  modified: undefined
                 };
                 
                 pathResult.directories.push(folderInfo);
             }
         }
         
-        // Add summary with visibility note when capped
         const totalItems = allItems.length;
         const itemsShown = children.length;
         pathResult.totalItems = totalItems;
@@ -451,30 +426,21 @@ export class DirectoryOperations {
     }
   }
 
-  /**
-   * Move or rename multiple files/folders. A destination name that would not
-   * sync is replaced by a portable one, reported as `destination` plus a
-   * `notice`; the source may keep any name so unsyncable files can be fixed.
-   */
   async moveItems(params: MoveItemsParams): Promise<{ results: Array<{ source: string, destination: string, success: boolean, error?: string, requestedDestination?: string, notice?: string }> }> {
     const { items } = params;
     
-    // Enforce global safety cap
     if (items.length > FILESYSTEM_LIMITS.MAX_OPERATIONS) {
       throw new Error(`Cannot move more than ${FILESYSTEM_LIMITS.MAX_OPERATIONS} items at once.`);
     }
 
     const results: Array<{ source: string, destination: string, success: boolean, error?: string, requestedDestination?: string, notice?: string }> = [];
 
-    // Process in small batches to keep UI responsive and avoid file-lock contention
-    const CHUNK_SIZE = 5; // keep individual operations small; aligns with previous per-call limit
+    const CHUNK_SIZE = 5;
     for (let i = 0; i < items.length; i += CHUNK_SIZE) {
       const chunk = items.slice(i, i + CHUNK_SIZE);
-      // Run this chunk serially to preserve predictable ordering
 
       for (const { source, destination } of chunk) {
         try {
-          // Validate paths
           if (!validatePath(source, this.allowedPaths)) {
             throw new Error(`Access denied: ${source}`);
           }
@@ -488,7 +454,6 @@ export class DirectoryOperations {
             if (destFolder) {
               await ensureAdapterFolder(adapter, destFolder);
             }
-            // Desktop uses the Node fast-path; adapter fallbacks rename through the adapter.
             await renameAdapterPath(adapter, source, destination);
             results.push({ source, destination, success: true });
             continue;
@@ -508,8 +473,6 @@ export class DirectoryOperations {
               notice: portableVaultPathNotice(requestedDestination, normalizedDestination),
             };
 
-          // Get the source file/folder, falling back to the Folder Notes
-          // layout (X.md -> X/X.md) so moves work on folder notes too (#154).
           let sourceFile = this.app.vault.getAbstractFileByPath(normalizedSource);
           if (!sourceFile) {
             const folderNotePath = resolveFolderNotePath(this.app, normalizedSource);
@@ -526,7 +489,6 @@ export class DirectoryOperations {
             await ensureVaultFolder(this.app, destinationParent);
           }
 
-          // Move/rename operation
           await this.app.fileManager.renameFile(sourceFile, normalizedDestination);
           results.push({ source, destination, success: true, ...renamed });
         } catch (error: unknown) {
@@ -541,37 +503,29 @@ export class DirectoryOperations {
 
     }
 
-    // User feedback summary
     const ok = results.filter(r => r.success).length;
     const failed = results.length - ok;
     try {
-      // The tool result lists each item; a notice is only for a partial move.
       if (ok > 0 && failed > 0) new Notice(`Moved ${ok} item${ok === 1 ? '' : 's'} (${failed} failed).`);
     } catch {
-      // Notices are optional in headless hosts.
+      // empty
     }
 
     return { results };
   }
 
-  /**
-   * Move multiple files/folders to trash
-   */
   async trashFiles(params: TrashFilesParams): Promise<{ results: Array<{ path: string, success: boolean, error?: string }> }> {
     const { paths } = params;
     
-    // Enforce safety cap to avoid overwhelming the file-system
     if (paths.length > FILESYSTEM_LIMITS.MAX_OPERATIONS) {
       throw new Error(`Cannot trash more than ${FILESYSTEM_LIMITS.MAX_OPERATIONS} items at once.`);
     }
 
-    // Execute trash operations with limited concurrency to reduce IO contention
     const settled = await runWithConcurrency(paths, async (p) => {
       await this.trashFile(p);
       return { path: p, success: true };
     });
 
-    // Normalise results & map errors
     const results = settled.map((result) => {
       if ("success" in result && result.success) return result;
       const error = "error" in result ? result.error : "Trash operation failed";
@@ -585,16 +539,11 @@ export class DirectoryOperations {
     return { results };
   }
 
-  /**
-   * Move a file/folder to trash
-   */
   private async trashFile(path: string): Promise<{ path: string, success: boolean }> {
     if (!validatePath(path, this.allowedPaths)) {
       throw new Error(`Access denied: ${path}`);
     }
 
-    // Get the file/folder, falling back to the Folder Notes layout
-    // (X.md -> X/X.md) so trashing works on folder notes too (#154).
     const normalizedPath = normalizePath(normalizeVaultPath(path));
     if (normalizedPath === ".systemsculpt" || this.shouldUseAdapter(normalizedPath)) {
       throw new Error(`Access denied: internal SystemSculpt paths cannot be moved to trash (${path})`);
@@ -610,7 +559,6 @@ export class DirectoryOperations {
       throw new Error(`File not found: ${path}`);
     }
     
-    // Move to Obsidian's .trash folder using vault adapter
     const adapterPath = normalizePath(normalizeVaultPath(file.path));
     await this.app.vault.adapter.trashLocal(adapterPath);
     

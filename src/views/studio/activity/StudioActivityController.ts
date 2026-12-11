@@ -19,15 +19,9 @@ export type StudioActivityRunSource = Readonly<{
 export type StudioActivityControllerHost = Readonly<{
   getProject: () => StudioProjectV1 | null;
   presentation: Pick<StudioRunPresentationState, "getProgress" | "getNodeState">;
-  /** Resolved lazily: the interaction engine is constructed after the view's fields. */
   targets: () => StudioActivityDomTargets;
 }>;
 
-/**
- * The view's one seam into run-state presentation. It projects the current
- * run, native Codex runs, and graph into a snapshot, hands cards their
- * first-paint activity, and patches the live canvas in place afterwards.
- */
 export class StudioActivityController {
   private snapshot: StudioActivitySnapshot = EMPTY_ACTIVITY_SNAPSHOT;
   private readonly applier: StudioActivityDomApplier;
@@ -39,7 +33,6 @@ export class StudioActivityController {
     this.applier = new StudioActivityDomApplier(host.targets);
   }
 
-  /** Follow native Codex run changes for the open project. */
   bind(runs: StudioActivityRunSource): void {
     this.detachRuns?.();
     this.detachRuns = null;
@@ -47,14 +40,12 @@ export class StudioActivityController {
     this.subscribeRuns();
   }
 
-  /** State ingestion lives elsewhere; only the activity projection sleeps. */
   setVisible(visible: boolean): void {
     if (this.visible === visible) return;
     this.visible = visible;
     this.detachRuns?.();
     this.detachRuns = null;
     this.subscribeRuns();
-    // The view projects/applies once after reconciling its latest graph on show.
   }
 
   private subscribeRuns(): void {
@@ -70,7 +61,6 @@ export class StudioActivityController {
     this.runs = null;
   }
 
-  /** Forget transition memory, e.g. when another project opens. */
   reset(): void {
     this.snapshot = EMPTY_ACTIVITY_SNAPSHOT;
     this.applier.reset();
@@ -80,7 +70,6 @@ export class StudioActivityController {
     return this.snapshot.nodes.get(nodeId);
   }
 
-  /** Recompute the snapshot; call before a structural render so cards paint right. */
   project(): StudioActivitySnapshot {
     const project = this.host.getProject();
     if (!project) {
@@ -99,12 +88,10 @@ export class StudioActivityController {
     return this.snapshot;
   }
 
-  /** Patch the last snapshot into the live DOM; call after a structural render. */
   apply(): void {
     this.applier.apply(this.snapshot);
   }
 
-  /** Activity-only update: no DOM rebuild, animations keep their phase. */
   refresh(): void {
     if (!this.visible) return;
     this.project();

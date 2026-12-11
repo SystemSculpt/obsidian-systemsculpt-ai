@@ -41,14 +41,8 @@ type RuntimeReadyAttachmentLike = Readonly<{
 }>;
 
 type AttachmentStoreState = {
-  /** Shared by every chat view bound to the same vault adapter. */
   pendingWrites: Map<string, Promise<void>>;
   pendingRemovals: Map<string, Promise<void>>;
-  /**
-   * In-memory attachments are intentionally protected for the rest of this
-   * plugin session. A cancelled queue item becomes collectible after restart,
-   * while another open view can never race a still-live composer attachment.
-   */
   sessionClaims: Set<string>;
   sweepInFlight: Promise<boolean> | null;
   sweepCompleted: boolean;
@@ -160,11 +154,6 @@ export class ChatAttachmentVaultStore {
     return Object.freeze(persisted);
   }
 
-  /**
-   * Restores only the small queue/composer descriptor. The content bytes stay
-   * in CAS until accepted request preparation (or an explicit retry) asks for
-   * them.
-   */
   public referencePersistedAttachment(
     attachment: PersistedReadyAttachment,
   ): RuntimeReadyAttachmentLike & Readonly<{ contentRef: ChatAttachmentContentRef }> {
@@ -184,11 +173,6 @@ export class ChatAttachmentVaultStore {
     });
   }
 
-  /**
-   * Gives the serializer type-correct attachment slots for a compact, lazy
-   * message without reading its CAS payload. This prevents a metadata-only
-   * chat save from silently dropping attachment references.
-   */
   public materializeMessageReferences(message: Readonly<ChatMessage>): ChatMessage {
     const metadata = message.attachmentMetadata;
     if (!metadata?.some((item) => item.contentRef)) return { ...message };
@@ -238,16 +222,10 @@ export class ChatAttachmentVaultStore {
     };
   }
 
-  /** Protects a live compact transcript from concurrent background cleanup. */
   public claimMessageReferences(messages: readonly Readonly<ChatMessage>[]): void {
     for (const key of collectChatAttachmentRefKeys(messages)) this.state.sessionClaims.add(key);
   }
 
-  /**
-   * Resolves one reference-backed durable message only when its payload is
-   * actually needed (for a model request or an explicit retry). Chat loading
-   * and history rendering intentionally keep these blobs out of memory.
-   */
   public async hydrateMessage(message: Readonly<ChatMessage>): Promise<ChatMessage> {
     if (!message.attachmentMetadata?.length) return { ...message };
 
@@ -298,12 +276,6 @@ export class ChatAttachmentVaultStore {
     };
   }
 
-  /**
-   * Runs one conservative background mark/sweep per vault adapter and plugin
-   * session. A failed-closed scan may retry later, but opening additional chat
-   * views does not repeatedly walk the vault on mobile. The store is listed
-   * first: when nothing in it is old enough to delete, no chat is read.
-   */
   public pruneOncePerSession(
     discoverReferences: () => Promise<ReadonlySet<string> | null>,
   ): Promise<void> {
@@ -339,10 +311,6 @@ export class ChatAttachmentVaultStore {
     return this.state.sweepInFlight.then(() => undefined);
   }
 
-  /**
-   * Well-formed CAS files older than the orphan grace window, the only files a
-   * sweep may delete. Null when the store is absent or cannot be swept.
-   */
   private async pruneCandidates(): Promise<Array<Readonly<{ path: string; key: string }>> | null> {
     if (!this.adapter.list
       || !this.adapter.remove
@@ -382,7 +350,6 @@ export class ChatAttachmentVaultStore {
     referencedKeys: ReadonlySet<string>,
     confirmReferences?: () => Promise<ReadonlySet<string> | null>,
   ): Promise<number> {
-    // Called on the adapter: Obsidian's DataAdapter.remove is a method that needs its `this`.
     const adapter = this.adapter;
     if (!adapter.remove) return 0;
     const confirmedReferences = confirmReferences ? await confirmReferences() : referencedKeys;
@@ -390,8 +357,6 @@ export class ChatAttachmentVaultStore {
     const reachable = new Set([...referencedKeys, ...confirmedReferences]);
     let removed = 0;
     for (const { path, key } of candidates) {
-      // Recheck shared state at deletion time: another view may have admitted
-      // this attachment after the directory scan began.
       if (this.state.pendingWrites.has(path)
         || this.state.pendingRemovals.has(path)
         || this.state.sessionClaims.has(key)
@@ -454,8 +419,6 @@ export class ChatAttachmentVaultStore {
       return;
     }
     await this.mkdirRecursive(dirname(path));
-    // Recheck after directory creation so another store instance can win the
-    // race without turning the content-addressed payload into a rewrite log.
     if (await this.adapter.exists(path)) {
       await this.verifyExisting(path, ref, bytes);
       return;
@@ -466,8 +429,6 @@ export class ChatAttachmentVaultStore {
   private async verifyExisting(path: string, ref: ChatAttachmentContentRef, expected: Uint8Array): Promise<void> {
     const actual = new Uint8Array(await this.adapter.readBinary(path));
     if (actual.byteLength !== expected.byteLength) throw new Error(`Attachment payload ${ref.sha256} is corrupt.`);
-    // The incoming snapshot was already hashed. Exact comparison keeps the
-    // corruption check without hashing that payload a second time.
     for (let index = 0; index < actual.byteLength; index += 1) {
       if (actual[index] !== expected[index]) throw new Error(`Attachment payload ${ref.sha256} is corrupt.`);
     }

@@ -104,7 +104,6 @@ it('re-detects from settings without changing an explicit choice', async () => {
   const updateSettings = jest.fn();
   const plugin = { settings, app: { workspace: { on: jest.fn(), offref: jest.fn() } }, getSettingsManager: () => ({ updateSettings }) };
   const dispose = mountCodexExecutionControls(parent, plugin as never, {});
-  // Chat switches backends from its run line; the summary row is gone.
   expect(parent.querySelector('[data-testid="chat.execution.summary"]')).toBeNull();
   expect((parent.querySelector('.ss-codex-controls') as HTMLElement).hidden).toBe(false);
   (parent.querySelector('[data-testid="chat.execution.detect"]') as HTMLButtonElement).click();

@@ -9,11 +9,6 @@ export type StudioMediaCatalogs = Readonly<{
 
 const entries = new WeakMap<SystemSculptPlugin, StudioMediaCatalogs>();
 
-/**
- * One image and one video catalog per plugin, shared by the picker, inline option lists,
- * card input gating, and execution. Switching the license discards the cache
- * so another account's prices never show.
- */
 export function getStudioMediaCatalogs(plugin: SystemSculptPlugin): StudioMediaCatalogs {
   const existing = entries.get(plugin);
   if (existing) return existing;

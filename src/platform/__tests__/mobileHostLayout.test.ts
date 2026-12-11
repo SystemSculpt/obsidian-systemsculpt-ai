@@ -7,7 +7,6 @@ import {
   readMobileHostLayout,
 } from "../mobileHostLayout";
 
-/** The body classes mobileHostLayout publishes for feature CSS. */
 const MOBILE_HOST_LAYOUT_CLASSES = {
   layout: "ss-mobile-layout",
   navbarVisible: "ss-mobile-navbar-visible",
@@ -104,7 +103,6 @@ describe("mobile host layout adapter", () => {
   });
 
   it("never reports a tablet's absent navbar as suppressed by the keyboard", () => {
-    // Obsidian's tablet layout styles the floating navbar display: none for good.
     document.body.classList.add("is-tablet");
     document.body.appendChild(Object.assign(document.createElement("nav"), {
       className: "mobile-navbar-action",
@@ -395,7 +393,6 @@ describe("mobile host layout observation scope", () => {
     expect(subtreeObservations()).toEqual([]);
     expect(observations().some(({ target }) => target === hiddenHost)).toBe(true);
 
-    // The new host's own visibility is now observed directly.
     hiddenHost.hidden = false;
     await waitForOwnedClass(MOBILE_HOST_LAYOUT_CLASSES.navbarVisible, true);
 

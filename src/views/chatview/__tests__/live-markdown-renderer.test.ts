@@ -27,11 +27,6 @@ function renderParagraph(markdown: string, staging: HTMLElement): void {
   staging.createEl("p", { text: `rendered:${markdown}` });
 }
 
-/*
- * A block-faithful stand-in for Obsidian's renderer: fenced code becomes a
- * pre with a copy button, `[label](#x)` lines become links, and every other
- * blank-line separated block becomes a paragraph.
- */
 function renderBlocks(markdown: string, staging: HTMLElement): void {
   const lines = markdown.split("\n");
   let paragraph: string[] = [];
@@ -645,7 +640,6 @@ describe("LiveMarkdownRenderer", () => {
     const target = document.body.createDiv();
     const activations: string[] = [];
     const cleanups: jest.Mock[] = [];
-    // A heading ends at its line, so both blocks share one open region.
     const prefix = "# [Docs](#docs)\nTail";
     const live = new LiveMarkdownRenderer({
       throttleMs: 0,
@@ -1823,7 +1817,6 @@ describe("LiveMarkdownRenderer", () => {
   });
 
   it("treats a fence line indented four columns or more as code, not as the closing fence", () => {
-    // CommonMark lets a closing fence be indented at most three spaces.
     const docstring = [
       "Intro",
       "",
@@ -1840,22 +1833,17 @@ describe("LiveMarkdownRenderer", () => {
     expect(stableMarkdownBoundary(docstring.replace("    ```", "\t```"))).toBe(7);
     expect(stableMarkdownBoundary(`${docstring}\n   \`\`\`\n\nAfter`)).toBe(docstring.length + 9);
 
-    // A fence nested in a list item closes at its own indentation.
     const nested = "- a\n  - b\n\n    ```js\n    x\n\n        ```\n\n    y\n    ```\n\nAfter";
     expect(stableMarkdownBoundary(nested)).toBe(nested.length - "After".length);
   });
 
   it("closes a list item's fence up to three columns past the item's content", () => {
-    // The closer sits one column deeper than its fence, which CommonMark allows
-    // inside the item; the top-level fence after it must open, not close.
     const step = "1. Step:\n   ```bash\n   npm i\n    ```\n\n```\nplain\n\ntext\n```\n\nAfter";
     expect(stableMarkdownBoundary(step)).toBe(step.length - "After".length);
 
-    // Four columns past the item's content is code, not the closer.
     const deep = "1. Step:\n   ```bash\n       ```\n\ntext";
     expect(stableMarkdownBoundary(deep)).toBe(0);
 
-    // A fence back in the outer item closes relative to that item.
     const outer = "- a\n  - b\n\n  ```\n  x\n     ```\n\nAfter";
     expect(stableMarkdownBoundary(outer)).toBe(outer.length - "After".length);
   });
@@ -1880,8 +1868,6 @@ describe("LiveMarkdownRenderer", () => {
     const streamedCharacters = rendered.reduce((total, chunk) => total + chunk.length, 0);
     const streamedCalls = rendered.length;
     const frames = Math.ceil(markdown.length / 12);
-    // Rendering every frame's full prefix would parse about
-    // frames * length / 2 characters (roughly 2.2 million here).
     expect(streamedCharacters).toBeLessThan(markdown.length * 12);
     expect(streamedCalls).toBeLessThan(frames + 260);
     expect(target.querySelectorAll("pre")).toHaveLength(24);
@@ -2070,7 +2056,6 @@ describe("LiveMarkdownRenderer", () => {
       throttleMs: 48,
       render: async (markdown, staging) => {
         started.push(Date.now() - origin);
-        // Each parse takes 100 ms of main-thread time.
         jest.setSystemTime(Date.now() + 100);
         renderParagraph(markdown, staging);
       },
@@ -2081,8 +2066,6 @@ describe("LiveMarkdownRenderer", () => {
     await jest.advanceTimersByTimeAsync(0);
     expect(started).toEqual([0]);
 
-    // The parse ended at 100 and took 100 ms, so the next one waits until 200
-    // rather than starting 48 ms after the previous start.
     live.stream(target, "ab");
     live.stream(target, "abc");
     await jest.advanceTimersByTimeAsync(99);
@@ -2091,7 +2074,6 @@ describe("LiveMarkdownRenderer", () => {
     expect(started).toEqual([0, 200]);
     expect(target.textContent).toBe("rendered:abc");
 
-    // A fast parse falls back to the configured interval after it ends.
     live.stream(target, "abcd");
     await jest.advanceTimersByTimeAsync(99);
     expect(started).toEqual([0, 200]);

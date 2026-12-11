@@ -7,7 +7,7 @@ import { isBase64 } from "../../utils/base64";
 
 export const THIN_AGENT_COMMAND_TYPE =
   "systemsculpt.agent.command.v1" as const;
-/** @internal Tests assert against this value. */
+/** @internal */
 export const THIN_AGENT_EVENT_TYPE =
   "systemsculpt.agent.event.v1" as const;
 const SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,159}$/u;
@@ -170,12 +170,6 @@ type AgentAssistantSnapshotEvent = ServerEventBase & Readonly<{
   message: Readonly<Record<string, unknown>>;
 }>;
 
-/**
- * One appended run of streamed assistant text between cumulative snapshots.
- * Deltas are render hints without authority: they apply only when the offset
- * matches the local part text exactly, and any missed or dropped delta is
- * healed by the next assistant snapshot.
- */
 type AgentAssistantDeltaEvent = ServerEventBase & Readonly<{
   kind: "assistant_delta";
   request_id: string;
@@ -250,7 +244,7 @@ export type AgentServerEvent =
   | AgentCommandAckEvent
   | AgentUnknownEvent;
 
-/** @internal Tests match this error class. */
+/** @internal */
 export class AgentProtocolError extends Error {
   public constructor(
     public readonly code: string,

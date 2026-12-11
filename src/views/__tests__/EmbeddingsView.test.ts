@@ -453,7 +453,6 @@ describe("EmbeddingsView", () => {
         emit({ ...mockManager.getLifecycleSnapshot(), phase: "idle" });
       };
 
-      // A newly indexed note elsewhere may now be the best match: re-query.
       settle();
       await jest.advanceTimersByTimeAsync(1_000);
       settle();

@@ -1,6 +1,5 @@
 export type FileWritePlan = Readonly<{ disposition: 'skip' | 'write'; modifiedContent: string }>;
 
-/** Pure write calculation. I/O, admission, authorization and conflict guards stay outside this calculation. */
 export function planFileWrite(input: Readonly<{
   path: string;
   exists: boolean;

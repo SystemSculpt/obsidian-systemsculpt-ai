@@ -30,7 +30,6 @@ export interface AudioTranscriptionPanelOptions {
   plugin: SystemSculptPlugin;
 }
 
-/** One presentation for an active managed transcription task. */
 export class AudioTranscriptionPanel {
   private static readonly panelsByOwner = new WeakMap<SystemSculptPlugin, Set<AudioTranscriptionPanel>>();
 
@@ -59,11 +58,6 @@ export class AudioTranscriptionPanel {
         : undefined);
   }
 
-  /**
-   * Removes every presentation and local waiter owned by one plugin instance.
-   * Owner identity matters during hot reloads: a late unload from the previous
-   * plugin must never dispose panels launched by its replacement.
-   */
   static disposeOwnedBy(plugin: SystemSculptPlugin): void {
     const panels = this.panelsByOwner.get(plugin);
     if (!panels) return;
@@ -101,7 +95,6 @@ export class AudioTranscriptionPanel {
     void this.waitForResult(this.task);
   }
 
-  /** Hides presentation only. The managed job keeps its own lifecycle. */
   close(): void {
     this.minimize();
   }
@@ -187,7 +180,6 @@ export class AudioTranscriptionPanel {
       if (this.disposed) return;
 
       if (this.minimized || !this.panel) {
-        // Hidden: the opened transcript is the receipt; only a warning needs saying.
         if (result.warning) new Notice(result.warning, 6000);
         this.finish();
         return;
@@ -311,7 +303,6 @@ export class AudioTranscriptionPanel {
     }
   }
 
-  /** Credits failures add the purchase route beside their existing retry path. */
   private addCreditsButton(): { label: string; testId: string; onClick: () => void; variant: "default" } {
     return {
       label: "Add credits",
@@ -417,8 +408,7 @@ export class AudioTranscriptionPanel {
     try {
       task?.cancel();
     } catch {
-      // The owning TranscriptionService is unloaded next and remains the
-      // authoritative fallback for aborting managed work.
+      // empty
     }
   }
 

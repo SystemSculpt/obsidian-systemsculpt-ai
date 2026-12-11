@@ -229,8 +229,6 @@ export async function exerciseBuiltStandardChatIdentity(
   expect(content.querySelector(".systemsculpt-agent-workspace")).not.toBeNull();
   expect(content.querySelector(".systemsculpt-agent-prompt-input")).not.toBeNull();
   expect(content.querySelector(".systemsculpt-chat-identity")).toBeNull();
-  // Hosted chat has no model picker: its menus are More, Add files and notes,
-  // and the run line's backend and mode; the third part is credits, not a menu.
   const menus = Array.from(content.querySelectorAll<HTMLElement>("[aria-haspopup]"), (element) => element.dataset.testid);
   expect(menus.filter((id) => !["chat.header.more", "chat.composer.add", "chat.run.backend", "chat.run.mode"].includes(id ?? ""))).toEqual([]);
   expect(content.querySelector('[data-testid="chat.run.detail"][aria-haspopup]')).toBeNull();
@@ -269,9 +267,6 @@ export async function exerciseBuiltStandardChatIdentity(
     conversation_id: expect.stringMatching(/^conversation_[a-f0-9]{32}$/),
     plugin_build_id: `sha256:${"a".repeat(64)}`,
   }));
-  // Staging an empty artifact is a wasted round trip: the server treats an
-  // absent context_ref as the empty staged artifact, so a turn with no
-  // pinned sources must not call the context endpoint at all.
   expect(contextRequest).toBeUndefined();
   for (const request of [snapshotRequest, turnRequest]) {
     const requestUrl = new URL(request!.url);
@@ -285,8 +280,6 @@ export async function exerciseBuiltStandardChatIdentity(
     type: "systemsculpt.agent.command.v1",
     version: 1,
     kind: "submit",
-    // The request identity is the root user message identity, which keeps
-    // resubmits of the same turn idempotent on the server.
     request_id: expect.stringMatching(/^user-[a-f0-9-]{36}$/),
     user_message: expect.objectContaining({
       id: submitted?.request_id,
@@ -332,14 +325,12 @@ export async function exerciseBuiltStandardChatIdentity(
       try {
         await view.onClose();
       } catch {
-        // Preserve the original integration failure while still restoring globals.
       }
     }
     if (!pluginUnloaded) {
       try {
         plugin.unload();
       } catch {
-        // Preserve the original integration failure while still restoring globals.
       }
     }
   }

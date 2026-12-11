@@ -1,8 +1,3 @@
-/**
- * Agent workspace composer: the bottom stack (review pill, the composer card,
- * the run line slot), queued follow-ups, the mention popover, the drop
- * overlay, and every narrow-surface adjustment for the workspace.
- */
 
 .systemsculpt-agent-composer {
   position: relative;
@@ -12,15 +7,12 @@
   width: min(100%, var(--ss-agent-content-width));
   margin: 0 auto;
   padding: var(--ss-space-2) var(--ss-space-5) var(--ss-space-3);
-  /* Measured from code: room for Obsidian's floating desktop status bar. */
   padding-bottom: max(
     var(--ss-space-3),
     calc(var(--ss-agent-composer-host-clearance, 0px) + var(--ss-space-1))
   );
 }
 
-/* "Approval needed · Review": shown above the card while the person types
- * and a card waits (the approval cards own when). */
 .ss-surface .ss-button.systemsculpt-agent-approval-review {
   align-self: flex-start;
   gap: var(--ss-space-1);
@@ -48,7 +40,6 @@
   }
 }
 
-/* The composer card: chips, the message box, and its toolbar. */
 .systemsculpt-agent-prompt {
   display: flex;
   flex-direction: column;
@@ -60,22 +51,15 @@
   transition: var(--ss-transition-colors);
 }
 
-/* A chip or toolbar control has focus and draws its own ring; the card only
- * warms its hairline. */
 .systemsculpt-agent-prompt:focus-within {
   border-color: var(--ss-line-accent);
 }
 
-/* The message box shows its focus once, on the card: code sets is-focused
- * while the textarea has focus, and the chat-wide ring (index.css) skips
- * the textarea. The border takes the focus outline's ink accent: a raw
- * light accent (green, cyan, yellow, orange) falls under 3:1 on paper. */
 .systemsculpt-agent-prompt.is-focused {
   border-color: var(--ss-ink-accent);
   box-shadow: var(--ss-ring);
 }
 
-/* Forced colours drop shadows and repaint borders; an outline survives. */
 @media (forced-colors: active) {
   .systemsculpt-agent-prompt.is-focused {
     outline: 2px solid;
@@ -144,14 +128,12 @@
   margin-left: auto;
 }
 
-/* Stop draws a solid square, as in every chat app's stop button. */
 .systemsculpt-agent-prompt-actions .ss-button__icon svg.lucide-square {
   width: var(--ss-icon-size-sm);
   height: var(--ss-icon-size-sm);
   fill: currentColor;
 }
 
-/* R4 mounts the run line here, 6 px under the card. */
 .systemsculpt-agent-composer-footer {
   padding-top: calc(var(--ss-space-1) + var(--ss-space-0));
 }
@@ -160,7 +142,6 @@
   display: none;
 }
 
-/* Queued follow-ups: one compact row each, above the card. */
 .systemsculpt-agent-queue {
   display: flex;
   flex-direction: column;
@@ -220,7 +201,6 @@
   background: var(--ss-state-hover);
 }
 
-/* The @ / [[ suggestions sit just above the composer card. */
 .systemsculpt-agent-mention {
   position: absolute;
   right: var(--ss-space-5);
@@ -293,7 +273,6 @@
   font-size: var(--ss-text-sm);
 }
 
-/* Dropping files anywhere on the chat adds them to the message. */
 .systemsculpt-agent-drop-overlay {
   position: absolute;
   inset: var(--ss-space-2);
@@ -357,8 +336,6 @@
   }
 }
 
-/* Obsidian Mobile: the workspace already reserves the navbar and safe-area
- * clearance (shell.css); the composer keeps its own padding tight. */
 .ss-mobile-layout .systemsculpt-agent-composer {
   padding-top: var(--ss-space-1);
   padding-bottom: var(--ss-space-2);
@@ -374,9 +351,6 @@
   }
 }
 
-/* A landscape phone with the keyboard open leaves one row: the message box
- * and its actions keep it; chips, tools, and the run line return with the
- * navbar. Tablets keep the full composer. */
 @media (orientation: landscape) {
   .ss-mobile-layout.ss-mobile-navbar-suppressed .systemsculpt-agent-composer {
     width: 100%;

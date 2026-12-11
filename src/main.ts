@@ -1,11 +1,4 @@
-/**
- * SystemSculpt AI – Production Build
- * Stable initialization with background tasks deferred for responsiveness.
- */
 
-/**
- * SystemSculpt AI Plugin for Obsidian
- */
 import { MarkdownView, Plugin, Notice, apiVersion, requireApiVersion } from "obsidian";
 import { setClientPluginVersion } from "./services/api/clientIdentity";
 import { checkObsidianCompatibility, MINIMUM_OBSIDIAN_VERSION } from "./core/plugin/lifecycle/ObsidianCompat";
@@ -90,18 +83,14 @@ export type ManagedCapabilityGraph = Readonly<{
   admission: ManagedAdmission;
   textGeneration: ManagedTextGenerationAdapter;
   embeddingsIndex: ManagedEmbeddingsIndexAdapter;
-  /** The one recovery ledger for this plugin's managed jobs. */
   recovery: ManagedJobRecoveryStore;
 }>;
 
 const INCIDENT_COORDINATOR_UNLOAD_DRAIN_DEADLINE_MS = 2_000;
-/** Deferred startup work runs when the host is idle, or after this at the latest. */
 const DEFERRED_STARTUP_IDLE_TIMEOUT_MS = 5_000;
 
 export default class SystemSculptPlugin extends Plugin {
-  // Make internalSettings public but indicate it's for manager use only
   public _internal_settings_systemsculpt_plugin: SystemSculptSettings = { ...DEFAULT_SETTINGS };
-  // Keep the getter for general readonly access
   get settings(): SystemSculptSettings {
     return this._internal_settings_systemsculpt_plugin;
   }
@@ -119,7 +108,6 @@ export default class SystemSculptPlugin extends Plugin {
   private isUnloading = false;
   private unloadPromise: Promise<void> | null = null;
   private failures: string[] = [];
-  /** True once a fatal load failure has put the plugin into minimal recovery mode. */
   private safeMode = false;
   directoryManager: DirectoryManager | undefined;
   public resumeChatService: ResumeChatService | undefined;
@@ -141,14 +129,11 @@ export default class SystemSculptPlugin extends Plugin {
   private studioService: StudioService | null = null;
   private managedCapabilityGraph: ManagedCapabilityGraph | null = null;
   private pluginUpdateService: PluginUpdateService | null = null;
-  /** Live-reconfigurable slot for the relative line number gutter editor extension. */
   private readonly relativeLineNumberExtensions: Extension[] = [];
   private relativeLineNumbersApplied = false;
   private diagnosticsFacade: DiagnosticsFacade | null = null;
   private settingsNavigator: SettingsNavigator | null = null;
-  // Removed complex settings callback system - embeddings are now completely on-demand
 
-  /** Aborted on unload so idle-deferred startup work never starts afterwards. */
   private readonly deferredStartup = new AbortController();
   private criticalInitializationPromise: Promise<void> | null = null;
   private deferredInitializationPromise: Promise<void> | null = null;
@@ -156,7 +141,6 @@ export default class SystemSculptPlugin extends Plugin {
   private managersInitializationPromise: Promise<void> | null = null;
   private hasRegisteredStudioExtensions = false;
   
-  // Lazy service getters to avoid blocking startup
   public get aiService(): SystemSculptService {
     if (!this._aiService) {
       this._aiService = SystemSculptService.getInstance(this);
@@ -188,14 +172,10 @@ export default class SystemSculptPlugin extends Plugin {
     return this.managedCapabilityGraph;
   }
 
-  /**
-   * Get or create embeddings manager - simple and reliable
-   */
   public getOrCreateEmbeddingsManager(): EmbeddingsManager {
     if (!this.embeddingsManager) {
       this.embeddingsManager = new EmbeddingsManager(this.app, this);
 
-      // The manager reference owns initialization admission.
       this.embeddingsManager.initialize().catch((error) => {
         this.getLogger().error("Embeddings manager background initialization failed", error, {
           source: "SystemSculptPlugin",
@@ -244,11 +224,8 @@ export default class SystemSculptPlugin extends Plugin {
     startCodexSession();
     const loadStart = performance.now();
     this.initializeAgentIncidentCoordinator();
-    // Injected by esbuild `define`; "dev" outside the bundler (tests).
     const buildStamp =
       typeof __SS_BUILD_STAMP__ !== "undefined" ? __SS_BUILD_STAMP__ : "dev";
-    // Plain console line (not just the plugin logger) so any vault can
-    // answer "which build am I running?" straight from devtools.
     const developmentBuild = getDevelopmentBuildIdentity(this.manifest);
     console.debug(
       developmentBuild
@@ -286,12 +263,6 @@ export default class SystemSculptPlugin extends Plugin {
 
       this.startCriticalAndDeferredPhases(tracer);
 
-      // Browser sign-in returns through obsidian://systemsculpt-connect on
-      // both desktop and mobile. Cheap synchronous registration. Delivery is
-      // not guaranteed (the host can gate plugin URIs behind a trust prompt
-      // or drop them), so the connect service also polls while a sign-in is
-      // pending. Whichever finishes it, the outcome appears once, in the
-      // account surface that started it.
       this.registerObsidianProtocolHandler("systemsculpt-connect", (params) => {
         void this.getAccountConnectService().handleProtocolCallback(params);
       });
@@ -331,15 +302,7 @@ export default class SystemSculptPlugin extends Plugin {
     }
   }
 
-  /**
-   * The E2E test driver exists only in non-release builds: release builds
-   * define __SS_TEST_DRIVER__ false, so esbuild eliminates this branch and
-   * the driver module never enters the production bundle. The driver dials
-   * out to a CLI-hosted localhost WebSocket server; it never listens.
-   */
   private startTestDriverIfEnabled(buildStamp: string): void {
-    // The positive constant guard is load-bearing: esbuild eliminates this
-    // branch (and the imported driver module) when the define is false.
     if (typeof __SS_TEST_DRIVER__ !== "undefined" && __SS_TEST_DRIVER__) {
       void import("./testing/driver/TestDriverClient").then(({ TestDriverClient }) => {
         const driver = new TestDriverClient(
@@ -361,13 +324,6 @@ export default class SystemSculptPlugin extends Plugin {
     }
   }
 
-  /**
-   * Fail-soft Obsidian version gate (#212/#147). If the running Obsidian is
-   * older than the verified minimum, surface ONE clear notice and continue
-   * best-effort — never hard-block. An unreadable app version is treated as
-   * supported. Safe to call before any service exists.
-   */
-  /** Indirection over the `obsidian` apiVersion export so tests can drive the gate. */
   protected getObsidianApiVersion(): string | undefined {
     return apiVersion;
   }
@@ -388,16 +344,10 @@ export default class SystemSculptPlugin extends Plugin {
         15000
       );
     } catch {
-      // Version gate must never break load.
+      // empty
     }
   }
 
-  /**
-   * Enter minimal recovery mode after a fatal load failure (#212/#183). Instead
-   * of silently degrading, register a single recovery command that surfaces
-   * diagnostics and tell the user their settings are safe. Idempotent and
-   * defensive — it runs on the failure path and must not throw.
-   */
   private enterSafeMode(_reason: string): void {
     if (this.safeMode) {
       return;
@@ -416,7 +366,7 @@ export default class SystemSculptPlugin extends Plugin {
         },
       });
     } catch {
-      // Command registration is best-effort in a degraded host.
+      // empty
     }
     try {
       this.showErrorNotice(
@@ -424,7 +374,7 @@ export default class SystemSculptPlugin extends Plugin {
           `"Show load diagnostics (safe mode)" from the command palette for details.`
       );
     } catch {
-      // Notice is best-effort.
+      // empty
     }
   }
 
@@ -451,9 +401,6 @@ export default class SystemSculptPlugin extends Plugin {
       id: "storage.prepare",
       label: "storage manager",
       run: () => {
-        // Archiving the previous diagnostics session is not on the load path
-        // (#343): a layout task runs it when idle. A diagnostics write that
-        // comes first starts it, so no -latest file is appended before it.
         const diagnostics = this.getDiagnosticsSessionLifecycle();
         if (!this.storage) throw new Error("Storage manager has not been initialized.");
         this.storage.setDiagnosticsWriteGate(() => diagnostics.start());
@@ -469,8 +416,6 @@ export default class SystemSculptPlugin extends Plugin {
           settingsKeys: Object.keys(DEFAULT_SETTINGS).length,
         });
 
-        // Registered empty; filled in / cleared by syncRelativeLineNumbersExtension()
-        // once settings load and whenever the toggle changes.
         this.registerEditorExtension(this.relativeLineNumberExtensions);
         this.registerEditorExtension(studioTextNodeEmptyLines());
         this.ensureSettingsManagerInstance();
@@ -481,8 +426,6 @@ export default class SystemSculptPlugin extends Plugin {
       id: "workspace.ribbons",
       label: "ribbon actions",
       run: () => {
-        // Register before onload returns, without starting chat restoration
-        // ahead of loaded settings and services in the deferred phase.
         this.viewManager ??= new ViewManager(this, this.app);
         this.viewManager.ribbonManager.initialize();
       },
@@ -566,8 +509,6 @@ export default class SystemSculptPlugin extends Plugin {
       label: "resource monitor",
       optional: true,
       run: () => {
-        // Always available for on-demand incident and support samples.
-        // Periodic recording starts only with diagnostics on (#337).
         this.resourceMonitor = new ResourceMonitorService(this, {
           metricsFileName: this.getDiagnosticsSessionLifecycle().metricsFileName,
           sessionId: this.getDiagnosticsSessionLifecycle().sessionId ?? undefined,
@@ -623,10 +564,6 @@ export default class SystemSculptPlugin extends Plugin {
   }
 
   private registerLayoutTasks(coordinator: LifecycleCoordinator): void {
-    // iPhone captures wait in the server inbox until a signed-in vault saves
-    // them: at startup, when Obsidian regains focus, and on a timer. Until the
-    // account has used the iOS app, these triggers only read the credits
-    // balance, which says whether it has.
     coordinator.registerTask("layout", {
       id: "phoneCaptures.start",
       label: "iOS captures",
@@ -634,7 +571,6 @@ export default class SystemSculptPlugin extends Plugin {
       run: () => {
         const sync = () => {
           if (!this.isUnloading) {
-            // A capture confirmation can stay open; it must not hold the queue.
             void this.getPhoneCaptureInbox().maybeSync();
             void this.pollPhoneHandoffs();
           }
@@ -651,8 +587,6 @@ export default class SystemSculptPlugin extends Plugin {
       },
     });
 
-    // The launch update check waits for the workspace instead of competing
-    // with startup; the service then checks at most every six hours (#338).
     coordinator.registerTask("layout", {
       id: "updates.start",
       label: "update notifications",
@@ -674,8 +608,6 @@ export default class SystemSculptPlugin extends Plugin {
       },
     });
 
-    // Studio before 6.10 left per-save snapshots in .systemsculpt/studio/projects;
-    // each device offers once to delete those of projects that open now (#354).
     coordinator.registerTask("layout", {
       id: "studio.legacyGenerations",
       label: "old Studio history check",
@@ -706,8 +638,6 @@ export default class SystemSculptPlugin extends Plugin {
         if (!this.settings.embeddingsEnabled) {
           return;
         }
-        // Opening the semantic index walks the whole vector store. Start it
-        // once the workspace is idle, never in the critical phase (#343).
         const idle = await waitForIdle(DEFERRED_STARTUP_IDLE_TIMEOUT_MS, this.deferredStartup.signal);
         if (!idle || this.isUnloading || !this.settings.embeddingsEnabled) {
           return;
@@ -721,15 +651,9 @@ export default class SystemSculptPlugin extends Plugin {
   }
 
   private handleLifecycleFailure(event: LifecycleFailureEvent): void {
-    // LifecycleCoordinator has already logged the failure.
     this.failures.push(event.label ?? event.taskId);
   }
 
-  /**
-   * Applies the diagnostics toggle (#337). When on, record session metadata and
-   * sample resources periodically. When off, nothing runs on a timer and
-   * nothing is written; samples are taken on demand for incidents only.
-   */
   private syncDiagnosticsRecording(): void {
     if (this.isUnloading) return;
     const monitor = this.resourceMonitor;
@@ -757,8 +681,6 @@ export default class SystemSculptPlugin extends Plugin {
       await this.lifecycleCoordinator!.runPhase("critical");
     })();
 
-    // The coordinator owns task tracing and failure recording. These handlers
-    // only settle background rejections; they must not record the same failure twice.
     void this.criticalInitializationPromise.catch(() => {
       tracer.flushOpenPhases("critical-initialization-error");
     });
@@ -793,9 +715,6 @@ export default class SystemSculptPlugin extends Plugin {
         return;
       }
 
-      // Layout tasks read loaded settings. A plugin enabled after the
-      // workspace is ready reaches this callback before the critical phase
-      // has loaded them, so wait for it; a failed critical phase skips layout.
       const critical = this.criticalInitializationPromise ?? Promise.resolve();
       critical
         .then(
@@ -846,11 +765,6 @@ export default class SystemSculptPlugin extends Plugin {
     return this.getDiagnosticsFacade().exportDiagnosticsSnapshot(logLines, resourceLines);
   }
 
-  /**
-   * Keeps retired credential files out of Git and tells the user how to clean
-   * them up (#327). It runs beside startup rather than in a lifecycle phase,
-   * so a failed phase cannot skip it and it never holds up the interface.
-   */
   private startLegacyCredentialCheck(tracer: InitializationTracer): void {
     const phase = tracer.startPhase("security.legacyCredentials", {
       slowThresholdMs: 2000,
@@ -896,10 +810,6 @@ export default class SystemSculptPlugin extends Plugin {
     return this.settingsManager;
   }
 
-  /**
-   * Initialize settings using Obsidian's native data API
-   * Implements robust error handling to prevent settings loss
-   */
   private async initializeSettings() {
     const logger = this.getLogger();
 
@@ -942,7 +852,6 @@ export default class SystemSculptPlugin extends Plugin {
       errorLogger.setDebugMode(debugMode);
       this.syncDiagnosticsRecording();
 
-      // Defaults remain usable; let the optional lifecycle task record one failure.
       throw error;
     }
   }
@@ -966,7 +875,6 @@ export default class SystemSculptPlugin extends Plugin {
     return this.directoryManager ??= new DirectoryManager(this.app, this);
   }
 
-  /** Ensure only the requested output directory, not every feature's folders. */
   public async createDirectory(dirPath: string): Promise<void> {
     await this.ensureDirectoryManager().ensureDirectoryByPath(dirPath);
   }
@@ -1000,12 +908,6 @@ export default class SystemSculptPlugin extends Plugin {
     return this.isUnloading;
   }
 
-  /**
-   * Apply or remove the relative line number gutter across open editors to match
-   * the current setting. Mutates the registered editor-extension array and calls
-   * {@link Workspace.updateOptions} — the Obsidian-endorsed way to reconfigure
-   * editor extensions live, so the toggle takes effect without a reload.
-   */
   syncRelativeLineNumbersExtension(): void {
     const enabled = Boolean(this.settings.relativeLineNumbersEnabled);
     if (enabled === this.relativeLineNumbersApplied) {
@@ -1086,8 +988,6 @@ export default class SystemSculptPlugin extends Plugin {
     const coordinator = this.agentIncidentCoordinator;
     if (!coordinator) return;
 
-    // Closing admission is synchronous inside the coordinator. Do not cancel
-    // accepted writes after the deadline; they may still persist best-effort.
     const draining = Promise.resolve()
       .then(() => coordinator.closeAdmissionAndDrain())
       .catch(() => undefined);
@@ -1108,7 +1008,7 @@ export default class SystemSculptPlugin extends Plugin {
   onunload(): void {
     if (!this.unloadPromise) {
       try { captureStudioReloadState(this.app); }
-      catch { /* A stale leaf must not prevent normal plugin teardown. */ }
+      catch { /* empty */ }
     }
     this.unloadPromise ??= this.unloadAsync();
     setStudioReloadBarrier(this.app, this.unloadPromise);
@@ -1117,44 +1017,34 @@ export default class SystemSculptPlugin extends Plugin {
   private async unloadAsync(): Promise<void> {
     this.deferredStartup.abort();
     this.phoneHandoffInbox?.dispose();
-    // Studio's unsaved typing starts saving now; the service's later close awaits it.
     void this.studioService?.flushProjectSessions();
-    // Microphone privacy is the first teardown action and must never wait on
-    // diagnostics disk I/O or an unrelated service cleanup.
     const recorder = this.recorderService;
     this.recorderService = null;
     try {
       recorder?.unload();
     } catch {
-      // Recorder teardown is internally best-effort; continue plugin unload.
+      // empty
     }
     try {
       this.pluginUpdateService?.stop();
     } catch {
-      // Update polling teardown must not prevent other services from stopping.
+      // empty
     } finally {
       this.pluginUpdateService = null;
     }
     try {
       this.diagnosticsSessionLifecycle?.close();
     } catch {
-      // Diagnostics teardown must not prevent the pending producer drain.
+      // empty
     }
 
-    // Stop non-view producers first. ChatView teardown must run while incident
-    // admission remains open so its final accepted failure evidence is kept.
     try {
       this.resourceMonitor?.stop();
     } catch {
-      // A failed producer stop must not skip the pending diagnostics drain.
+      // empty
     }
 
-    // Cancel background native runs immediately, then drain them alongside
-    // views within the existing unload window. Slow vault writes can finish
-    // best-effort without preventing the remaining service teardown.
     const nativeDisposal = nativeChatSessions(this).dispose();
-    // Each view owns an idempotent close barrier, so normal leaf detach below
-    // reuses the completed teardown.
     const viewManager = this.viewManager;
     this.viewManager = null;
     try {
@@ -1163,35 +1053,35 @@ export default class SystemSculptPlugin extends Plugin {
         Promise.resolve().then(() => viewManager?.quiesceChatViewProducers()),
       ]));
     } catch {
-      // A stale ViewManager must not skip normal leaf detach or incident drain.
+      // empty
     }
     try {
       viewManager?.unloadViews();
     } catch {
-      // View detach is best-effort; still close incident admission below.
+      // empty
     }
 
     try {
       await this.closeAndDrainAgentIncidentCoordinatorBeforeUnload();
     } catch {
-      // Incident persistence is best-effort and cannot block plugin teardown.
+      // empty
     } finally {
       this.agentIncidentCoordinator = null;
     }
     try {
       await this.pluginLogger?.flushBeforeUnload();
     } catch {
-      // Diagnostics are best-effort and must never block plugin teardown.
+      // empty
     }
     try {
       await this.resourceMonitor?.flushPending();
     } catch {
-      // Diagnostics are best-effort and must never block plugin teardown.
+      // empty
     }
     try {
       this.pluginLogger?.dispose();
     } catch {
-      // Timer disposal is best-effort; the global guard remains authoritative.
+      // empty
     } finally {
       this.isUnloading = true;
     }
@@ -1199,19 +1089,19 @@ export default class SystemSculptPlugin extends Plugin {
     try {
       AudioTranscriptionPanel.disposeOwnedBy(this);
     } catch {
-      // Stale transcription presentation must never block plugin teardown.
+      // empty
     }
 
     try {
       disposeMobileHostLayoutStates();
     } catch {
-      // Host-layout observers are best-effort and must never block teardown.
+      // empty
     }
 
     try {
       PostProcessingService.clearInstance(this);
     } catch {
-      // Singleton teardown must never block the rest of plugin unload.
+      // empty
     }
 
     const tracer = this.getInitializationTracer();
@@ -1222,9 +1112,6 @@ export default class SystemSculptPlugin extends Plugin {
     });
     const logger = this.getLogger();
 
-    // Each teardown step is independent: one failing step must never skip the
-    // rest of unload. Steps keep their original order (embeddings before
-    // workflow/search/studio, then services in reverse initialization order).
     const failedSteps: string[] = [];
     const safely = async (label: string, step: () => unknown): Promise<void> => {
       try {
@@ -1237,14 +1124,12 @@ export default class SystemSculptPlugin extends Plugin {
             method: "onunload",
           });
         } catch {
-          // Logging is best-effort and must never block teardown.
+          // empty
         }
       }
     };
 
-    // The resource monitor was stopped and flushed with the other producers.
     this.resourceMonitor = null;
-    // Stops automatic settings backups.
     await safely("settings manager", () => this.settingsManager?.destroy());
     await safely("embeddings status bar", () => {
       if (this.embeddingsStatusBar) {
@@ -1273,7 +1158,6 @@ export default class SystemSculptPlugin extends Plugin {
       }
     });
     await safely("codex session", () => disposeCodexSession());
-    // Commands and the settings tab are removed by Obsidian itself on unload.
     await safely("file context menu", () => {
       this.fileContextMenuService?.stop();
       this.fileContextMenuService = null;
@@ -1283,14 +1167,10 @@ export default class SystemSculptPlugin extends Plugin {
     this.managersInitializationPromise = null;
     this.hasRegisteredStudioExtensions = false;
 
-    // Services in reverse order of initialization. Recorder cleanup ran before
-    // every fallible teardown step above.
     await safely("transcription service", () => {
       try {
         this.transcriptionService?.unload();
       } finally {
-        // Direct clients share the singleton without using the plugin getter.
-        // An old plugin's delayed teardown must not stop a replacement's work.
         TranscriptionService.clearInstance(this);
         this.transcriptionService = undefined;
       }
@@ -1301,11 +1181,9 @@ export default class SystemSculptPlugin extends Plugin {
       this.managedCapabilityGraph = null;
     });
 
-    // Clear service references without reassignment
     // @ts-ignore - Cleanup is handled by garbage collection
     this._aiService = undefined;
 
-    // The logger's flush timer was already disposed at the top of unload.
     this.pluginLogger = null;
     if (failedSteps.length === 0) {
       phase.complete();
@@ -1338,10 +1216,6 @@ export default class SystemSculptPlugin extends Plugin {
     return this.resourceMonitor;
   }
 
-  /**
-   * Identity of the installed bundle, computed on first use (a chat bootstrap)
-   * rather than at launch (#343). Incident reports pick it up once known.
-   */
   public getLoadedPluginBuildId(): Promise<`sha256:${string}`> {
     if (!this.loadedPluginBuildIdPromise) {
       const pending = getLoadedPluginBuildId(this.app, this.manifest);
@@ -1412,10 +1286,6 @@ export default class SystemSculptPlugin extends Plugin {
             : [...window.slice(-11), terminal];
         },
       });
-      // The store is not initialized here: it creates its directory and
-      // enforces retention on the first failed run that needs a report, so a
-      // healthy launch neither creates directories nor scans reports (#337).
-      // Nor is the bundle hashed here: the first chat bootstrap computes it.
     } catch {
       this.agentIncidentCoordinator = null;
       this.agentIncidentLoadedBundleId = null;
@@ -1453,22 +1323,15 @@ export default class SystemSculptPlugin extends Plugin {
     this.settingsNavigator?.clearPendingSettingsFocusTab(targetTab);
   }
 
-  /** Opens a fresh chat tab — the post-sign-in "Get started" destination. */
   public async openNewChat(): Promise<void> {
     await this.getViewManager().openChat();
   }
 
-  /**
-   * After sign-in: closes settings and shows a chat on SystemSculpt hosted AI
-   * with its composer focused. The saved default backend stays as it is.
-   * With `prompt`, a fresh hosted chat sends it at once (the ready prompt).
-   */
   public async startHostedChat(options: Readonly<{ prompt?: string }> = {}): Promise<void> {
     (this.app as typeof this.app & { setting?: { close?: () => void } }).setting?.close?.();
     await this.getViewManager().startHostedChat(options);
   }
 
-  /** "Summarize [[latest note]]" for this vault (T-5302), or null when it has no notes yet. */
   public readyPrompt(): string | null {
     const settings = this.settings;
     const search = searchVaultExclusions(this);
@@ -1504,7 +1367,6 @@ export default class SystemSculptPlugin extends Plugin {
         fallbackPurchaseUrl: LICENSE_URL,
         loadBalance: async () => {
           try {
-            // The modal is an explicit look: read fresh and update every view.
             const balance = await this.aiService.credits.readBalance({ fresh: true });
             lastKnownBalance = balance;
             if (
@@ -1521,8 +1383,6 @@ export default class SystemSculptPlugin extends Plugin {
             }
             return balance;
           } catch {
-            // Keep the last known snapshot on transient failures so the credits
-            // indicator doesn't regress to an unknown state.
             return lastKnownBalance;
           }
         },
@@ -1535,7 +1395,6 @@ export default class SystemSculptPlugin extends Plugin {
       });
       modal.open();
     } catch {
-      // Fall back to settings if modal bootstrapping fails.
       this.openSettingsTab(settingsTab);
     }
   }
@@ -1594,7 +1453,6 @@ export default class SystemSculptPlugin extends Plugin {
         askBeforeSaving: this.settings.phoneCapturesAskBeforeSaving,
         linked: this.settings.phoneCapturesLinked === true,
       }),
-      // The credits balance carries the link; a recent balance is reused.
       checkLinked: async () => (await this.aiService.credits.readBalance()).iosAppLinked === true,
       onLinked: async (licenseKey) => {
         await this.getSettingsManager().updateSettings(current =>
@@ -1618,17 +1476,15 @@ export default class SystemSculptPlugin extends Plugin {
 
   getPhoneHandoffInbox(): PhoneHandoffInbox {
     if (!this.phoneHandoffInbox) {
-      // Obsidian's vault-local browser storage is installation-specific, unlike
-      // synced data.json. A fresh session identity is safe if storage is blocked.
       let instanceId = "";
       try {
         if (requireApiVersion("1.8.7")) instanceId = String(this.app.loadLocalStorage("systemsculpt-handoff-instance") ?? "");
-      } catch { /* Older host. */ }
+      } catch { /* empty */ }
       if (!/^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i.test(instanceId)) {
         instanceId = crypto.randomUUID();
         try {
           if (requireApiVersion("1.8.7")) this.app.saveLocalStorage("systemsculpt-handoff-instance", instanceId);
-        } catch { /* Session-local identity. */ }
+        } catch { /* empty */ }
       }
       this.phoneHandoffInbox = new PhoneHandoffInbox({
         app: this.app, pluginVersion: this.manifest.version, instanceId,
@@ -1651,13 +1507,11 @@ export default class SystemSculptPlugin extends Plugin {
 
   private async pollPhoneHandoffs(): Promise<void> {
     if (this.isUnloading) return;
-    // An unlinked account never starts queue polling.
     if (!this.phoneHandoffInbox && this.settings.phoneCapturesLinked !== true) return;
     try { await this.getPhoneHandoffInbox().poll(); }
     catch { this.getLogger().warn("Couldn't check for iPhone handoffs.", { source: "PhoneHandoffInbox" }); }
   }
 
-  /** Saves waiting iPhone captures now; a manual sync asks again about declined ones. */
   syncPhoneCaptures(options: Readonly<{ manual?: boolean }> = {}): Promise<PhoneCaptureSyncResult> {
     return this.getPhoneCaptureInbox().sync(options);
   }
@@ -1681,12 +1535,6 @@ export default class SystemSculptPlugin extends Plugin {
     return this.licenseManager;
   }
 
-  /**
-   * A hosted request refused the stored license key: ask the server whether
-   * it still works, signing out a key it no longer knows (a key replaced from
-   * the dashboard). Managed requests and their license checks, credits reads
-   * and chat turns report here.
-   */
   recheckLicenseAfterRejection(): void {
     void this.licenseManager?.recheckAfterRejection();
   }
@@ -1708,9 +1556,6 @@ export default class SystemSculptPlugin extends Plugin {
     return this.settingsManager;
   }
 
-  /**
-   * Public getter for the ViewManager instance.
-   */
   getViewManager(): ViewManager {
     return this.ensureViewManager();
   }
@@ -1719,7 +1564,6 @@ export default class SystemSculptPlugin extends Plugin {
     if (!this.studioService) {
       const studioService = new StudioService(this);
       this.studioService = studioService;
-      // The app can quit without closing views or unloading plugins: save Studio typing that has not paused yet.
       this.registerEvent(this.app.workspace.on("quit", tasks => tasks.add(() => studioService.flushProjectSessions())));
     }
     return this.studioService;

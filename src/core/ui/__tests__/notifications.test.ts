@@ -83,7 +83,6 @@ describe("notifications", () => {
 });
 
 describe("askInNotice", () => {
-  /** Obsidian's notice: the message sits in noticeEl, and clicking the notice hides it. */
   function emulateNotice() {
     const hide = jest.fn();
     (Notice as unknown as jest.Mock).mockImplementation(function (this: { noticeEl: HTMLElement; hide: () => void }, message: DocumentFragment) {

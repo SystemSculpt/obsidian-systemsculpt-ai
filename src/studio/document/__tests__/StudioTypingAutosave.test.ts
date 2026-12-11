@@ -12,12 +12,6 @@ jest.mock("../../../platform/hostCapabilities", () => ({ hasHostCapability: jest
 const path = "Studio/Notes.systemsculpt";
 const missing = (file: string) => Object.assign(new Error(`ENOENT: ${file}`), { code: "ENOENT" });
 
-/**
- * A desktop vault: Obsidian's adapter and Node's file system over the same
- * files. Writes carry sub-millisecond modification times, as APFS, ext4 and
- * NTFS keep them. `published` counts project files replaced on disk; `reads`
- * counts every read of the project file, through either interface.
- */
 function desktopVault() {
   const root = "/vault";
   const files = new Map<string, string>();
@@ -73,7 +67,6 @@ function desktopVault() {
   const store = new StudioProjectStore({ vault: { adapter, getFiles: () => [...files.keys()].map(file => ({ path: file })) } } as never, { deviceId: "aaaaaaaaaaaa" });
   return {
     files, counts, store,
-    /** Another writer replaces the file: an agent's file tools, a text editor or a sync client. */
     writeElsewhere: (raw: string) => put(path, raw),
   };
 }
@@ -81,7 +74,6 @@ type Vault = ReturnType<typeof desktopVault>;
 
 const textNode = (id: string, value: string, x = 0) => ({ id, kind: "studio.text", version: "1.0.0", title: id, position: { x, y: 0 }, config: { value } });
 
-/** An open project with two text cards, saved the way Studio opens a view. */
 async function openProject(vault: Vault): Promise<StudioProjectSession> {
   const created = await vault.store.createProject({ name: "Notes", projectPath: path, minPluginVersion: "6.18.0", maxRuns: 10, maxArtifactsMb: 10 });
   await vault.store.saveProject(path, { ...created.project, graph: { ...created.project.graph, nodes: [textNode("draft", ""), textNode("sources", "Sources", 400)] } });
@@ -92,7 +84,6 @@ async function openProject(vault: Vault): Promise<StudioProjectSession> {
   });
 }
 
-/** One keystroke in a card, as the inline text editor reports it. */
 const type = (session: StudioProjectSession, id: string, value: string) =>
   session.mutate("node.config", draft => { draft.graph.nodes.find(node => node.id === id)!.config.value = value; }, { mode: "continuous" });
 
@@ -122,7 +113,6 @@ describe("Studio typing autosave", () => {
     expect(onDisk(vault, "draft")).toBe(sentence.slice(0, 20));
     expect(session.getDebugState().hasPendingLocalSaveWork).toBe(false);
 
-    // The next pause writes again, still from the stamp of this device's own write.
     type(session, "draft", sentence);
     await jest.advanceTimersByTimeAsync(1500);
     await session.waitForInFlightSave();
@@ -153,13 +143,11 @@ describe("Studio typing autosave", () => {
       type(session, "draft", sentence.slice(0, key));
       await jest.advanceTimersByTimeAsync(200);
     }
-    // Quit: the save completes as the app's quit task and the session stays open.
     await manager.flushAll();
     expect(vault.counts.published).toBe(1);
     expect(onDisk(vault, "draft")).toBe(sentence.slice(0, 5));
     expect(session.isDisposed()).toBe(false);
 
-    // Unload: plugin teardown closes every session, which saves what is pending.
     type(session, "draft", sentence.slice(0, 6));
     await jest.advanceTimersByTimeAsync(200);
     await manager.closeAll();
@@ -174,7 +162,6 @@ describe("Studio typing autosave", () => {
     await jest.advanceTimersByTimeAsync(1500);
     await session.waitForInFlightSave();
 
-    // An agent rewrites the other card to text of the same length: same size, a later modification time.
     const file = JSON.parse(vault.files.get(path)!) as { canvas: { nodes: Array<{ id: string; config: { value: string } }> } };
     file.canvas.nodes.find(node => node.id === "sources")!.config.value = "Mirrors";
     const before = vault.files.get(path)!.length;

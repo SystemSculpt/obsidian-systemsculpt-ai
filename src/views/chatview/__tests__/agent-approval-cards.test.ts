@@ -51,7 +51,6 @@ describe("inline approval keyboard ownership", () => {
     ui.dispose();
   });
 
-  // Spec 3.5 / product review item 1: the basename titles the card, the folder is the meta line.
   it.each([
     ["/tmp/vault/Notes/Plan.md", "Plan.md", "Notes"],
     ["/private/tmp/vault/Notes/Plan.md", "Plan.md", "Notes"],
@@ -103,7 +102,6 @@ describe("inline approval keyboard ownership", () => {
     ui.input.dispatchEvent(idle);
     expect(idle.defaultPrevented).toBe(false);
 
-    // An empty composer gives focus to the card's Approve (spec 6.2 (3)); no pill is needed.
     const part = tool("one");
     const card = ui.add(part);
     ui.cards.sync([part]);
@@ -112,7 +110,6 @@ describe("inline approval keyboard ownership", () => {
     expect(pill()?.getAttribute("aria-keyshortcuts")).toBe("Alt+ArrowUp Alt+ArrowDown");
     expect(pill()?.querySelector("kbd")?.getAttribute("aria-hidden")).toBe("true");
 
-    // Back in the composer, typing brings the pill; clearing the text hides it.
     ui.input.focus();
     expect(pill()?.hidden).toBe(true);
     ui.input.value = "One more thing";
@@ -125,7 +122,6 @@ describe("inline approval keyboard ownership", () => {
     expect(pill()?.hidden).toBe(false);
     ui.input.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }));
 
-    // Focus elsewhere in Obsidian: the pill waits for the person's return.
     const editor = document.body.createEl("textarea");
     editor.focus();
     ui.cards.sync([part]);

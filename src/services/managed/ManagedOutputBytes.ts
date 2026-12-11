@@ -1,6 +1,5 @@
 import { sha256HexFromBytes } from "../../utils/sha256";
 
-/** Reuses a complete response chunk, or joins partial chunks once, then verifies every byte. */
 export async function readVerifiedManagedOutput(
   response: Response,
   expected: { size_bytes: number; sha256: string },
@@ -26,8 +25,6 @@ export async function readVerifiedManagedOutput(
       if (chunk.value.byteLength > expected.size_bytes - offset) malformed("exceeded expected size");
       if (chunk.value.byteLength === 0) continue;
       if (!bytes) {
-        // Native binary responses provide their complete buffer as one chunk.
-        // A subview or a partial chunk needs an exact-sized owned destination.
         bytes = chunk.value.byteLength === expected.size_bytes
           && chunk.value.byteOffset === 0
           && chunk.value.byteLength === chunk.value.buffer.byteLength

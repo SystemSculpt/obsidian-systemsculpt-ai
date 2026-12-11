@@ -7,10 +7,6 @@ import {
 
 describe("managed API constants", () => {
   it("defaults define-less test hosts to the canonical production base", () => {
-    // Real bundles always carry the __SYSTEMSCULPT_API_BASE_URL__ define; the
-    // per-route lock (release => canonical, non-release => anything else) is
-    // enforced by scripts/plugin-build-options.mjs and the artifact gate in
-    // scripts/plugin-artifacts.mjs, both covered by test:release-script.
     expect(API_BASE_URL).toBe("https://systemsculpt.com/api/plugin");
   });
 

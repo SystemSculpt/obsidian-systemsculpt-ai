@@ -65,8 +65,6 @@ describe("clampStudioNodeDimension", () => {
 
 describe("estimateStudioTextNodeHeight", () => {
   it("uses the canonical chrome + per-line formula", () => {
-    // 10px chrome (content padding + card borders; the card is toolbar-free)
-    // + 22px per line.
     expect(estimateStudioTextNodeHeight(12)).toBe(10 + 12 * 22);
   });
 
@@ -158,7 +156,6 @@ describe("node width / min-height resolution", () => {
     expect(resolveStudioGraphNodeWidth(createNode("studio.http_request"))).toBe(
       STUDIO_GRAPH_DEFAULT_NODE_WIDTH
     );
-    // Unsized regular nodes keep auto content height (no forced minimum).
     expect(resolveStudioGraphNodeMinHeight(createNode("studio.http_request"))).toBe(0);
     expect(resolveStudioGraphNodeWidth(createNode("studio.terminal"))).toBe(
       STUDIO_GRAPH_TERMINAL_DEFAULT_WIDTH
@@ -191,9 +188,6 @@ describe("text node resolution", () => {
   });
 
   it("resolves height intrinsically: stored size.height is ignored residue", () => {
-    // Text height became intrinsic in the resize rework: the card no longer
-    // renders a fixed height, so a persisted size.height from an older
-    // project must not leak into layout math.
     const oneLine = createNode("studio.text", {
       size: { width: 300, height: 500 },
       config: { value: "one line" },
@@ -261,7 +255,6 @@ describe("text node resolution", () => {
 
   it("resolves fontSize from config with clamping and default", () => {
     expect(resolveStudioTextNodeFontSize(createNode("studio.text"))).toBe(14);
-    // Poster-scale text is allowed: only truly absurd values clamp.
     expect(
       resolveStudioTextNodeFontSize(createNode("studio.text", { config: { fontSize: 200 } }))
     ).toBe(200);

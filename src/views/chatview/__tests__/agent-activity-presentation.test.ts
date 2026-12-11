@@ -82,7 +82,6 @@ describe("AgentActivityPresentation", () => {
       tool("list_items", { paths: ["Notes"] }),
       tool("edit", { path: "Plan.md" }),
       tool("edit", { path: "Plan.md" }, { id: "again", callId: "again" }),
-    // "More" counts the rows behind it: two edits of one note are two rows.
     ])).toEqual({ label: "Searched 1 pattern, read One.md, listed Notes · 2 more", failedCount: 0 });
   });
 
@@ -117,7 +116,6 @@ describe("AgentActivityPresentation", () => {
     expect(summarizeAgentActivity([edit("done", { state: "succeeded" }), withdrawn]))
       .toEqual({ label: "Edited Launch plan.md, edit Launch plan.md · Withdrawn", failedCount: 0 });
     if (backend === "hosted") return;
-    // A card still pending when the run finished is withdrawn, not an uncertain edit.
     expect(summarizeAgentActivity([edit("unanswered", { state: "outcome-unknown", approvalDecision: "withdrawn" })]))
       .toEqual({ label: "Edit Launch plan.md · Withdrawn", failedCount: 0 });
   });

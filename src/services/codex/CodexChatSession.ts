@@ -12,18 +12,15 @@ import { isChangingSystemSculptTool } from '../../utils/toolPolicy';
 
 const toolReply = (result: SystemSculptToolResult) => ({ success: result.ok || Boolean(result.link), contentItems: [{ type: 'inputText', text: encodeSystemSculptToolResult(result) }] });
 
-/** Codex receives SystemSculpt tools as dynamic tools on a new native thread. */
 function codexDynamicTools(toolset: SystemSculptToolset | undefined): Record<string, unknown>[] | undefined {
   return toolset?.definitions.map(tool => ({ type: 'function', name: tool.name, description: tool.description, inputSchema: tool.inputSchema }));
 }
 
-/** Chat presentation adapter. Codex owns every model step, tool and durable thread. */
 export class CodexChatSession extends LocalAgentChatSession {
   constructor(app: App, localOptions: { persistAssistant: (message: ChatMessage) => Promise<void>; notice?: (text: string) => void }, forkHistory: () => readonly ChatMessage[] = () => [], executionOptions: () => CodexExecutionOptions & { approvalMode?: string } = () => ({}), tools?: () => SystemSculptToolset | undefined) {
     const transport = new CodexChatTransport(localOptions.notice);
     const images = new CodexImageImporter(app);
     super(app, 'codex', localOptions, forkHistory, async (turn, signal, events) => { const toolset = tools?.(); const dynamicTools = codexDynamicTools(toolset);
-    // Images are saved into the vault before the turn is saved, so the reply keeps them.
     const saving: Promise<void>[] = [];
     try { return await transport.run({ approvalMode: 'auto', ...executionOptions(), ...turn, ...(dynamicTools ? { dynamicTools } : {}) }, signal, {
       thread: events.thread,
@@ -38,7 +35,6 @@ export class CodexChatSession extends LocalAgentChatSession {
       request: async (method, params, requestSignal, requestId) => {
         if (method === 'item/tool/call' && toolset) {
           const tool = String(params.tool ?? ''), callId = typeof params.callId === 'string' ? params.callId : undefined;
-          // Dynamic tools skip Codex's own approvals, so Chat applies the chosen mode itself.
           const mode = executionOptions().approvalMode ?? 'auto';
           if (isChangingSystemSculptTool(tool) && mode === 'read-only') return toolReply({ ok: false, message: 'Read only: this would change vault files or spend credits, so it did not run.' });
           if (isChangingSystemSculptTool(tool) && mode !== 'auto') {

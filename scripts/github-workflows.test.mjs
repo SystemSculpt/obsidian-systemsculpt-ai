@@ -37,8 +37,6 @@ test("only a published stable release can update first-party release metadata", 
   assert.equal(releaseMetadataWorkflow.concurrency["cancel-in-progress"], false);
   assert.deepEqual(Object.keys(releaseMetadataWorkflow.jobs), ["main-names-release", "verify", "publish"]);
 
-  // Obsidian installs HEAD manifest.json's version and the daily tool merges a version to main only after
-  // publishing it, so the release is announced once main names it, with no secret or write permission.
   const mainNamesRelease = releaseMetadataWorkflow.jobs["main-names-release"];
   assert.equal(
     mainNamesRelease.if,

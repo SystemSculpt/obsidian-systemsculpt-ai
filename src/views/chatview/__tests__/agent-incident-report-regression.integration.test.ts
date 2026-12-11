@@ -334,7 +334,6 @@ function createPluginLogger(): Readonly<{
 }> {
   const localLogWrites: string[] = [];
   const plugin = {
-    // Opt into info logs so privacy assertions cover lifecycle bytes on disk too.
     settings: { debugMode: false, logLevel: LogLevel.INFO, showDiagnostics: true },
     isPluginUnloading: () => false,
     storage: {
@@ -616,7 +615,6 @@ class IncidentPipelineHarness {
       this.supportEvents.push(projected);
       this.coordinator.recordLifecycle(projected);
     } catch {
-      // The production bridge treats diagnostics as observational.
     }
   }
 
@@ -741,7 +739,6 @@ function recordProductionChronology(pipeline: IncidentPipelineHarness): void {
   const messages = partialMessages();
   pipeline.establishFailedProductState(messages);
   pipeline.captureFailure(messages[1]!);
-  // The wall clock moves backward. Duration still comes from the monotonic run clock.
   pipeline.recordLifecycle("run_finished_failed", "response", FAILED_AT_MS, {
     sequence: sequence++,
     runId: SERVER_RUN_ID,

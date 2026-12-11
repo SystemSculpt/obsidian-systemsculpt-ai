@@ -2,22 +2,10 @@ import type { App } from "obsidian";
 import * as obsidian from "obsidian";
 import { createSurfaceElement, resolveSurfaceDomContext } from "../core/ui/surface";
 
-/**
- * Obsidian's native Canvas text cards do not construct a detached CodeMirror
- * editor. They mount the internal markdown-embed component, let that component
- * own preview/edit mode, and point the workspace at it while focused.
- *
- * Obsidian does not export that component. Resolve its base class from the
- * registered markdown embed (the registered file embed subclasses the generic
- * markdown embed), then build the smallest Canvas-style owner around it. If the
- * internal shape ever changes, callers receive null and keep their textarea
- * fallback.
- */
 
 type EmbeddableMarkdownEditorPoint = {
   x: number;
   y: number;
-  /** Exact source offset captured from a rendered Markdown semantic target. */
   sourceOffset?: number;
 };
 
@@ -35,11 +23,8 @@ type EmbeddableMarkdownEditorSnapshot = {
 export type EmbeddableMarkdownEditorOptions = {
   value?: string;
   placeholder?: string;
-  /** Extra class applied to the native markdown editor wrapper. */
   cls?: string;
-  /** Canvas-style pointer position used to place the caret on edit entry. */
   focusAt?: EmbeddableMarkdownEditorPoint;
-  /** Vault-relative context for links, editor extensions, and fold state. */
   sourcePath?: string;
   nodeId?: string;
   onChange?: (value: string) => void;
@@ -59,7 +44,6 @@ export type EmbeddableMarkdownEditorHandle = {
   restoreSnapshot(snapshot: EmbeddableMarkdownEditorSnapshot): void;
   destroy(): void;
   readonly editorEl: HTMLElement | null;
-  /** Raw internal markdown-embed instance — advanced use and tests only. */
   readonly editor: unknown;
 };
 
@@ -74,13 +58,11 @@ type InternalCodeMirror = {
   focus?: () => void;
   posAtCoords?: (point: EmbeddableMarkdownEditorPoint, precise?: boolean) => number | null;
   hasFocus?: boolean;
-  /** Obsidian's same-singleton Vim adapter attached to its internal EditorView. */
   cm?: { state?: { vim?: unknown } };
 };
 
 type InternalMarkdownEditMode = {
   cm?: InternalCodeMirror;
-  /** Obsidian routes table-cell editing through a temporary child EditorView. */
   activeCM?: InternalCodeMirror;
   editor?: { cm?: InternalCodeMirror; activeCM?: InternalCodeMirror };
   editorEl?: HTMLElement;
@@ -161,8 +143,6 @@ function resolveInternalMarkdownEmbedClass(
         | InternalMarkdownEmbedInstance
         | null;
       if (widget) {
-        // Registered .md embeds are file-aware subclasses. Canvas text cards
-        // use the generic markdown-embed component one prototype above them.
         const registeredPrototype = Object.getPrototypeOf(widget) as object | null;
         const basePrototype = registeredPrototype
           ? (Object.getPrototypeOf(registeredPrototype) as { constructor?: unknown } | null)
@@ -182,7 +162,7 @@ function resolveInternalMarkdownEmbedClass(
     try {
       widget?.unload?.();
     } catch {
-      // Probe teardown is best-effort; a failed probe still falls back safely.
+      // empty
     }
   }
 
@@ -241,9 +221,6 @@ function getEmbeddableMarkdownClass(
       const self = this as unknown as InternalMarkdownEmbedInstance;
       self.app = app;
       self.editable = true;
-      // Canvas uses the same component in an iframe. Studio keeps it in the
-      // card document so canvas transforms, intrinsic height, and host theme
-      // variables remain stable while preserving the native editor lifecycle.
       self.useIframe = false;
       self.containerEl?.classList.add("markdown-embed");
       if (options.cls) {
@@ -254,9 +231,6 @@ function getEmbeddableMarkdownClass(
       this.bindSurfaceLifecycle(app);
       self.set?.(options.value ?? "", true);
       self.load?.();
-      // Open the native editor without asking Obsidian to resolve a preview
-      // coordinate against a surface that has not finished mounting yet.
-      // Pointer placement is resolved below against CodeMirror's final layout.
       self.showEditor?.();
     }
 
@@ -329,14 +303,8 @@ function getEmbeddableMarkdownClass(
           ) {
             return;
           }
-          // Studio text nodes use Escape to finish their bounded edit session.
-          // Capture before CodeMirror's Vim extension can reinterpret it as a
-          // transition to normal mode and leave the node looking stuck.
           event.preventDefault();
           event.stopImmediatePropagation();
-          // `true` tells Obsidian's native embed to persist the current CM
-          // document before editMode is destroyed. Without it, a fast Escape
-          // can discard the final keystroke before Studio's commit callback.
           self.showPreview?.(true);
         },
         { capture: true, signal }
@@ -364,9 +332,6 @@ function getEmbeddableMarkdownClass(
       if (!ownerWindow) {
         return;
       }
-      // The native embed can focus CodeMirror while showEditor is still
-      // installing Vim. Recheck on the next paint so a late `.cm-vimMode`
-      // marker cannot leave a freshly opened Studio node in normal mode.
       this.embeddableVimInsertWindow = ownerWindow;
       this.embeddableVimInsertFrame = ownerWindow.requestAnimationFrame(() => {
         this.embeddableVimInsertFrame = null;
@@ -394,18 +359,10 @@ function getEmbeddableMarkdownClass(
           : activeHTMLElement
             ? activeHTMLElement.closest<HTMLElement>(".cm-content")
             : null;
-      // `.cm-vimMode` is present only while Obsidian's Vim extension is in
-      // normal mode. The marker is a safer guard than the global preference:
-      // without it, dispatching "i" would insert a literal character. Resolve
-      // the focused CodeMirror content so native table-cell editors receive
-      // their own Vim command instead of borrowing the parent editor's state.
       if (
         !activeEditorDOM ||
         activeContentDOM !== activeEditorDOM ||
         !focusRootEl?.contains(activeContentDOM) ||
-        // A destroyed native table-cell editor can briefly retain its DOM
-        // marker after its adapter state is cleared. Never send it another
-        // Vim command during that teardown window.
         (activeEditor?.cm && !activeEditor.cm.state?.vim) ||
         !(
           activeContentDOM.classList.contains("cm-vimMode") ||
@@ -428,7 +385,6 @@ function getEmbeddableMarkdownClass(
       );
     }
 
-    /** Native MarkdownEmbed calls this while opening/closing editor search. */
     applyScope(scope: unknown): void {
       if (scope === this.embeddableNativeScope) {
         return;
@@ -621,9 +577,6 @@ export function createEmbeddableMarkdownEditor(
 
   const focusCurrentEditor = (): void => {
     if (instance.editMode?.focus) {
-      // The native edit mode owns focus routing. In particular, table cells
-      // use a temporary child EditorView; focusing the parent immediately
-      // afterwards destroys that child and clears its Vim state.
       instance.editMode.focus();
       return;
     }
@@ -648,9 +601,6 @@ export function createEmbeddableMarkdownEditor(
     ) {
       const length = cm?.state?.doc?.length ?? readValue().length;
       const offset = Math.max(0, Math.min(length, Math.round(position)));
-      // Enter insert mode on the parent before a table selection can spawn its
-      // native child editor. Obsidian then safely mirrors that mode into the
-      // child during its own table-cell initialization.
       focusCurrentEditor();
       cm.dispatch({
         selection: { anchor: offset, head: offset },
@@ -662,8 +612,6 @@ export function createEmbeddableMarkdownEditor(
       return;
     }
 
-    // CodeMirror can return null during its first layout pass. Give it one
-    // more paint, then keep the native default selection instead of guessing.
     if (ownerWindow && focusAtAttempts === 0) {
       focusAtAttempts = 1;
       focusAtFrame = ownerWindow.requestAnimationFrame(resolvePendingFocusPoint);
@@ -688,9 +636,6 @@ export function createEmbeddableMarkdownEditor(
       focusAtFrame = null;
     }
     if (ownerWindow) {
-      // Studio applies the node's font-size and geometry immediately after the
-      // handle is returned. Resolve the click on the following paint, once the
-      // live editor occupies the same screen position as the preview did.
       focusAtFrame = ownerWindow.requestAnimationFrame(resolvePendingFocusPoint);
       return;
     }

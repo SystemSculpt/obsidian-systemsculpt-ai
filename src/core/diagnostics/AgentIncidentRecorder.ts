@@ -68,7 +68,7 @@ export {
   AGENT_INCIDENT_MAX_TRANSPORT_SEGMENTS,
 } from "./AgentIncidentSchema";
 
-/** @internal Tests assert against this value. */
+/** @internal */
 export const AGENT_INCIDENT_MAX_ACTIVE_RUNS = 32;
 
 const AGENT_INCIDENT_TIMELINE_PREFIX_EVENTS = 16;
@@ -613,14 +613,8 @@ type ReportIncident = Omit<ActiveIncident, "timeline" | "terminal"> & {
   terminal: AgentIncidentTimelineEvent;
 };
 
-/**
- * Records one content-free diagnostic chronology per conversation request.
- * Trusted frozen scalar events are retained by identity. Public callers still
- * cross the full allowlist boundary; report projection waits for a failed run.
- */
 export class AgentIncidentRecorder {
   private readonly active = new Map<string, ActiveIncident>();
-  /** Report IDs of recently frozen reports, keyed by their closed correlation. */
   private readonly frozenReportIds = new Map<string, string>();
   private readonly settledNonFailure = new Set<string>();
   private readonly now: () => number;
@@ -963,7 +957,6 @@ export class AgentIncidentRecorder {
       : 0;
     const [removed] = state.timeline.splice(removalIndex, 1);
     if (!removed) return;
-    // Report-size trimming no longer needs the running timeline byte total.
     if ("bytes" in removed) state.timelineBytes = Math.max(0, state.timelineBytes - removed.bytes);
     state.droppedEvents[reason] = addBoundedCount(state.droppedEvents[reason], 1);
   }
@@ -1063,8 +1056,6 @@ export class AgentIncidentRecorder {
     };
     const tools = toolsForReport(state);
     let report = buildReport(state, tools, reportId, createdAt, 0);
-    // Validate the complete projection once. Subsequent passes only encode the
-    // changing envelope; each removed item is measured once, never its peers.
     let retainedSectionBytes = jsonBytes(report) - jsonBytes(reportSizeEnvelope(report));
     const measureReport = (): number => reportBytesWithSelfSize(
       retainedSectionBytes + jsonBytes(reportSizeEnvelope(report)),
@@ -1104,7 +1095,7 @@ export class AgentIncidentRecorder {
       size = measureReport();
     }
     if (size > AGENT_INCIDENT_MAX_REPORT_BYTES && state.rendering) {
-      retainedSectionBytes -= jsonBytes(state.rendering) - 4; // The envelope used null.
+      retainedSectionBytes -= jsonBytes(state.rendering) - 4;
       state.rendering = undefined;
       incrementFailure(state, "report_size_reduction");
       report = buildReport(state, tools, reportId, createdAt, 0);
@@ -1173,7 +1164,6 @@ function observeLifecycleEvent(event: ThinAgentLifecycleEvent): Readonly<{
     if (!correlation || normalizeIsoTimestamp(event.timestamp) !== event.timestamp) return null;
     return { correlation, event: event as IncidentObservation };
   }
-  // Direct public callers (including hostile getters) still need admission.
   const projected = projectLifecycleEvent(event);
   if (!projected) return null;
   const { source_sequence, server_latency_correlation_id, ...fields } = projected.timeline;
@@ -1215,8 +1205,6 @@ function visitTimelineFields(
     if (value !== undefined) accept(key, value);
   }
   if (event.sequence !== undefined) accept("source_sequence", event.sequence);
-  // These report-only policies are stricter than the local support log's
-  // accepted identifiers. Do not narrow that log or expose its private fields.
   if (isThinAgentServerRunId(event.run_id)) accept("run_id", event.run_id);
   if (isNonzeroIncidentId(event.incident_id)) accept("incident_id", event.incident_id);
   const failureCode = normalizeAgentIncidentFailureCode(event.failure_code, "server");
@@ -1233,11 +1221,7 @@ function projectObservedTimeline(event: IncidentObservation, ordinal: number): A
 }
 
 function timelineEventBytes(event: IncidentObservation, ordinal: number): number {
-  // All admitted timeline strings are closed ASCII tokens, canonical UTC
-  // timestamps or UUIDs, so none needs escaping. Count scalar bytes without
-  // constructing a report object, canonical JSON, UTF-8 buffer or sorted keys.
-  // Exact accounting preserves the historical arrival-order eviction counters.
-  let bytes = 12 + String(ordinal).length; // {"ordinal":N}
+  let bytes = 12 + String(ordinal).length;
   visitTimelineFields(event, (key, value) => {
     const scalarBytes = typeof value === "string" ? value.length + 2
       : typeof value === "boolean" ? (value ? 4 : 5)
@@ -1408,7 +1392,6 @@ function reportSizeEnvelope(report: AgentIncidentReport): unknown {
   };
 }
 
-/** The input includes a one-byte report_bytes value of zero. */
 function reportBytesWithSelfSize(zeroSize: number): number {
   const otherBytes = zeroSize - 1;
   let size = zeroSize;
@@ -2065,7 +2048,7 @@ function safeNowIso(now: () => number): { iso: string; usedProvidedClock: boolea
     const iso = timestampToIso(value);
     if (iso) return { iso, usedProvidedClock: true };
   } catch {
-    // Use the runtime clock only for the report envelope fallback.
+    // empty
   }
   return { iso: new Date().toISOString(), usedProvidedClock: false };
 }

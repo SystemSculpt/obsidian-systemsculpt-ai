@@ -11,11 +11,6 @@ import {
   type StudioGraphSelectionResizePatchEntry,
 } from "../StudioGraphSelectionResizeController";
 
-/**
- * Multi-select resize frame: one selection bounds box with the shared 8-zone
- * affordances that scales the whole selection as a group — atomic multi-patch
- * commits, first-frame-only history capture, and clean aborts.
- */
 
 function createNode(
   id: string,
@@ -112,7 +107,6 @@ function createHarness(options: {
       if (commitOptions?.captureHistory) {
         history.push(cloneGeometry(project));
       }
-      // Mirrors the view sink: apply every patch inside ONE project mutation.
       for (const { nodeId, patch } of patches) {
         const target = project.graph.nodes.find((node) => node.id === nodeId);
         if (!target) {
@@ -292,7 +286,6 @@ describe("StudioGraphSelectionResizeController", () => {
       for (const zone of ["nw", "ne", "sw", "se"]) {
         expect(queryZone(harness.canvas, zone).classList.contains("is-corner")).toBe(true);
       }
-      // Per-node resize affordances yield to the group frame via this class.
       expect(harness.canvas.classList.contains("is-multi-select-active")).toBe(true);
     });
 
@@ -323,7 +316,6 @@ describe("StudioGraphSelectionResizeController", () => {
       const harness = createTwoNodeHarness(2);
       harness.controller.refreshSelectionFrame();
 
-      // zoom 2: pointer travel (180, 200) is canvas delta (90, 100).
       dragZone(harness.canvas, "se", { to: { x: 180, y: 200 }, release: false });
 
       expect(harness.commits).toHaveLength(1);
@@ -342,8 +334,6 @@ describe("StudioGraphSelectionResizeController", () => {
         },
       ]);
 
-      // DOM applied per node semantics: explicit height for the terminal,
-      // min-height floor for the generic card, transform for positions.
       const terminalEl = harness.elements.get("terminal") as HTMLElement;
       const genericEl = harness.elements.get("generic") as HTMLElement;
       expect(terminalEl.style.width).toBe("440px");
@@ -352,7 +342,6 @@ describe("StudioGraphSelectionResizeController", () => {
       expect(genericEl.style.minHeight).toBe("250px");
       expect(genericEl.style.transform).toBe("translate(760px, 350px)");
 
-      // The frame tracks the live group bounds during the gesture.
       const frame = queryFrame(harness.canvas);
       expect(frame.style.width).toBe("990px");
       expect(frame.style.height).toBe("500px");
@@ -381,7 +370,6 @@ describe("StudioGraphSelectionResizeController", () => {
         .createDiv({ cls: "ss-studio-text-node-live-editor" });
       harness.controller.refreshSelectionFrame();
 
-      // Group height 200 -> 300, so the text font previews at 16 * 1.5.
       dragZone(harness.canvas, "s", { to: { x: 0, y: 100 }, release: false });
 
       expect(liveEditor.style.getPropertyValue("--ss-studio-text-node-font-size")).toBe(
@@ -405,7 +393,6 @@ describe("StudioGraphSelectionResizeController", () => {
       window.dispatchEvent(
         createPointerEvent("pointermove", { pointerId: 5, clientX: 90, clientY: 0 })
       );
-      // A repeated identical move must not produce an extra commit.
       window.dispatchEvent(
         createPointerEvent("pointermove", { pointerId: 5, clientX: 90, clientY: 0 })
       );
@@ -431,7 +418,6 @@ describe("StudioGraphSelectionResizeController", () => {
       expect(harness.project.graph.nodes[0].position).toEqual({ x: 100, y: 100 });
       expect(harness.project.graph.nodes[1].position).toEqual({ x: 760, y: 350 });
       expect(harness.history).toHaveLength(1);
-      // One undo step: the single checkpoint IS the full pre-gesture layout.
       expect(harness.history[0].graph.nodes.map((node) => node.position)).toEqual(
         before.graph.nodes.map((node) => node.position)
       );
@@ -468,7 +454,6 @@ describe("StudioGraphSelectionResizeController", () => {
       });
       harness.controller.refreshSelectionFrame();
 
-      // Bounds span all three nodes, including the locked placeholder.
       const frame = queryFrame(harness.canvas);
       expect(frame.style.width).toBe("1300px");
 
@@ -530,12 +515,10 @@ describe("StudioGraphSelectionResizeController", () => {
       expect(genericEl.style.transform).toBe("translate(700px, 300px)");
       expect(harness.project.graph.nodes[1].position).toEqual({ x: 700, y: 300 });
 
-      // Frame is back at the pre-gesture bounds and stays visible.
       const frame = queryFrame(harness.canvas);
       expect(frame.style.width).toBe("900px");
       expect(frame.style.height).toBe("400px");
 
-      // The gesture is fully torn down: further moves commit nothing.
       const commitCount = harness.commits.length;
       window.dispatchEvent(
         createPointerEvent("pointermove", { pointerId: 7, clientX: 400, clientY: 400 })

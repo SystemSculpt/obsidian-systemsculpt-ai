@@ -29,12 +29,10 @@ describe('Operations preview (grouping + dedup)', () => {
     await renderOperationsInlinePreview(host, tc);
     const li = host.querySelector<HTMLLIElement>('.systemsculpt-inline-ops li');
     expect(li).toBeTruthy();
-    // Expect label
     expect(li!.textContent?.startsWith('Create folders:')).toBe(true);
     const codes = Array.from(li!.querySelectorAll('code'));
     expect(codes.map(c => c.textContent)).toEqual(['projects/personal', 'business', 'notes/knowledge']);
     expect(codes.every(c => !c.hasAttribute('title'))).toBe(true);
-    // Expect comma separators as text nodes between codes
     const text = li!.textContent || '';
     expect(text).toContain('Create folders: projects/personal, business, notes/knowledge');
   });

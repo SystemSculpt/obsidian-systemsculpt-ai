@@ -21,9 +21,6 @@ export class StudioPermissionManager {
       throw new Error("Filesystem permission denied: path is empty.");
     }
 
-    // Obsidian normalizes separators but does not resolve parent segments.
-    // Checking a textual prefix first would authorize "approved/../private".
-    // Reject traversal instead of resolving it lexically across possible symlinks.
     if (normalized.split("/").includes("..")) {
       throw new Error(`Filesystem permission denied: use a path without parent traversal ("${normalized}").`);
     }
@@ -55,8 +52,6 @@ export class StudioPermissionManager {
       const patterns = grant.scope.allowedCommandPatterns || [];
       for (const pattern of patterns) {
         if (!pattern.trim()) continue;
-        // SEC-03 defense-in-depth: a bare "*" matches every command. Even if a
-        // policy bypassed parse-time stripping, never honor it as an allow-all.
         if (isBlanketCliCommandPattern(pattern)) continue;
         if (requireExact && (pattern.trim() !== trimmed || /[*?]/.test(pattern))) continue;
         if (wildcardToRegExp(pattern.trim()).test(trimmed)) {

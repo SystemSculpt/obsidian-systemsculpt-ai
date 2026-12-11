@@ -54,7 +54,7 @@ async function tryOpenLocalFolder(
       return true;
     }
   } catch {
-    // Continue through the remaining shell fallbacks.
+    // empty
   }
   try {
     if (typeof shell?.showItemInFolder === "function") {
@@ -62,7 +62,7 @@ async function tryOpenLocalFolder(
       return true;
     }
   } catch {
-    // Continue through the remaining shell fallbacks.
+    // empty
   }
   try {
     if (typeof shell?.openExternal === "function") {
@@ -70,7 +70,7 @@ async function tryOpenLocalFolder(
       return true;
     }
   } catch {
-    // The caller owns user-facing failure handling.
+    // empty
   }
   return false;
 }
@@ -108,10 +108,6 @@ function isDesktopAppHost(): boolean {
   return platform.isDesktopApp === true;
 }
 
-/**
- * Resolve Electron only through the initiating Obsidian window. Mobile and
- * browser-only hosts return null without evaluating a runtime loader.
- */
 export function resolveElectronModule<T = unknown>(owner?: HostCapabilityOwner): T | null {
   if (!isDesktopAppHost()) {
     return null;
@@ -133,7 +129,7 @@ export function resolveElectronModule<T = unknown>(owner?: HostCapabilityOwner):
         return module;
       }
     } catch {
-      // Try the next runtime loader, if present.
+      // empty
     }
   }
   return null;
@@ -167,7 +163,6 @@ export function hasHostCapability(
   }
 }
 
-/** Open a desktop folder through the same shell methods that advertise support. */
 export async function openLocalFolder(
   absolutePath: string,
   owner?: HostCapabilityOwner,

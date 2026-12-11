@@ -13,16 +13,7 @@ import { SNAPSHOT_AND_WAIT_ACTIONS } from "./snapshotsAndWaits";
 
 export type { ActionContext } from "./actionCore";
 
-/**
- * DOM-level action engine for the E2E test driver.
- *
- * Every action operates on the real rendered UI through synthesized user
- * events (pointer, keyboard, input, change, drop), never through service
- * shortcuts, so a scripted run exercises the same code paths as a human.
- * Each area module provides handlers by name. The shared action catalog owns
- * supported names and metadata; tests require exact registry coverage.
- * @internal Tests assert against this value.
- */
+/** @internal */
 export const DRIVER_ACTIONS: DriverActionHandlers = {
   ...DOM_ACTIONS,
   ...SNAPSHOT_AND_WAIT_ACTIONS,

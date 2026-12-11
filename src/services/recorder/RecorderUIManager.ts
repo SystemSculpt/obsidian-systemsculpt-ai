@@ -46,10 +46,6 @@ export interface RecorderUIManagerOptions {
   host?: HTMLElement;
 }
 
-/**
- * State-driven recorder presentation. Capture and transcription own the
- * workflow; this class only renders the latest immutable snapshot.
- */
 export class RecorderUIManager {
   private readonly configuredHost: HTMLElement | null;
   private hostContext: RecorderHostContext | null = null;

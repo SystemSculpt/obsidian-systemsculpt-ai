@@ -7,16 +7,8 @@ import {
   type ViewUpdate,
 } from "@codemirror/view";
 
-/**
- * Marks empty source rows in Studio text-node live editors so text-nodes.css
- * can match their height to the rendered preview without a `:has()` selector.
- *
- * Obsidian builds the embedded editor with every registered editor extension,
- * so this is registered once by the plugin and stays inert in any editor that
- * is not mounted inside a Studio text node.
- */
 
-/** @internal Tests assert against this value. */
+/** @internal */
 export const STUDIO_TEXT_NODE_EMPTY_LINE_CLASS = "ss-studio-text-node-empty-line";
 const STUDIO_TEXT_NODE_EDITOR_SELECTOR = ".ss-studio-text-node-live-editor";
 
@@ -53,8 +45,6 @@ class StudioTextNodeEmptyLines {
   }
 
   update(update: ViewUpdate): void {
-    // The editor DOM can be created before it is attached to its Studio host,
-    // so keep checking until the host is found.
     if (!this.scoped || update.docChanged || update.viewportChanged) {
       this.refresh(update.view);
     }

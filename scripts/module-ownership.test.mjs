@@ -19,8 +19,6 @@ function sources(directory) {
   });
 }
 
-// Parse imports, including type-only and lazy imports. Text searches mistake
-// comments for dependencies and miss aliases or alternative import syntax.
 function imports(file, text) {
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
   const result = [];

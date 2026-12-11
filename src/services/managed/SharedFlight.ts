@@ -2,7 +2,6 @@ type Flight = {
   readonly controller: AbortController;
   promise: Promise<unknown>;
   waiters: number;
-  /** A caller without a signal cannot cancel, so the request always finishes. */
   pinned: boolean;
 };
 
@@ -10,14 +9,6 @@ function abortError(): DOMException {
   return new DOMException("The shared request was cancelled.", "AbortError");
 }
 
-/**
- * Coalesces identical concurrent reads: callers with the same key while a
- * request is in flight share it instead of sending their own.
- *
- * The shared request has its own signal, which aborts only once every waiting
- * caller has aborted. Each caller still sees its own abort immediately, and a
- * caller arriving after the shared request was abandoned starts a new one.
- */
 export class SharedFlight {
   private readonly flights = new Map<string, Flight>();
 
@@ -26,13 +17,11 @@ export class SharedFlight {
     let flight = this.flights.get(key);
     if (!flight) {
       const controller = new AbortController();
-      // A synchronous throw becomes this flight's rejection.
       const started = (async () => start(controller.signal))();
       const created: Flight = { controller, promise: started, waiters: 0, pinned: false };
       created.promise = started.finally(() => {
         if (this.flights.get(key) === created) this.flights.delete(key);
       });
-      // Every caller may have left; the settled request must not go unhandled.
       created.promise.catch(() => undefined);
       this.flights.set(key, created);
       flight = created;

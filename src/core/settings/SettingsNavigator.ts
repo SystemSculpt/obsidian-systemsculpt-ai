@@ -15,7 +15,6 @@ export type SettingsNavigatorOptions = Readonly<{
   triggerFocus: (tab: string) => void;
 }>;
 
-/** Owns pending settings focus and its retry/cancellation lifetime. */
 export class SettingsNavigator {
   private pendingSettingsFocusTab: string | null = null;
   private cancelPendingSettingsFocus: (() => void) | null = null;
@@ -50,8 +49,6 @@ export class SettingsNavigator {
       const isPluginTabReady = () => settingsApi.activeTab?.id === this.options.pluginId
         && (settingsApi.activeTab.containerEl?.isConnected ?? true);
       const schedule = (callback: () => void, delay: number) => {
-        // Obsidian can host settings in a separate native window. Its active
-        // tab, rather than the main document's old modal, owns focus timing.
         const ownerWindow = settingsApi.activeTab?.containerEl?.ownerDocument.defaultView
           ?? this.options.getSettingsContainer()?.ownerDocument.defaultView
           ?? window.activeWindow ?? window;
@@ -66,7 +63,7 @@ export class SettingsNavigator {
           try {
             settingsApi.openTabById(this.options.pluginId);
           } catch {
-            // Older hosts throw until their settings surface has mounted.
+            // empty
           }
         }
         if (isPluginTabReady()) {

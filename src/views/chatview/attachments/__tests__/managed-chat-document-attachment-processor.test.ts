@@ -6,8 +6,6 @@ import { ManagedJobRecoveryStore, type ManagedRecoveryAdapter } from "../../../.
 import { ChatMessageAttachmentCollection } from "../ChatMessageAttachments";
 import { ManagedChatDocumentAttachmentProcessor } from "../ManagedChatDocumentAttachmentProcessor";
 
-// These recovery tests drive fake timers/microtasks, not the native crypto
-// thread pool. The shared hash helper's suite exercises real WebCrypto.
 jest.mock("../../../../utils/sha256", () => {
   const actual = jest.requireActual("../../../../utils/sha256");
   return { ...actual, sha256HexFromBytes: async (bytes: Uint8Array) => actual.sha256HexFromBytesPortable(bytes) };
@@ -52,7 +50,6 @@ function harness(transportKind: "requestUrl" | "fetch" = "requestUrl") {
     return { processor, collection: new ChatMessageAttachmentCollection(async () => bytes, processor) };
   };
   const { processor, collection } = attach(recovery);
-  /** A plugin reload: fresh objects over the same recovery files. */
   const reload = async () => {
     const store = new ManagedJobRecoveryStore(storage);
     await store.initialize();
@@ -89,8 +86,6 @@ function harness(transportKind: "requestUrl" | "fetch" = "requestUrl") {
   const oldFetch = window.fetch;
   window.fetch = jest.fn(async (url, init) => {
     const routed = route(String(url), init?.headers as Record<string, string>);
-    // Headers arrive, but this body never completes. The real platform client
-    // must keep its transfer deadline and user cancellation active through it.
     return routed
       ? new Response(routed.text, { status: routed.status, headers: routed.headers })
       : new Response(new ReadableStream<Uint8Array>({ start(controller) {
@@ -101,7 +96,6 @@ function harness(transportKind: "requestUrl" | "fetch" = "requestUrl") {
   });
   const download = () => request.mock.calls.find(([value]) => value.url.endsWith("/download"))?.[0];
   const operationId = () => state.creates[0].replace(/:create$/, "");
-  /** Another chat view in the same session. */
   const otherChat = () => attach(recovery);
   return { processor, collection, recovery, reload, otherChat, state, admission, download, operationId, restore: () => { window.fetch = oldFetch; } };
 }
@@ -139,7 +133,6 @@ describe("ManagedChatDocumentAttachmentProcessor through the plugin capability g
       expect((await pending).issues).toHaveLength(1);
       const operationId = h.operationId();
       h.collection.cancelProcessing();
-      // Give any cleanup Stop might start time to reach the ledger.
       for (let index = 0; index < 20; index++) await h.recovery.readOptional("document_processing", operationId);
       await expect(h.recovery.read("document_processing", operationId)).resolves.toMatchObject({ phase: "result_ready" });
       h.state.downloadReady = true;
@@ -176,7 +169,6 @@ describe("ManagedChatDocumentAttachmentProcessor through the plugin capability g
     const h = harness();
     const other = h.otherChat();
     try {
-      // Other conversions in the shared ledger slow every lookup of it.
       for (let index = 0; index < 20; index++) {
         const hex = String(index).padStart(64, "0");
         await h.recovery.createAdmitted({ capability: "document_processing", operationId: `unrelated-${index}`,
@@ -215,7 +207,6 @@ describe("ManagedChatDocumentAttachmentProcessor through the plugin capability g
       const second = other.collection.addFiles([pdf]);
       await until(() => Boolean(deliver));
 
-      // The first chat gives up its failed copy while the other downloads the result.
       h.collection.remove(h.collection.displaySnapshot()[0].id);
       for (let index = 0; index < 20; index++) await h.recovery.readOptional("document_processing", h.operationId());
       deliver!();
@@ -238,7 +229,6 @@ describe("ManagedChatDocumentAttachmentProcessor through the plugin capability g
       await jest.advanceTimersByTimeAsync(h.download()!.timeoutMs as number);
       expect((await first).issues).toHaveLength(1);
       h.state.downloadReady = true;
-      // Hold the other chat after its turn, as it settles the operation.
       const settle = h.recovery.completeLocalCommit.bind(h.recovery);
       let proceed: (() => void) | undefined;
       jest.spyOn(h.recovery, "completeLocalCommit").mockImplementationOnce(async (...args) => {
@@ -248,7 +238,6 @@ describe("ManagedChatDocumentAttachmentProcessor through the plugin capability g
       const second = other.collection.addFiles([pdf]);
       await until(() => Boolean(proceed));
 
-      // The first chat gives up its failed copy of the same PDF.
       h.collection.remove(h.collection.displaySnapshot()[0].id);
       for (let index = 0; index < 20; index++) {
         if (!(await h.recovery.readOptional("document_processing", h.operationId()))) break;
@@ -271,7 +260,6 @@ describe("ManagedChatDocumentAttachmentProcessor through the plugin capability g
       const route = nativeRequest.getMockImplementation()!;
       let lost = false;
       nativeRequest.mockImplementation(async (request) => {
-        // The service received the part; only its response was lost.
         if (request.url === "https://upload.test/part" && !lost) {
           lost = true;
           return new Promise(() => undefined);
@@ -352,7 +340,6 @@ describe("ManagedChatDocumentAttachmentProcessor through the plugin capability g
         if (target) {
           dispatches.push(request);
           const response = await route(request);
-          // The service received the dispatch; only its response was lost.
           if (dispatches.length <= 8) return new Promise(() => undefined);
           return response;
         }
@@ -471,7 +458,6 @@ describe("ManagedChatDocumentAttachmentProcessor through the plugin capability g
       await jest.advanceTimersByTimeAsync(h.download()!.timeoutMs as number);
       await pending;
       h.collection.remove(h.collection.displaySnapshot()[0].id);
-      // Drain the asynchronous local recovery cleanup through its public read.
       for (let index = 0; index < 20; index++) {
         if (!(await h.recovery.readOptional("document_processing", h.operationId()))) break;
       }

@@ -41,7 +41,7 @@ export interface AudioProcessorDeviceStagingTestSeam {
   now?: () => number;
 }
 
-/** @internal Tests match this error class. */
+/** @internal */
 export class AudioProcessorDeviceStagingError extends Error {
   constructor(
     public readonly code: "invalid_staging_request" | "staging_corrupt",
@@ -52,12 +52,6 @@ export class AudioProcessorDeviceStagingError extends Error {
   }
 }
 
-/**
- * Durable, adapter-only staging for device-selected audio. Each source is split
- * into bounded immutable files, then made visible through an atomic ready
- * manifest. Restart reads verify one chunk at a time and never reconstruct the
- * complete source in memory.
- */
 export class AudioProcessorDeviceStaging {
   private readonly storage: ManagedLocalStaging<StagingManifest>;
   private readonly chunkSizeBytes: number;

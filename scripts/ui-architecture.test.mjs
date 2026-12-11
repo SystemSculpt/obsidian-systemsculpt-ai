@@ -76,21 +76,15 @@ test("Studio shape labels paint above their outline and inset against the shape"
     return new RegExp(`(?:^|\\})\\s*${escaped}\\s*\\{([^}]*)\\}`).exec(shapesCss)?.[1] ?? "";
   };
 
-  // The outline is an absolutely positioned SVG with an opaque fill, and the
-  // label is in-flow, so the label needs its own stacking lift to be visible.
   assert.match(ruleBody(".ss-studio-shape-outline"), /position:\s*absolute;/);
   assert.match(ruleBody(".ss-studio-shape-label"), /position:\s*relative;/);
   assert.match(ruleBody(".ss-studio-shape-label"), /z-index:\s*1;/);
   assert.match(ruleBody(".ss-studio-shape"), /isolation:\s*isolate;/);
   assert.match(ruleBody(".ss-studio-shape-handle"), /z-index:\s*2;/);
 
-  // Percentage padding on the shape resolves against the shapes layer, not
-  // the shape, so proportional label insets belong on the label itself.
   assert.doesNotMatch(shapesCss, /\.ss-studio-shape(?:\[[^\]]*\])*\s*\{[^}]*padding[a-z-]*:[^;}]*%/);
   const diamondLabel = ruleBody('.ss-studio-shape[data-shape="diamond"] .ss-studio-shape-label');
   assert.match(diamondLabel, /max-width:\s*50%;/);
-  // A diamond narrows above and below its centre: multiline labels must stop
-  // at its inscribed rectangle, and scroll rather than clip while editing.
   assert.match(diamondLabel, /max-height:\s*50%;/);
   assert.match(diamondLabel, /overflow:\s*hidden;/);
   assert.match(ruleBody('.ss-studio-shape[data-shape="diamond"] .ss-studio-shape-label.is-editing'), /overflow-y:\s*auto;/);
@@ -145,7 +139,6 @@ test("chat header titles ellipsize instead of inheriting Obsidian's centered but
   const css = read("src/css/views/agent-workspace/shell.css");
   const titleButton = /\.systemsculpt-agent-header \.systemsculpt-agent-title-button\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
 
-  // text-overflow applies to inline text in a block, not an anonymous flex item.
   assert.match(titleButton, /display:\s*block;/);
   assert.match(titleButton, /overflow:\s*hidden;/);
   assert.match(titleButton, /text-align:\s*left;/);
@@ -226,7 +219,6 @@ test("chat skeleton shimmer stays inside stationary loading bars", () => {
 test("hidden surfaces and reduced motion override feature animation specificity", () => {
   const surface = read("src/css/foundation/surface.css");
   assert.match(surface, /:is\(\.ss-motion-paused, #ss-specificity-boost\) \*::after\s*\{\s*animation-play-state:\s*paused;/);
-  // Studio pulse cleanup depends on animationend, even under reduced motion.
   assert.match(surface, /prefers-reduced-motion:[\s\S]*#ss-specificity-boost\) \*::after\s*\{\s*animation-duration:\s*0\.01ms;\s*animation-iteration-count:\s*1;/);
   const chat = read("src/css/views/agent-workspace/reasoning.css");
   assert.match(chat, /:is\(\.systemsculpt-agent-workspace\.is-reduced-motion, #ss-specificity-boost\) \*::after\s*\{\s*animation:\s*none;/);
@@ -334,8 +326,6 @@ test("desktop capabilities and mobile host chrome stay behind canonical adapters
   );
   assert.match(allCss, /\.ss-mobile-layout/);
   assert.doesNotMatch(allCss, /\.is-mobile|\.mobile-navbar-action/);
-  // Tablets never show the floating navbar; only a phone's keyboard-suppressed
-  // navbar may collapse the conversation in landscape.
   assert.doesNotMatch(
     allCss,
     /\.ss-mobile-navbar-hidden\s+\.systemsculpt-agent-(header|banner|transcript|queue)\b/,
@@ -532,7 +522,6 @@ test("radio interaction and DOM realm ownership stay behind shared surface seams
   assert.match(radioGroup, /binding\.button\.setAttribute\("role", "radio"\)/);
   assert.match(studioGroups, /createUiRadioGroup\(paletteEl, bindings/);
   assert.doesNotMatch(studioGroups, /setAttribute\(["']role["'],\s*["']radio(?:group)?["']\)/);
-  // Chat settings moved into the chat's run line and More menu (ChatView R4).
   assert.equal(fs.existsSync(path.join(root, "src/modals/StandardChatSettingsModal.ts")), false);
   assert.equal(fs.existsSync(path.join(root, "src/css/modals/chat-settings.css")), false);
   assert.doesNotMatch(read("src/css/index.css"), /modals\/chat-settings\.css/);
@@ -569,8 +558,6 @@ test("Studio clipboard and drop orchestration stays behind one typed controller"
     "src/views/studio/systemsculpt-studio-view/StudioClipboardAndDropController.ts",
   );
 
-  // Observable clipboard behavior is covered through the controller's public
-  // event seam. This guard only prevents ownership leaking back into the view.
   assert.doesNotMatch(controller, /SystemSculptStudioView/);
 
   assert.doesNotMatch(
@@ -589,8 +576,6 @@ test("Studio project and live-sync ownership stays behind one typed controller",
     "src/views/studio/systemsculpt-studio-view/StudioProjectSessionController.ts",
   );
 
-  // Session tests drive open/save/rename/delete/close. Private field names and
-  // constructor order are implementation choices, not architecture contracts.
   assert.doesNotMatch(controller, /SystemSculptStudioView/);
 
   assert.doesNotMatch(view, /retainProjectSession|releaseProjectSession/);
@@ -616,9 +601,6 @@ test("Studio image editing stays in place and split into feature-owned modules",
     );
   }
 
-  // The editor is a lifecycle coordinator mounted on the image card. Pointer
-  // gestures belong to the stage, layer state to the session, and painting to
-  // the shared renderer, so a modal or a second painter cannot return here.
   assert.doesNotMatch(
     coordinator,
     /extends Modal|startStudioPointerGesture|getContext\(|getImageData|from "node:fs/,
@@ -627,13 +609,9 @@ test("Studio image editing stays in place and split into feature-owned modules",
 
   const renderer = read("src/studio/StudioImageBoardRenderer.ts");
   const redaction = read("src/studio/StudioImageBoardRedaction.ts");
-  // Hidden pixels are erased before the surroundings are sampled, and the
-  // fill is synthesized without touching a canvas.
   assert.match(renderer, /destination-out/);
   assert.doesNotMatch(redaction, /getContext\(|getImageData|document\.|window\./);
 
-  // Port pins leave the picture while it is edited, but keep their boxes:
-  // cables resolve their anchors from each pin's bounding rect.
   const boardCss = read("src/css/views/studio/image-board.css");
   assert.match(
     boardCss,

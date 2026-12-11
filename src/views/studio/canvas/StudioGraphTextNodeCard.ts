@@ -37,22 +37,16 @@ type TextNodeTapSnapshot = {
 
 const lastTextNodeTapByNodeId = new Map<string, TextNodeTapSnapshot>();
 
-/**
- * Editing surface handle produced by the host view's embedded-markdown-editor
- * factory. Mirrors the shape of `EmbeddableMarkdownEditorHandle` without
- * importing it, so this render module stays free of app-level dependencies.
- */
 export type StudioTextNodeMarkdownEditorSnapshot = {
   selection: { anchor: number; head: number };
   scrollTop: number;
   focused: boolean;
 };
 
-/** @internal Tests type their fixtures with this. */
+/** @internal */
 export type StudioTextNodeMarkdownEditorHandle = {
   readonly value: string;
   set(value: string): void;
-  /** Flushes the current native document through onChange before returning it. */
   commit(): string;
   focus(): void;
   focusAt(point: StudioTextNodeFocusTarget): void;
@@ -64,11 +58,6 @@ export type StudioTextNodeMarkdownEditorHandle = {
   readonly editor: unknown;
 };
 
-/**
- * Builds an Obsidian live-preview markdown editor inside `containerEl`, or
- * returns null when the embedded editor is unavailable — the card then falls
- * back to the plain textarea surface.
- */
 export type StudioTextNodeMarkdownEditorFactory = (
   containerEl: HTMLElement,
   options: {
@@ -85,7 +74,6 @@ export type StudioTextNodeMarkdownEditorFactory = (
 export type RenderTextNodeCardOptions = {
   nodeEl: HTMLElement;
   node: StudioNodeInstance;
-  /** Locks the card while a graph run is in progress. */
   busy: StudioCardLockState;
   graphInteraction: StudioGraphInteractionEngine;
   onNodeConfigValueChange: RenderStudioGraphNodeCardOptions["onNodeConfigValueChange"];
@@ -113,11 +101,6 @@ export type RenderTextNodeCardOptions = {
   ) => void;
 };
 
-/**
- * Canonical reader for a `studio.text` node's text value. Shared with the
- * view's empty-on-edit-end cleanup so both surfaces agree on what counts
- * as the node's content.
- */
 export function readStudioTextNodeValue(node: StudioNodeInstance): string {
   const value = node.config.value;
   if (typeof value === "string") {
@@ -254,21 +237,12 @@ function requestTextNodeEditAfterPointerRelease(options: {
     }
   };
 
-  // Do not replace the rendered preview until the pointer sequence that chose
-  // the source offset has completed. Mounting CodeMirror on pointerdown lets
-  // the matching pointerup land on a differently laid-out table widget, where
-  // Obsidian can move the native child editor away from the captured offset.
   ownerWindow.addEventListener("pointermove", cancelIfDragged, { capture: true });
   ownerWindow.addEventListener("pointerup", finish, { capture: true });
   ownerWindow.addEventListener("pointercancel", finish, { capture: true });
   ownerWindow.addEventListener("blur", cancel);
 }
 
-/**
- * The pointer contract of a text card at rest, whichever way it lays its
- * text out: a drag moves the card, a modifier press toggles its selection,
- * and a double press or double tap starts editing.
- */
 export function bindStudioTextNodeDisplayGestures(options: {
   displayEl: HTMLElement;
   nodeEl: HTMLElement;
@@ -283,9 +257,6 @@ export function bindStudioTextNodeDisplayGestures(options: {
     if (pointerEvent.button !== 0) {
       return;
     }
-    // Rendered markdown carries its own controls (links, task checkboxes,
-    // embeds); their pointer gestures belong to the control, not to card
-    // dragging. The card-level pointer policy skips these targets too.
     if (
       typeof (event.target as { closest?: unknown } | null)?.closest === "function" &&
       (event.target as Element).closest("a, input, button, audio, video") !== null
@@ -341,14 +312,6 @@ type MountLiveMarkdownEditorOptions = {
   adoptTextSurface: (el: HTMLElement) => void;
 };
 
-/**
- * Mounts the embedded Obsidian live-preview editor for a text-node edit
- * session. Returns false when the factory cannot produce an editor, in which
- * case the caller renders the plain textarea instead. The host owns the
- * editor's lifetime through the registered teardown — the graph re-render
- * that follows `onStopTextNodeEdit` destroys the editor before the card's
- * DOM is dropped.
- */
 function mountLiveMarkdownEditor(options: MountLiveMarkdownEditorOptions): boolean {
   const {
     contentEl,
@@ -371,8 +334,6 @@ function mountLiveMarkdownEditor(options: MountLiveMarkdownEditorOptions): boole
       [STUDIO_GRAPH_EDITOR_SURFACE_ATTR]: "",
     },
   });
-  // Pointer gestures inside the editor belong to the editor (text selection,
-  // checkbox toggles, table cells), never to card dragging.
   markStudioNodeCardInteractive(hostEl);
 
   const commitValue = (nextValue: string): void => {
@@ -384,10 +345,6 @@ function mountLiveMarkdownEditor(options: MountLiveMarkdownEditorOptions): boole
 
   let editorHandle: StudioTextNodeMarkdownEditorHandle | null = null;
   const finishEditing = (): void => {
-    // Native CodeMirror updates are synchronous in the normal path, but IME,
-    // paste, and fast click-away can race the final owner.save callback. Flush
-    // the live document before the view decides whether an empty node should
-    // be removed.
     try {
       editorHandle?.commit();
     } finally {
@@ -415,10 +372,6 @@ function mountLiveMarkdownEditor(options: MountLiveMarkdownEditorOptions): boole
     editorHandle.restoreSnapshot(initialEditorSnapshot);
   }
   registerEditorTeardown?.(node.id, () => {
-    // Whole-graph renders can arrive between CodeMirror's last DOM update and
-    // its owner callback. Persist the live document before carrying the caret
-    // snapshot into the replacement editor. Destruction is unconditional so
-    // a failed commit/snapshot cannot leak Obsidian's focus or keymap owner.
     try {
       editorHandle.commit();
       return editorHandle.captureSnapshot();
@@ -430,9 +383,6 @@ function mountLiveMarkdownEditor(options: MountLiveMarkdownEditorOptions): boole
 
   if (initialFocusPoint) {
     requestStudioAnimationFrame(contentEl, () => {
-      // Resolve the preview click only after Studio's font-size and the native
-      // live-preview layout are applied. This also gives an explicit click
-      // precedence over a stale remount snapshot.
       if (!editorDisposed) {
         editorHandle.focusAt(initialFocusPoint);
       }
@@ -441,12 +391,9 @@ function mountLiveMarkdownEditor(options: MountLiveMarkdownEditorOptions): boole
 
   if (shouldAutoFocus && !initialFocusPoint && !initialEditorSnapshot) {
     requestStudioAnimationFrame(contentEl, () => {
-      // A re-render can tear the editor down before this frame fires.
       if (editorDisposed) {
         return;
       }
-      // Native note editing focuses the caret; it does not select the whole
-      // document on entry. Pointer-driven entry is resolved after layout above.
       editorHandle.focus();
     });
   }
@@ -474,21 +421,14 @@ export function renderTextNodeCard(options: RenderTextNodeCardOptions): () => vo
   } = options;
 
   nodeEl.addClass("ss-studio-text-node-card");
-  // tldraw-style: the card hugs its longest line until the user drags a
-  // width, after which that width is the wrap width. Height is INTRINSIC —
-  // the card auto-grows with its reflowed content, so no explicit height is
-  // rendered.
   const autoWidth = isStudioTextNodeAutoWidth(node);
   nodeEl.classList.toggle("is-auto-width", autoWidth);
-  // Editing (live editor or textarea fallback) widens an auto-width card.
   nodeEl.classList.toggle("is-editing-text", Boolean(isEditing));
   if (autoWidth) {
     nodeEl.style.removeProperty("width");
   } else {
     nodeEl.style.width = `${resolveStudioTextNodeWidth(node)}px`;
   }
-  // tldraw parity: once the text is laid out, hug its glyphs exactly. CSS
-  // intrinsic sizing hugs the paragraph box, which can run wider than the ink.
   const fitAutoWidth = (): void => {
     if (!autoWidth || isEditing || !textSurfaceEl || !nodeEl.isConnected) {
       return;
@@ -517,9 +457,6 @@ export function renderTextNodeCard(options: RenderTextNodeCardOptions): () => vo
     onNodeGeometryMutated(node);
   };
 
-  // No chrome at all — tldraw parity: deleting goes through select +
-  // Delete/Backspace/cut, and font size is drag-scaled via the resize frame
-  // (top/bottom edges and corners).
   const getCurrentFontSize = (): number => resolveStudioTextNodeFontSize(node);
   let textSurfaceEl: HTMLElement | HTMLTextAreaElement | null = null;
   const applyFontSize = (fontSize: number): void => {
@@ -533,10 +470,6 @@ export function renderTextNodeCard(options: RenderTextNodeCardOptions): () => vo
   const fontSize = getCurrentFontSize() || STUDIO_GRAPH_TEXT_NODE_DEFAULT_FONT_SIZE;
 
   if (isEditing) {
-    // Obsidian-note parity: edit through the embedded live-preview markdown
-    // editor whenever the host can build one. The editor is created against
-    // internal Obsidian API, so a null factory result (unsupported internals,
-    // busy view, headless tests) falls through to the plain textarea.
     const liveEditorMounted =
       !isStudioCardLocked(busy) && createMarkdownEditor
         ? mountLiveMarkdownEditor({
@@ -571,17 +504,11 @@ export function renderTextNodeCard(options: RenderTextNodeCardOptions): () => vo
         placeholder: "Text",
       },
     });
-    // A textarea defaults to rows="2", which makes an EMPTY editor's
-    // scrollHeight two lines tall — the auto-grow sync below then locks a
-    // fresh one-line text node at double height. One row is the true floor.
     textAreaEl.rows = 1;
     textAreaEl.value = textValue;
     lockStudioControl(busy, textAreaEl);
     textSurfaceEl = textAreaEl;
     applyFontSize(fontSize);
-    // The card's height is intrinsic, so the editor must auto-grow with its
-    // content exactly like the display surface reflows: keep the textarea's
-    // height synced to its scrollHeight while typing.
     const syncEditorHeight = (): void => {
       textAreaEl.setCssStyles({ height: "auto" });
       const scrollHeight = textAreaEl.scrollHeight;
@@ -642,12 +569,6 @@ export function renderTextNodeCard(options: RenderTextNodeCardOptions): () => vo
     });
   }
 
-  /**
-   * Obsidian-note parity for the resting card: the value is markdown, so it
-   * displays as rendered markdown (headings, tables, checklists) through the
-   * host's renderer. Without a renderer (headless tests, degraded hosts) the
-   * raw text is shown exactly as before.
-   */
   function renderTextNodeDisplayContent(displayEl: HTMLElement): void {
     if (!renderMarkdownPreview) {
       displayEl.setText(textValue);
@@ -656,8 +577,6 @@ export function renderTextNodeCard(options: RenderTextNodeCardOptions): () => vo
     }
     displayEl.addClass("is-markdown");
     const fallBackToPlainText = (): void => {
-      // Raw text needs the pre-wrap source styling back, not markdown
-      // block flow.
       displayEl.removeClass("is-markdown");
       displayEl.empty();
       displayEl.setText(textValue);
@@ -684,9 +603,7 @@ export function renderTextNodeCard(options: RenderTextNodeCardOptions): () => vo
     onResizeGuidesEnd: () => graphInteraction.clearAlignmentGuides(),
     onNodeConfigValueChange,
     onNodeResize,
-    // Text cards persist and render width only — height reflows from content.
     applySize: ({ width }) => {
-      // A dragged width ends auto sizing for this card.
       nodeEl.classList.remove("is-auto-width");
       nodeEl.style.width = `${width}px`;
     },
@@ -696,8 +613,6 @@ export function renderTextNodeCard(options: RenderTextNodeCardOptions): () => vo
     readFontSize: () => getCurrentFontSize() || STUDIO_GRAPH_TEXT_NODE_DEFAULT_FONT_SIZE,
     readInitialSize: () => ({
       width: autoWidth && nodeEl.offsetWidth > 0 ? nodeEl.offsetWidth : resolveStudioTextNodeWidth(node),
-      // Prefer the live rendered height; the content estimate keeps
-      // DOM-less environments (jsdom) deterministic.
       height: resolveStudioTextNodeHeight(node, nodeEl),
     }),
   });

@@ -48,10 +48,8 @@ export function renderAccountSection(
   const connectService = plugin.getAccountConnectService();
   const pendingSignIn = !isProActive && connectService.hasPendingRequest();
   const signedInEmail = (plugin.settings.userEmail || "").trim();
-  // A device sign-in to an account without a plan keeps its token (TRL-507).
   const signedInWithoutPlan = !isProActive && signedInEmail.length > 0
     && (!hasSavedLicense || isDeviceToken(plugin.settings.licenseKey));
-  // The plugin signed itself out of a key the server no longer knows, or of a revoked device.
   const signOutReason = !isProActive && !hasSavedLicense && !signedInEmail
     ? plugin.settings.licenseSignOutReason
     : undefined;
@@ -74,12 +72,9 @@ export function renderAccountSection(
 
   let validateCurrentLicense: (options?: LicenseValidationOptions) => Promise<LicenseValidationResult>;
   validateCurrentLicense = async (options: LicenseValidationOptions = {}): Promise<LicenseValidationResult> => {
-    // Both callers show "Working..." on their button while this runs.
     try {
       const result = await plugin.getLicenseManager().validateLicenseKeyDetailed(options);
       if (result.outcome === "rejected") {
-        // A saved key the server no longer knows signed the account out; the
-        // re-rendered row says why, next to Sign in.
         if (result.signedOut) tabInstance.refreshAccountSection();
         else new Notice("Invalid license key.");
         return result;
@@ -105,7 +100,6 @@ export function renderAccountSection(
   };
 
   const statusSetting = createCatalogSetting(root, "account.status");
-  // An active key's plan is known only from the balance, read below.
   const renderStatus = (balance: CreditsBalanceSnapshot | null): void => {
     const accountDesc = isProActive
       ? hasSavedLicense
@@ -164,8 +158,6 @@ export function renderAccountSection(
         });
     });
     statusSetting.addButton((button) => {
-      // Re-runs the browser connect; after a purchase the exchange returns
-      // the account's license key.
       button
         .setButtonText("Sync license")
         .onClick(() => void beginConnect(button, "sign-in"));
@@ -175,7 +167,6 @@ export function renderAccountSection(
         try {
           button.setDisabled(true).setButtonText("Working...");
           connectService.cancelPending();
-          // Also drops a device token kept without a plan.
           await plugin.getSettingsManager().updateSettings({ ...SIGNED_OUT_LICENSE_SETTINGS });
           tabInstance.refreshAccountSection();
         } finally {
@@ -215,7 +206,6 @@ export function renderAccountSection(
   }
 
   if (pendingSignIn) {
-    // The sign-in page asks for this code before it connects (connectUserCode.ts).
     const userCodeLine = root.createDiv({ cls: "setting-item-description", text: "The sign-in page will ask for your code." });
     void connectService.pendingUserCode().then((code) => {
       if (code) {
@@ -260,7 +250,6 @@ export function renderAccountSection(
           new Notice("Paste the connection code from your browser first.");
           return;
         }
-        // The outcome replaces this section through the shared sign-in result.
         button.setDisabled(true).setButtonText("Signing in…");
         await connectService.submitManualCode(value);
         if (button.buttonEl.isConnected) button.setDisabled(false).setButtonText("Complete sign-in");
@@ -319,13 +308,10 @@ export function renderAccountSection(
         }
 
         await plugin.getSettingsManager().updateSettings({ licenseKey: currentValue });
-        // A typed key is checked, never used to sign the saved account out.
         const result = await validateCurrentLicense({ enteredKey: true });
         if (result.outcome !== "valid" && (priorLicenseState.licenseKey || result.outcome === "rejected")) {
           await plugin.getSettingsManager().updateSettings(priorLicenseState);
         } else if (result.outcome === "unavailable") {
-          // Keep a first activation's key so the Retry action remains available
-          // after a temporary outage. Existing active keys are restored above.
           await plugin.getSettingsManager().updateSettings({ licenseValid: false });
           tabInstance.refreshAccountSection();
         }
@@ -433,7 +419,6 @@ export function renderAccountSection(
         const heldInFlight = balance.heldInFlight ?? 0;
         const availableUnreserved = balance.availableUnreserved ?? balance.totalRemaining;
         if (isStarterBalance(balance)) {
-          // Starter credits are a one-time grant: no monthly allowance or reset.
           creditsSetting.setDesc(
             `Available: ${formatCredits(availableUnreserved)} starter credits.${
               heldInFlight > 0 ? ` Held in current requests: ${formatCredits(heldInFlight)} credits.` : ""
@@ -441,7 +426,6 @@ export function renderAccountSection(
           );
           const lead = starterOfferLead(balance);
           if (lead) {
-            // The Monthly offer once half the starter credits are used (T-4520, T-4652).
             const line = creditsSetting.descEl.createDiv({
               cls: "ss-account-credits-offer",
               text: `${lead} `,
@@ -467,7 +451,6 @@ export function renderAccountSection(
           )}). Resets ${formatDate(balance.cycleEndsAt)}.${annualSavingsSuffix}`
         );
         if (needsPaymentFix(balance)) {
-          // A failed renewal fixes its card on the existing plan (T-5348).
           const line = creditsSetting.descEl.createDiv({
             cls: "ss-account-credits-offer",
             text: `${PAYMENT_FIX_LEAD} `,
@@ -560,10 +543,6 @@ export function renderAccountSection(
   managedDataSetting.descEl.append(termsLink, " and ", privacyLink, ".");
 }
 
-/**
- * The latest sign-in result under the Account row. A plan-less account needs
- * no line: the row itself says it is signed in without a plan.
- */
 function renderConnectOutcome(descEl: HTMLElement, outcome: ConnectOutcome | null): void {
   if (!outcome || outcome.kind === "no-license") return;
   const text = outcome.kind === "error"

@@ -173,8 +173,6 @@ describe("mountStudioGraphNodeResizeFrame", () => {
       }
       expect(queryZone(nodeEl, "se").classList.contains("is-zone-se")).toBe(true);
 
-      // Corners take precedence over edges by construction: edge strips are
-      // carved back by the corner hit size so the zones never overlap.
       const eastEl = queryZone(nodeEl, "e");
       expect(eastEl.style.top).toBe(`${STUDIO_GRAPH_RESIZE_CORNER_HIT_PX}px`);
       expect(eastEl.style.bottom).toBe(`${STUDIO_GRAPH_RESIZE_CORNER_HIT_PX}px`);
@@ -182,7 +180,6 @@ describe("mountStudioGraphNodeResizeFrame", () => {
       expect(northEl.style.left).toBe(`${STUDIO_GRAPH_RESIZE_CORNER_HIT_PX}px`);
       expect(northEl.style.right).toBe(`${STUDIO_GRAPH_RESIZE_CORNER_HIT_PX}px`);
 
-      // Corners are mounted after edges so equal stacking resolves corner-first.
       const lastFour = zoneEls.slice(4).map((el) => el.dataset.resizeZone);
       expect(new Set(lastFour)).toEqual(new Set(["nw", "ne", "sw", "se"]));
     });
@@ -353,7 +350,6 @@ describe("mountStudioGraphNodeResizeFrame", () => {
   });
 
   describe("box semantics (terminal) across all eight zones under zoom", () => {
-    // zoom 2: pointer travel (40, 80) becomes canvas delta (20, 40).
     const cases: Array<{
       zone: string;
       patch: StudioGraphNodeResizePatch;
@@ -626,7 +622,6 @@ describe("mountStudioGraphNodeResizeFrame", () => {
 
       dragZone(nodeEl, "s", { to: { x: 0, y: 50 } });
 
-      // (200 + 50) / 200 = 1.25 → 16 × 1.25 = 20.
       expect(onNodeConfigValueChange).toHaveBeenNthCalledWith(
         1,
         node.id,
@@ -649,7 +644,6 @@ describe("mountStudioGraphNodeResizeFrame", () => {
     it("clamps bottom-drag fontSize scaling to the module bounds", () => {
       const { nodeEl, node, onNodeConfigValueChange } = mountTextFrame();
 
-      // Height factor (200 + 8000) / 200 = 41 → raw fontSize 656 clamps to 512.
       dragZone(nodeEl, "s", { to: { x: 0, y: 8000 } });
 
       expect(onNodeConfigValueChange).toHaveBeenNthCalledWith(
@@ -666,8 +660,6 @@ describe("mountStudioGraphNodeResizeFrame", () => {
 
       dragZone(nodeEl, "n", { to: { x: 0, y: -50 } });
 
-      // (200 + 50) / 200 = 1.25 → fontSize 20; predicted height 250 keeps the
-      // bottom edge anchored: y = 150 + (200 - 250) = 100.
       expect(onNodeResize).toHaveBeenNthCalledWith(
         1,
         node.id,
@@ -683,7 +675,6 @@ describe("mountStudioGraphNodeResizeFrame", () => {
 
       dragZone(nodeEl, "se", { to: { x: 150, y: 0 } });
 
-      // Dominant axis: width 300→450 = ×1.5 → fontSize 24, width 450.
       expect(onNodeResize).toHaveBeenNthCalledWith(
         1,
         node.id,
@@ -704,7 +695,6 @@ describe("mountStudioGraphNodeResizeFrame", () => {
     it("scales fontSize unclamped well past the old 48px ceiling on corner drags", () => {
       const { nodeEl, node, onNodeResize } = mountTextFrame();
 
-      // ×4 raw scale: fontSize 16 → 64 (no clamp now), width follows ×4.
       dragZone(nodeEl, "se", { to: { x: 900, y: 0 } });
 
       expect(onNodeResize).toHaveBeenNthCalledWith(
@@ -718,8 +708,6 @@ describe("mountStudioGraphNodeResizeFrame", () => {
     it("keeps width in lockstep with the clamped fontSize factor on corner drags", () => {
       const { nodeEl, node, onNodeResize } = mountTextFrame();
 
-      // ×41 raw scale clamps fontSize at 512 (×32) — lockstep width 9600 then
-      // clamps to the text width bound itself.
       dragZone(nodeEl, "se", { to: { x: 12000, y: 0 } });
 
       expect(onNodeResize).toHaveBeenNthCalledWith(
@@ -754,7 +742,6 @@ describe("mountStudioGraphNodeResizeFrame", () => {
 
       dragZone(nodeEl, "s", { to: { x: 0, y: 50 } });
 
-      // aspect 2:1 → +50px height ≈ +100px width.
       expect(onNodeResize).toHaveBeenNthCalledWith(
         1,
         node.id,
@@ -769,7 +756,6 @@ describe("mountStudioGraphNodeResizeFrame", () => {
 
       dragZone(nodeEl, "n", { to: { x: 0, y: -30 } });
 
-      // +30 height → +60 width → implied height 180 → y = 150 + (150 - 180).
       expect(onNodeResize).toHaveBeenNthCalledWith(
         1,
         node.id,
@@ -783,7 +769,6 @@ describe("mountStudioGraphNodeResizeFrame", () => {
 
       dragZone(nodeEl, "se", { to: { x: 10, y: 50 } });
 
-      // dx→+10 width vs dy→+100 width: the vertical conversion dominates.
       expect(onNodeResize).toHaveBeenNthCalledWith(
         1,
         node.id,
@@ -800,7 +785,6 @@ describe("mountStudioGraphNodeResizeFrame", () => {
         onNodeResize,
         readInitialSize: () => ({ width: 300, height: 150 }),
       });
-      // jsdom: offsetWidth/offsetHeight stay 0 — no aspect available.
 
       dragZone(nodeEl, "s", { to: { x: 0, y: 50 } });
 
@@ -844,8 +828,6 @@ describe("mountStudioGraphNodeResizeFrame", () => {
         { size: { height: 250 } },
         expect.anything()
       );
-      // Container reflow semantics: the card keeps a min-height floor so
-      // content can still overflow-grow past it.
       expect(nodeEl.style.minHeight).toBe("250px");
       expect(nodeEl.style.height).toBe("");
     });
@@ -863,13 +845,10 @@ describe("mountStudioGraphNodeResizeFrame", () => {
 
       dragZone(nodeEl, "e", { from: { x: 100, y: 100 }, to: { x: 140, y: 100 }, release: false });
 
-      // node at (200,150), initial 300x200, raw east delta +40 → the candidate
-      // rect moves ONLY the dragged (right) edge; the anchored edges stay put.
       expect(showResizeGuides).toHaveBeenCalledWith(
         { left: 200, right: 540, top: 150, bottom: 350 },
         { x: 1, y: 0 }
       );
-      // Guides do not change the pointer-derived width.
       expect(node.size?.width).toBe(340);
 
       window.dispatchEvent(
@@ -877,7 +856,6 @@ describe("mountStudioGraphNodeResizeFrame", () => {
       );
       expect(node.size?.width).toBe(340);
       expect(onCommittedResize).toHaveBeenCalledTimes(1);
-      // Release always clears the host's guide lines.
       expect(onResizeGuidesEnd).toHaveBeenCalled();
     });
 

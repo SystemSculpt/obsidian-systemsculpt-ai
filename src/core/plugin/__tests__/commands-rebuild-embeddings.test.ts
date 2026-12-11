@@ -44,7 +44,6 @@ async function settle(): Promise<void> {
   await new Promise<void>((resolve) => setTimeout(resolve, 0));
 }
 
-/** The command palette entry, run as Obsidian runs a check-callback command. */
 async function runCommand(app: App, plugin: any): Promise<void> {
   const manager = new CommandManager(plugin, app);
   (manager as any).registerEmbeddingsDatabaseCommands();
@@ -56,7 +55,6 @@ async function runCommand(app: App, plugin: any): Promise<void> {
   await settle();
 }
 
-/** The Rebuild button in Similar notes settings. */
 async function clickSettingsRebuild(app: App, plugin: any): Promise<void> {
   const container = document.createElement("div");
   await displayEmbeddingsTabContent(container, { app, plugin, invalidateSearchIndex: jest.fn() } as any);

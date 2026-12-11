@@ -21,7 +21,6 @@ function text(value: unknown, limit = 500): string {
   return typeof value === 'string' ? value.slice(0, limit) : '';
 }
 
-/** Source-owned snapshots always outrank an old run's cached outputs. */
 export function selectStudioCollectionData(config: Record<string, StudioJsonValue>, outputs: StudioNodeOutputMap): unknown {
   if (readCollectionField(config.value, 'source.schema') === 'studio.source.v1') return config.value;
   if (outputs.json === undefined) return config.value ?? { items: [] };
@@ -30,7 +29,6 @@ export function selectStudioCollectionData(config: Record<string, StudioJsonValu
   return savedAt !== null && (outputAt === null || outputAt < savedAt) ? config.value : outputs.json;
 }
 
-/** Checked time is transport health; observed time is the age of the actual evidence. */
 export function readStudioCollectionSource(data: unknown, config: Record<string, StudioJsonValue>, now = Date.now()): StudioCollectionSourceState {
   const raw = readCollectionField(data, 'source');
   const source = isRecord(raw) && raw.schema === 'studio.source.v1' ? raw : {};

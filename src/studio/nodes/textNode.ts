@@ -5,8 +5,6 @@ import {
 } from "../StudioNodeGeometry";
 import { getText } from "./shared";
 
-// New text starts empty (tldraw-style): creation drops straight into edit
-// mode and the renderer shows a faint "Text" placeholder until typed into.
 const DEFAULT_TEXT_VALUE = "";
 const DEFAULT_FONT_SIZE = 14;
 

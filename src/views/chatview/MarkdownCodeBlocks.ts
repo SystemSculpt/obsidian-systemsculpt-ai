@@ -22,11 +22,9 @@ function languageOf(pre: HTMLPreElement, code: HTMLElement): string {
   return pre.getAttribute("data-language") ?? "text";
 }
 
-/** A headerless fenced example is presentation, not a patch to apply to a file. */
 function fencedDiff(source: string): DiffResult | null {
   const patch = parseUnifiedDiff(source);
   if (patch) return patch;
-  // Keep incomplete or malformed unified patches as readable code while streaming.
   if (/^(?:@@|diff |--- |\+\+\+ )/mu.test(source)) return null;
   const stats = { additions: 0, deletions: 0 };
   const lines = source.replace(/\r?\n$/u, "").split(/\r?\n/u).map((line) => {
@@ -43,7 +41,6 @@ function fencedDiff(source: string): DiffResult | null {
   return stats.additions || stats.deletions ? { lines, stats, isTruncated: false } : null;
 }
 
-/** Also used when streaming restores a reader's disclosure state after a render. */
 export function setMarkdownCodeExpanded(pre: HTMLElement, expanded: boolean): void {
   pre.classList.toggle("is-code-expanded", expanded);
   const showAll = pre.querySelector<HTMLButtonElement>(".systemsculpt-agent-code-show-all");
@@ -54,7 +51,6 @@ export function setMarkdownCodeExpanded(pre: HTMLElement, expanded: boolean): vo
   });
 }
 
-/** Adds chat affordances without replacing Obsidian's rendered code or highlighting. */
 export function enhanceMarkdownCodeBlocks(
   parent: HTMLElement,
   options: MarkdownCodeBlockOptions,
@@ -77,7 +73,6 @@ export function enhanceMarkdownCodeBlocks(
 
     let copy = pre.querySelector<HTMLButtonElement>(".systemsculpt-agent-code-copy");
     if (!copy) {
-      // Retain the native copy-code-button so Obsidian themes still style it.
       copy = pre.querySelector<HTMLButtonElement>(".copy-code-button");
       if (copy) {
         copy.replaceChildren();
@@ -98,7 +93,6 @@ export function enhanceMarkdownCodeBlocks(
       setTooltip(copy, "Copy code");
       const copyButton = copy;
       copy.addEventListener("click", (event) => {
-        // Native handlers otherwise copy a second time and race our feedback.
         event.preventDefault();
         event.stopImmediatePropagation();
         const current = pre.querySelector<HTMLElement>(":scope > code");
@@ -121,7 +115,6 @@ export function enhanceMarkdownCodeBlocks(
         maxVisibleLines: Number.POSITIVE_INFINITY,
         showLineNumbers: false,
       }).render();
-      // The outer pre is the keyboard scroll surface for a fenced block.
       display.querySelector(".systemsculpt-diff-content")?.removeAttribute("tabindex");
       pre.addClass("is-fenced-diff");
       code.setAttribute("aria-hidden", "true");
@@ -156,7 +149,6 @@ export function enhanceMarkdownCodeBlocks(
       const content = pre.querySelector<HTMLElement>(":scope > .systemsculpt-agent-fenced-diff") ?? code;
       if (!content.id) content.id = `ss-code-content-${++codeContentSequence}`;
       showAll.setAttribute("aria-controls", content.id);
-      // An incomplete patch may have just become a rendered diff.
       pre.appendChild(showAll);
     }
   }

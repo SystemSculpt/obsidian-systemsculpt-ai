@@ -7,7 +7,6 @@ const DESCRIPTOR_KEYS = ['id', 'name', 'mimeType', 'byteLength', 'kind'];
 type AttachmentDescriptor = Pick<ChatAttachmentMetadata, 'id' | 'name' | 'mimeType' | 'byteLength' | 'kind'>;
 export type PersistedReadyAttachment = Readonly<AttachmentDescriptor & { contentRef: ChatAttachmentContentRef }>;
 
-/** Common descriptor fields; each persistence boundary declares its additional keys. */
 export function isChatAttachmentDescriptor(value: unknown, additionalKeys: readonly string[]): value is AttachmentDescriptor & Record<string, unknown> {
   return isRecord(value)
     && Object.keys(value).every(key => DESCRIPTOR_KEYS.includes(key) || additionalKeys.includes(key))

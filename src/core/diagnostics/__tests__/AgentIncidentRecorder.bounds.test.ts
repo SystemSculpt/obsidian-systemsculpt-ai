@@ -7,7 +7,6 @@ import {
 } from "../AgentIncidentRecorder";
 import * as schema from "../AgentIncidentSchema";
 
-// Exercise every existing eviction stage without changing production limits.
 jest.mock("../AgentIncidentSchema", () => ({ __esModule: true, ...jest.requireActual("../AgentIncidentSchema") }));
 jest.mock("../AgentIncidentCanonicalJson", () => {
   const actual = jest.requireActual<typeof import("../AgentIncidentCanonicalJson")>("../AgentIncidentCanonicalJson");
@@ -150,8 +149,6 @@ function expectedRetention(
       }),
     },
   };
-  // Set a ceiling exactly equal to this retention shape, including the digits
-  // of both maximum_report_bytes and report_bytes.
   for (;;) {
     expected = withExactSelfSize(expected);
     const bytes = expected.capture_quality.report_bytes;

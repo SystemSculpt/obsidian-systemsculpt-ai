@@ -1,7 +1,6 @@
 import type { App, TFile } from "obsidian";
 import { desktopHost, hasNodeRuntime } from "./desktopOnly";
 
-/** Local input bytes, read only for the requested range. The owner releases it. */
 export type FileSource = Readonly<{
   sizeBytes: number;
   readSlice(start: number, end: number): Promise<ArrayBuffer>;
@@ -46,8 +45,6 @@ export function createVaultFileSource(app: App, file: TFile): FileSource {
     return createLocalFileSource(adapter.getFullPath(path), sizeBytes, modifiedAt, assertUnchanged);
   }
 
-  // Ask the mobile vault resource handler for a byte range. If it ignores
-  // Range, consume its stream only as far as needed, never a whole-file buffer.
   const controller = new AbortController();
   const ownerWindow = window.activeWindow ?? window;
   let stream: ReadableStreamDefaultReader<Uint8Array> | undefined;
@@ -69,8 +66,6 @@ export function createVaultFileSource(app: App, file: TFile): FileSource {
       if (start === end) return new ArrayBuffer(0);
       if (stream && start < position) await closeStream();
       if (!stream) {
-        // Local vault resource, not an HTTP service: requestUrl buffers the whole
-        // response and cannot stream the host's local resource scheme.
         const response = await ownerWindow.fetch(app.vault.getResourcePath(file), {
           headers: { Range: `bytes=${start}-${end - 1}` },
           signal: controller.signal,
@@ -109,8 +104,6 @@ export function createVaultFileSource(app: App, file: TFile): FileSource {
         assertUnchanged();
         if (end === sizeBytes) {
           if (remainder?.byteLength) throw new Error("The selected vault file changed while it was being read.");
-          // A stale TFile size must not silently turn a grown recording into
-          // its old prefix. Verify EOF before accepting the final window.
           let tail = await reader.read();
           while (!tail.done && tail.value.byteLength === 0) tail = await reader.read();
           if (!tail.done) throw new Error("The selected vault file changed while it was being read.");
@@ -130,7 +123,6 @@ export function createVaultFileSource(app: App, file: TFile): FileSource {
   };
 }
 
-/** Uses the same positioned reads as Audio Processor, including mutation checks. */
 export function createLocalFileSource(
   absolutePath: string,
   sizeBytes: number,

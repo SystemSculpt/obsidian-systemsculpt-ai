@@ -42,23 +42,17 @@ export type AgentComposerSubmit = Readonly<{
 }>;
 
 export type AgentComposerOptions = Readonly<{
-  /** Return false when admission rejects the submission, keeping the draft. */
   onSubmit: (submission: AgentComposerSubmit) => void | false | Promise<void | false>;
   onStop: () => void | Promise<void>;
-  /** Opens the picker that pins vault files for every message. */
   onAttach: () => void | Promise<void>;
-  /** Pins one vault file for every message. */
   onVaultContextDrop?: (path: string) => void | Promise<void>;
   documentAttachmentProcessor?: ChatDocumentAttachmentProcessor;
   attachmentLimits?: ThinAgentInputLimits;
   onMic?: () => void | Promise<void>;
   onRemoveAttachment: (attachment: AgentComposerAttachment) => void | Promise<void>;
   onHeightChange?: () => void;
-  /** The vault, for the active-note chip, `@` mentions, the vault picker, and opening chips. */
   app?: App;
-  /** The chat note's path, so inserted links resolve the way Obsidian writes them. */
   sourcePath?: () => string;
-  /** Announces a short status through the view's polite live region. */
   announce?: (message: string) => void;
 }>;
 
@@ -67,7 +61,6 @@ const READ_ONLY_PLACEHOLDER = "Start a new chat to continue.";
 const RUNNING_PLACEHOLDER = "Queue a follow-up…";
 const PINNED_FILES_DESCRIPTION =
   "Pinned files are sent with every message.";
-/** Spec: the message box grows to 40% of the view, and never caps below six lines. */
 const INPUT_MAX_VIEW_FRACTION = 0.4;
 const INPUT_MIN_MAX_LINES = 6;
 
@@ -85,7 +78,6 @@ function createButton(
     icon,
     size: "icon",
     tone,
-    // Obsidian shows the aria-label as the tooltip; a title would double it.
     tooltip: false,
   });
   className.split(/\s+/).filter(Boolean).forEach((name) => button.addClass(name));
@@ -104,14 +96,8 @@ function isTextEntryTarget(target: Element): boolean {
   return Boolean(target.closest('input, textarea, select, [contenteditable="true"], [contenteditable=""]'));
 }
 
-/**
- * The agent workspace's message composer: one card with attachment chips, the
- * message box and its toolbar, plus a footer slot for the run line. It owns only
- * ephemeral input state; the conversation and run lifecycle stay outside.
- */
 export class AgentComposer extends Component {
   public readonly element: HTMLElement;
-  /** Mount point under the card for the chat's run line. */
   public readonly footerSlot: HTMLElement;
   private readonly card: HTMLElement;
   private readonly chipRow: HTMLElement;
@@ -142,7 +128,6 @@ export class AgentComposer extends Component {
   private attachmentLimits: ThinAgentInputLimits | undefined;
   private pinnedAttachments: readonly AgentComposerAttachment[] = [];
   private messageAttachments: ChatMessageAttachmentCollection;
-  /** Message attachments that came from the vault, by attachment id. */
   private readonly vaultAttachmentPaths = new Map<string, string>();
   private issues: readonly string[] = [];
   private chipsExpanded = false;
@@ -269,14 +254,12 @@ export class AgentComposer extends Component {
     });
     this.registerDomEvent(this.input, "keydown", (event) => this.handleInputKeydown(event));
     this.registerDomEvent(this.input, "click", () => this.mentions.update());
-    // The card draws the message box's focus (composer.css), not the textarea.
     this.registerDomEvent(this.input, "focus", () => {
       this.card.addClass("is-focused");
       this.resize();
     });
     this.registerDomEvent(this.input, "blur", () => {
       this.card.removeClass("is-focused");
-      // Pointer commits on options land before blur; anything else closes it.
       this.mentions.close();
     });
     this.registerDomEvent(this.addButton, "click", () => this.openAddMenu());
@@ -296,7 +279,6 @@ export class AgentComposer extends Component {
     this.registerDomEvent(this.input, "paste", (event) => {
       const files = this.filesFromTransfer(event.clipboardData);
       if (files.length === 0) return;
-      // Text stays text; files become chips.
       const text = event.clipboardData?.getData("text/plain") ?? "";
       if (!text) event.preventDefault();
       void this.ingestFiles(files);
@@ -335,7 +317,6 @@ export class AgentComposer extends Component {
 
   onunload(): void {
     this.closeMenu();
-    // Closing the chat stops document processing its draft started.
     this.attachmentGeneration += 1;
     this.messageAttachments.dispose();
   }
@@ -352,15 +333,9 @@ export class AgentComposer extends Component {
     if (options.focus) this.focus();
   }
 
-  /**
-   * Starts a fresh ephemeral message draft without changing selected vault
-   * context or run state. Replacing the owned collection also retires any
-   * attachment ingestion or retry still resolving for the previous draft.
-   */
   public resetDraft(): void {
     this.attachmentGeneration += 1;
     this.attachmentBusy = false;
-    // Work still settling for the old draft must not hold up the new one.
     this.attachmentQueue = Promise.resolve();
     this.messageAttachments.dispose();
     this.input.value = "";
@@ -377,7 +352,6 @@ export class AgentComposer extends Component {
     this.syncControls();
   }
 
-  /** Names the agent in the placeholder: "Ask Claude Code to work in your vault…". */
   public setAgentName(name: string): void {
     const next = name.trim() || DEFAULT_AGENT_NAME;
     if (next === this.agentName) return;
@@ -385,23 +359,17 @@ export class AgentComposer extends Component {
     this.syncControls();
   }
 
-  /**
-   * After the user denies an action and nothing else is pending, the box
-   * invites them to steer the agent instead, until the next send.
-   */
   public showSteeringPlaceholder(): void {
     this.steering = true;
     this.syncControls();
   }
 
-  /** Retire a prior turn's denial without changing the live draft or attachments. */
   public clearSteeringPlaceholder(): void {
     if (!this.steering) return;
     this.steering = false;
     this.syncControls();
   }
 
-  /** Earlier prompts in this chat, recalled with Up and Down in an empty box. */
   public setPromptHistory(messages: readonly ChatMessage[]): void {
     const prompts: string[] = [];
     for (const message of messages) {
@@ -466,11 +434,6 @@ export class AgentComposer extends Component {
     this.syncControls();
   }
 
-  /**
-   * Put a rejected submission back without destroying anything typed while the
-   * request was in flight. The older rejected text stays first, followed by the
-   * newer draft, matching their chronological intent.
-   */
   public restoreRejectedSubmission(submission: Pick<AgentComposerSubmit, "text" | "attachments">): void {
     const rejected = submission.text.trim();
     const current = this.input.value;
@@ -533,9 +496,6 @@ export class AgentComposer extends Component {
     open.createSpan({ cls: "systemsculpt-agent-attachment-label", text: attachment.label });
     const readOnly = Boolean(this.readOnlyMessage);
     open.disabled = readOnly;
-    // Attachment chips are replaced wholesale. Keeping their listeners on the
-    // component cleanup stack would retain every removed chip until the view
-    // closes.
     open.onclick = (event) => this.openChipMenu(event, open, [
       ...this.openItem(path),
       { title: "Unpin", icon: "pin-off", run: () => void this.options.onRemoveAttachment(attachment) },
@@ -613,7 +573,6 @@ export class AgentComposer extends Component {
       menu.addItem((item) => item.setTitle(entry.title).setIcon(entry.icon).onClick(() => {
         chosen = true;
         entry.run();
-        // The chip goes away (or the note opens); typing continues in the box.
         if (entry.title !== "Open") this.focus();
       }));
     }
@@ -627,10 +586,6 @@ export class AgentComposer extends Component {
     menu?.hide();
   }
 
-  /**
-   * Shows a menu and, when it is dismissed from the keyboard, returns focus to
-   * the control that opened it. Obsidian otherwise sends focus to the editor.
-   */
   private presentMenu(menu: Menu, anchor: HTMLElement, chosen: () => boolean, event?: MouseEvent): void {
     this.closeMenu();
     this.openMenu = menu;
@@ -658,7 +613,6 @@ export class AgentComposer extends Component {
   }
 
   private showMenu(menu: Menu, anchor: HTMLElement, event?: MouseEvent): void {
-    // Keyboard activation reports no pointer position; anchor to the control.
     if (event && event.detail > 0 && (event.clientX !== 0 || event.clientY !== 0)) {
       menu.showAtMouseEvent(event);
       return;
@@ -778,8 +732,6 @@ export class AgentComposer extends Component {
       && !this.messageAttachments.hasEntries()
       && !this.isVaultFileAttached(note!.path);
     const visible = offered && this.input.value.trim().length === 0;
-    // While the person types, the ghost fades but keeps its row, so the
-    // composer and the empty state above it don't jump on the first key.
     const reserved = offered && !visible;
     this.suggestionChip.toggleAttribute("hidden", !offered);
     this.suggestionChip.classList.toggle("is-reserved", reserved);
@@ -816,7 +768,6 @@ export class AgentComposer extends Component {
   }
 
   private scheduleChipLayout(): void {
-    // Wrapping needs at least two chips; nothing to measure otherwise.
     if (this.attachmentList.childElementCount < 2) {
       this.overflowChip.setAttribute("hidden", "");
       return;
@@ -828,7 +779,6 @@ export class AgentComposer extends Component {
     });
   }
 
-  /** Chips wrap to two rows; the rest fold behind "+N" until it is clicked. */
   private layoutChips(): void {
     const chips = Array.from(this.attachmentList.children) as HTMLElement[];
     for (const chip of chips) chip.removeAttribute("hidden");
@@ -848,10 +798,6 @@ export class AgentComposer extends Component {
     }
   }
 
-  /**
-   * Keeps the card and the run line clear of Obsidian's floating status bar
-   * when the chat sits at the window's bottom right.
-   */
   private observeHostClearance(): void {
     const view = getSurfaceOwnerWindow(this.element);
     const measure = () => {
@@ -866,7 +812,6 @@ export class AgentComposer extends Component {
     if (Observer) {
       const observer = new Observer(() => measure());
       observer.observe(this.element);
-      // The bar grows when a narrow window wraps its items, without any layout change.
       const bar = this.element.ownerDocument.querySelector<HTMLElement>(".status-bar");
       if (bar) observer.observe(bar);
       this.register(() => observer.disconnect());
@@ -903,7 +848,6 @@ export class AgentComposer extends Component {
   }
 
   private handleInputKeydown(event: KeyboardEvent): void {
-    // "Process" is what an IME reports for keys it is still composing.
     if (event.defaultPrevented || event.isComposing || event.key === "Process") return;
     const modified = event.altKey || event.ctrlKey || event.metaKey;
     if (this.mentions.isOpen()) {
@@ -911,7 +855,6 @@ export class AgentComposer extends Component {
         if (this.mentions.commitActive()) event.preventDefault();
         return;
       }
-      // The combobox owns arrows, Home/End, Escape, and Enter on a suggestion.
       if (["ArrowUp", "ArrowDown", "Home", "End", "Escape"].includes(event.key) && !modified) return;
       if (event.key === "Enter" && !event.shiftKey && !modified && this.mentions.commitActive()) {
         event.preventDefault();
@@ -922,7 +865,6 @@ export class AgentComposer extends Component {
     switch (event.key) {
       case "Enter": {
         if (event.shiftKey || event.altKey) return;
-        // Touch keyboards insert a newline; the Send button sends.
         if (!event.ctrlKey && !event.metaKey && this.prefersTouchInput()) return;
         event.preventDefault();
         if (event.repeat) return;
@@ -949,11 +891,6 @@ export class AgentComposer extends Component {
     }
   }
 
-  /**
-   * Steps through earlier prompts in an empty box, like a shell: Up from the
-   * start of the box goes back, Down from its end goes forward and finally
-   * returns to an empty draft.
-   */
   private recallPrompt(direction: -1 | 1): boolean {
     const value = this.input.value;
     const browsing = this.recallIndex !== null && value === this.promptHistory[this.recallIndex];
@@ -993,11 +930,6 @@ export class AgentComposer extends Component {
     this.syncControls();
   }
 
-  /**
-   * Typing a printable character while focus is in the conversation sends it
-   * to the message box; Escape returns there too. Cards, fields, and the rest
-   * of the chrome keep their own keys.
-   */
   private handleWorkspaceKeydown(event: KeyboardEvent): void {
     if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
     const target = event.target instanceof Element ? event.target : null;
@@ -1067,10 +999,6 @@ export class AgentComposer extends Component {
     }
   }
 
-  /**
-   * Grows from one line to 40% of the view (never less than six lines), then
-   * scrolls inside; shrinks back after send.
-   */
   private resize(): void {
     const previousHeight = this.input.style.height;
     const view = getSurfaceOwnerWindow(this.input);
@@ -1086,8 +1014,6 @@ export class AgentComposer extends Component {
     this.input.setCssStyles({ height: "auto" });
     const content = this.input.scrollHeight;
     if (content === 0) {
-      // Not laid out yet (a hidden or detached view): keep the natural one-line
-      // height and measure again once it shows.
       this.input.setCssStyles({ height: "" });
       return;
     }
@@ -1113,9 +1039,6 @@ export class AgentComposer extends Component {
     if (this.input.placeholder !== placeholder) this.input.placeholder = placeholder;
     this.input.setAttribute("aria-label", `Message ${this.agentName}`);
     this.input.disabled = this.historyEditing || readOnly;
-    // While running, Stop is always there; Send becomes Queue once there is something to queue.
-    // One filled action at a time: Stop while running with an empty box,
-    // otherwise Send (or Queue while running).
     const queueing = this.running;
     this.sendButton.toggleAttribute("hidden", queueing && !hasMessage);
     updateUiAction(this.sendButton, {
@@ -1146,11 +1069,6 @@ export class AgentComposer extends Component {
       collection.retry(id, this.input.value));
   }
 
-  /**
-   * Attachment work runs one operation at a time, in order: a second drop or
-   * mention while a file is still being read waits instead of being lost.
-   * Work queued for a draft that has since been reset is skipped.
-   */
   private runAttachmentOperation(
     label: string,
     run: (collection: ChatMessageAttachmentCollection) => Promise<ChatAttachmentIngestionResult>,
@@ -1232,7 +1150,6 @@ export class AgentComposer extends Component {
     if (this.readOnlyMessage || this.historyEditing) return;
     if (!this.transferHasAttachments(event.dataTransfer)) return;
     event.preventDefault();
-    // Keep Obsidian from treating a vault file drop as "open it in this pane".
     event.stopPropagation();
     if (entering) this.dragDepth += 1;
     if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";

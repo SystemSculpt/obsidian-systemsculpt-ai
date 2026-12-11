@@ -20,7 +20,6 @@ export class EmbeddingsPendingFilesModal extends StandardModal {
   private listContentEl: HTMLElement | null = null;
   private rowMeasureEl: HTMLElement | null = null;
   private renderedRows = new Map<number, HTMLElement>();
-  // Used only until the typography probe has layout (including detached test hosts).
   private rowHeight = 72;
   private listHeight = 0;
   private renderFrame: number | null = null;
@@ -75,7 +74,6 @@ export class EmbeddingsPendingFilesModal extends StandardModal {
       }
     });
 
-    // A noninteractive typography probe stays mounted while rows are recycled.
     this.rowMeasureEl = this.contentEl.createDiv({
       cls: "ss-pending-files__measure", attr: { "aria-hidden": "true" },
     });
@@ -199,13 +197,10 @@ export class EmbeddingsPendingFilesModal extends StandardModal {
 
   private updateListGeometry(): void {
     if (!this.listEl || !this.listContentEl) return;
-    // offsetHeight is in layout pixels, unaffected by the modal entrance transform.
     const height = this.rowMeasureEl?.offsetHeight || this.rowHeight;
     const count = this.filteredFiles.length;
     const viewport = this.getListHeight();
     const oldTop = this.listEl.scrollTop;
-    // Use the previous viewport when it shrinks; growth may already have clamped
-    // scrollTop to the new bottom before ResizeObserver is delivered.
     const bottomViewport = Math.max(this.listHeight, viewport);
     const atBottom = oldTop > 0 && oldTop >= count * this.rowHeight - bottomViewport - 1;
     const anchoredTop = atBottom ? Math.max(0, count * height - viewport) : oldTop / this.rowHeight * height;
@@ -222,12 +217,10 @@ export class EmbeddingsPendingFilesModal extends StandardModal {
     if (!this.listEl || !this.listContentEl) return;
     const count = this.filteredFiles.length;
 
-    // Keep one neighbor on each side for smooth scrolling; every result remains reachable.
     const start = Math.max(0, Math.min(count - 1, Math.floor(this.listEl.scrollTop / this.rowHeight) - 1));
     const end = Math.min(count, Math.ceil((this.listEl.scrollTop + this.getListHeight()) / this.rowHeight) + 1);
     const visible = new Set<number>();
     for (let index = start; index < end; index++) visible.add(index);
-    // Scrolling must not detach the focused action, even when it is off screen.
     const activeElement = this.modalEl.ownerDocument.activeElement;
     let focusedIndex: number | undefined;
     for (const [index, row] of this.renderedRows) {
@@ -303,7 +296,6 @@ export class EmbeddingsPendingFilesModal extends StandardModal {
 
   private focusFile(index: number): void {
     if (!this.listEl) return;
-    // Refresh before computing a destination, even if a resize callback is pending.
     this.updateListGeometry();
     const top = index * this.rowHeight;
     if (top < this.listEl.scrollTop) this.listEl.scrollTop = top;

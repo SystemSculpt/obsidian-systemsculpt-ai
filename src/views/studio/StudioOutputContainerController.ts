@@ -2,7 +2,6 @@ import { arrangeManagedOutputContainers, type StudioOutputNodeMeasure } from "..
 import type { StudioProjectV1 } from "../../studio/types";
 import { getStudioOwnerWindow } from "./StudioDomContext";
 
-/** Measures output cards and their producers. It cannot arrange the rest of the canvas. */
 export class StudioOutputContainerController {
   private observer: ResizeObserver | null = null;
   private owner: Window | null = null;
@@ -27,16 +26,10 @@ export class StudioOutputContainerController {
     this.dispose();
     this.owner = getStudioOwnerWindow(viewport);
     const Observer = (this.owner as Window & { ResizeObserver?: typeof ResizeObserver }).ResizeObserver;
-    // Arranged inside the observer callback, before the browser paints: a card
-    // that grew never shows a frame where its Outputs frame lags behind.
     if (Observer) this.observer = new Observer(() => this.arrange());
     this.sync();
   }
 
-  /**
-   * Watches the output cards and producers on the canvas now, e.g. after an
-   * in-place refresh added, replaced or removed one. Returns whether any is new.
-   */
   sync(): boolean {
     if (!this.owner) return false;
     const groups = this.host.getProject()?.graph.groups?.filter(group => group.outputForNodeId) || [];
@@ -69,7 +62,6 @@ export class StudioOutputContainerController {
 
   private arrange(): void {
     if (!this.owner) return;
-    // The view schedules again when the drag ends; nothing polls meanwhile.
     if (this.host.isDragging()) return;
     let moved: string[] = [];
     this.host.commit(project => {
@@ -78,7 +70,6 @@ export class StudioOutputContainerController {
     });
     const project = this.host.getProject();
     if (!project) return;
-    // A card that grew without moving (an image finished loading) still needs its frame and edges redrawn.
     const nodes = new Map(project.graph.nodes.map(node => [node.id, node]));
     for (const id of moved) {
       const element = this.host.getNodeElement(id), node = nodes.get(id);

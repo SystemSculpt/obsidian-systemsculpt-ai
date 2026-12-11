@@ -35,11 +35,6 @@ export interface UiRadioGroupHandle<T extends string = string> {
 
 let radioGroupInstance = 0;
 
-/**
- * Owns the complete radio-group interaction contract for pre-rendered buttons:
- * stable semantics, roving focus, keyboard selection, async pending state, and
- * rollback. Product surfaces keep only their domain-specific commit callback.
- */
 export function createUiRadioGroup<T extends string>(
   group: HTMLElement,
   bindings: readonly UiRadioBinding<T>[],

@@ -12,16 +12,7 @@ import {
   type StudioImageBoardSize,
 } from "./StudioImageBoardGeometry";
 
-/**
- * The image board is the edit state of one Studio image node: an ordered
- * stack of layers over (or instead of) the node's own image, plus an output
- * frame. It is DOM-free; StudioImageBoardRenderer turns it into pixels.
- *
- * Geometry is normalized to the node image, so 0..1 spans it and anything
- * outside hangs off it. Wherever no layer covers the output it is transparent.
- */
 
-/** A caption is fill text; on a picture every style carries its own contrast. */
 export type StudioImageBoardTextStyle = Exclude<StudioFillTextStyle, "plain">;
 export type StudioImageBoardTextAlign = StudioFillTextAlign;
 type StudioImageBoardShape = "rect" | "ellipse" | "arrow";
@@ -30,16 +21,13 @@ export type StudioImageBoardLensShape = "rect" | "ellipse";
 
 type StudioImageBoardLayerBase = StudioImageBoardBox & { id: string };
 
-/** The node's own image. Deleting it leaves a transparent background. */
 export type StudioImageBoardBaseLayer = StudioImageBoardLayerBase & { kind: "base" };
 
-/** An extra image stacked onto the board. */
 type StudioImageBoardImageLayer = StudioImageBoardLayerBase & {
   kind: "image";
   asset: StudioAssetRef;
 };
 
-/** Text always fills its box; lines break only where the author broke them. */
 export type StudioImageBoardTextLayer = StudioImageBoardLayerBase & {
   kind: "text";
   text: string;
@@ -52,7 +40,6 @@ export type StudioImageBoardShapeLayer = StudioImageBoardLayerBase & {
   kind: "shape";
   shape: StudioImageBoardShape;
   color: string;
-  /** Fraction of the node image's shorter side, so it survives a resolution change. */
   strokeWidth: number;
 };
 
@@ -61,17 +48,11 @@ type StudioImageBoardHighlightLayer = StudioImageBoardLayerBase & {
   color: string;
 };
 
-/** Hides everything beneath it. See StudioImageBoardRedaction for the guarantee. */
 export type StudioImageBoardRedactLayer = StudioImageBoardLayerBase & {
   kind: "redact";
   style: StudioImageBoardRedactStyle;
 };
 
-/**
- * A magnified piece of the picture. `source` is the area it enlarges, which
- * stays where it was marked; the layer's own box is the enlarged copy, which
- * goes anywhere. The painter joins the two with a beam.
- */
 export type StudioImageBoardMagnifyLayer = StudioImageBoardLayerBase & {
   kind: "magnify";
   source: StudioImageBoardFrame;
@@ -92,26 +73,14 @@ export type StudioImageBoardLayerKind = StudioImageBoardLayer["kind"];
 
 export type StudioImageBoard = {
   version: 2;
-  /** Paint order: first is the bottom. */
   layers: StudioImageBoardLayer[];
-  /** Output frame; null means exactly the node image. It may extend past the image. */
   crop: StudioImageBoardFrame | null;
-  /** Source the cached render below was made from. */
   sourceAssetPath: string;
   lastRenderedAsset: StudioAssetRef | null;
-  /**
-   * What the cached render is a picture of: the drawing key of the layers
-   * and crop it was made from. A render of anything else is not kept.
-   */
   lastRenderedOf: string;
   updatedAt: string;
 };
 
-/**
- * Persisted under the key the first editor used, with the same render-cache
- * field names, so a project opened by an older plugin still shows its baked
- * image.
- */
 export const STUDIO_IMAGE_BOARD_CONFIG_KEY = "captionBoard";
 const STUDIO_IMAGE_BOARD_BASE_LAYER_ID = "base";
 
@@ -121,7 +90,6 @@ const STUDIO_IMAGE_BOARD_DEFAULT_TEXT_COLOR = "#ffffff";
 export const STUDIO_IMAGE_BOARD_DEFAULT_STROKE_WIDTH = 0.008;
 const STUDIO_IMAGE_BOARD_DEFAULT_LENS_COLOR = "#ffe600";
 const STUDIO_IMAGE_BOARD_DEFAULT_ZOOM = 2;
-/** The zooms offered for a lens, gentlest first. */
 export const STUDIO_IMAGE_BOARD_ZOOM_STEPS: readonly number[] = [1.5, 2, 3, 4];
 
 const BOARD_VERSION = 2 as const;
@@ -135,9 +103,7 @@ const MAX_CROP_OFFSET = 8;
 const MIN_STROKE_WIDTH = 0.001;
 const MAX_STROKE_WIDTH = 0.06;
 const MAX_LAYERS = 200;
-/** Room left between a marked area and the lens that lands beside it, as a share of the lens's shorter side. */
 const LENS_GAP = 0.35;
-/** Where a new lens may land around its area: nearest first, straight up before anything else. */
 const LENS_SIDES: ReadonlyArray<readonly [number, number]> = [
   [0, -1],
   [1, 0],
@@ -186,7 +152,6 @@ function normalizeColor(value: unknown, fallback: string): string {
   return /^#([0-9a-f]{3}|[0-9a-f]{6})$/.test(candidate) ? candidate : fallback;
 }
 
-/** A project asset reference as saved by any version, or null when it is not a usable one. */
 export function normalizeStudioAssetRef(value: unknown): StudioAssetRef | null {
   const record = asRecord(value);
   if (!record) {
@@ -307,7 +272,6 @@ function normalizeLayer(value: unknown, fallbackId: string): StudioImageBoardLay
         style: readChoice(record.style, ["blur", "pixelate", "solid"], "blur"),
       };
     case "magnify": {
-      // With no area given, the lens enlarges its own middle.
       const inset = (1 - 1 / STUDIO_IMAGE_BOARD_DEFAULT_ZOOM) / 2;
       const source = normalizeBox(asRecord(record.source) ?? {}, {
         x: box.x + box.width * inset,
@@ -327,7 +291,6 @@ function normalizeLayer(value: unknown, fallbackId: string): StudioImageBoardLay
   }
 }
 
-/** Ids are unique and there is at most one base layer. */
 function normalizeLayers(values: unknown[]): StudioImageBoardLayer[] {
   const layers: StudioImageBoardLayer[] = [];
   const seen = new Set<string>();
@@ -346,7 +309,6 @@ export function createStudioImageBoardBaseLayer(): StudioImageBoardBaseLayer {
   return { ...STUDIO_IMAGE_BOARD_UNIT_FRAME, rotation: 0, id: STUDIO_IMAGE_BOARD_BASE_LAYER_ID, kind: "base" };
 }
 
-/** Builds one valid layer from a loose description; the id is assigned when absent. */
 export function createStudioImageBoardLayer(
   description: { kind: StudioImageBoardLayerKind } & Record<string, unknown>
 ): StudioImageBoardLayer {
@@ -357,7 +319,7 @@ export function createStudioImageBoardLayer(
   return layer;
 }
 
-/** @internal Unit-tested directly. */
+/** @internal */
 export function createEmptyStudioImageBoard(): StudioImageBoard {
   return {
     version: BOARD_VERSION,
@@ -382,10 +344,6 @@ function sortByLegacyZIndex(values: unknown[]): Record<string, unknown>[] {
     .map((entry) => entry.record);
 }
 
-/**
- * The first editor kept labels and annotations in separate lists and always
- * painted blurs, then outlines, then labels. That order becomes the stack.
- */
 function migrateLegacyBoard(record: Record<string, unknown>): StudioImageBoardLayer[] {
   const annotations = sortByLegacyZIndex(Array.isArray(record.annotations) ? record.annotations : []);
   const labels = sortByLegacyZIndex(Array.isArray(record.labels) ? record.labels : []);
@@ -400,7 +358,6 @@ function migrateLegacyBoard(record: Record<string, unknown>): StudioImageBoardLa
         ...annotation,
         kind: "shape",
         shape: readString(annotation.kind) === "highlight_circle" ? "ellipse" : "rect",
-        // Legacy strokes were absolute pixels on a roughly 1000px image.
         strokeWidth: Number.isFinite(stroke) ? stroke / 1000 : STUDIO_IMAGE_BOARD_DEFAULT_STROKE_WIDTH,
         rotation: 0,
       };
@@ -451,9 +408,6 @@ export function readStudioImageBoard(config: Record<string, StudioJsonValue>): S
   const current = Number(record.version) === BOARD_VERSION && Array.isArray(record.layers);
   const layers = current ? normalizeLayers(record.layers as unknown[]) : migrateLegacyBoard(record);
   const crop = normalizeCrop(record.crop);
-  // The saved render is kept only while it is a picture of exactly these
-  // layers and this crop. One left behind by an undo, by an edit made while
-  // it was being produced, or by an earlier editor is of something else.
   const renderedOf = readString(record.lastRenderedOf).trim();
   const rendered = renderedOf !== "" && renderedOf === studioImageBoardDrawingKey({ layers, crop })
     ? normalizeStudioAssetRef(record.lastRenderedAsset)
@@ -499,7 +453,6 @@ function serializeLayer(layer: StudioImageBoardLayer): StudioJsonValue {
 
 type StudioImageBoardDrawing = Pick<StudioImageBoard, "layers" | "crop">;
 
-/** The persisted form of what a board draws, re-validated so nothing malformed is ever saved. */
 function serializeDrawing(board: StudioImageBoardDrawing): { layers: StudioJsonValue[]; crop: StudioJsonValue } {
   return {
     layers: normalizeLayers(board.layers).map(serializeLayer),
@@ -507,7 +460,6 @@ function serializeDrawing(board: StudioImageBoardDrawing): { layers: StudioJsonV
   };
 }
 
-/** A 64-bit digest as hex: enough to tell two drawings apart, and no secret. */
 function digest(text: string): string {
   let low = 0xdeadbeef;
   let high = 0x41c6ce57;
@@ -521,20 +473,10 @@ function digest(text: string): string {
   return (high >>> 0).toString(16).padStart(8, "0") + (low >>> 0).toString(16).padStart(8, "0");
 }
 
-/**
- * Identifies what a board draws: its layers and crop, and nothing else. Two
- * boards with the same key flatten to the same picture from the same source.
- */
 export function studioImageBoardDrawingKey(board: StudioImageBoardDrawing): string {
   return digest(JSON.stringify(serializeDrawing(board)));
 }
 
-/**
- * `board` holding `asset` as the flattened picture of `drawn`, the board as
- * it was when the picture was made from the source at `sourceAssetPath`. If
- * `board` has moved on from `drawn`, the picture is not of it and is dropped
- * the next time the board is read.
- */
 export function studioImageBoardWithRender(
   board: StudioImageBoard,
   drawn: StudioImageBoardDrawing,
@@ -550,7 +492,6 @@ export function studioImageBoardWithRender(
   };
 }
 
-/** `board` with no cached render, as after any change to what it draws. */
 export function studioImageBoardWithoutRender(board: StudioImageBoard): StudioImageBoard {
   return {
     ...board,
@@ -561,7 +502,6 @@ export function studioImageBoardWithoutRender(board: StudioImageBoard): StudioIm
   };
 }
 
-/** The persisted form of `board`, re-validated so nothing malformed is ever saved. */
 export function serializeStudioImageBoard(board: StudioImageBoard): StudioJsonValue {
   const rendered = board.lastRenderedAsset && board.lastRenderedOf ? board.lastRenderedAsset : null;
   return {
@@ -596,10 +536,8 @@ export function studioImageBoardHasBase(board: StudioImageBoard): boolean {
   return board.layers.some((layer) => layer.kind === "base");
 }
 
-/** An arrow's head is what sets how thick its box is: this many stroke widths. */
 const ARROW_HEAD_PER_STROKE = 4.5;
 
-/** The thickness, in pixels of the base image, of the box of an arrow drawn with `strokeWidth`. */
 export function studioImageBoardArrowThicknessPx(strokeWidth: number, base: StudioImageBoardSize): number {
   return strokeWidth * Math.min(base.width, base.height) * ARROW_HEAD_PER_STROKE;
 }
@@ -621,20 +559,10 @@ function isPristineBase(layer: StudioImageBoardLayer): boolean {
 
 type StudioImageBoardLens = StudioImageBoardFrame & { source: StudioImageBoardFrame };
 
-/**
- * How many times larger a lens shows its area. A lens stretched to another
- * shape than its area is as strong as its tighter side allows, so that the
- * whole area is always in it.
- */
 export function studioImageBoardLensZoom(lens: StudioImageBoardLens): number {
   return Math.min(lens.width / lens.source.width, lens.height / lens.source.height);
 }
 
-/**
- * The part of the picture that fills a lens: its area, widened one way when
- * the lens was stretched to another shape, so the picture is never distorted
- * and nothing that was marked is left out.
- */
 export function studioImageBoardLensView(lens: StudioImageBoardLens): StudioImageBoardFrame {
   const zoom = studioImageBoardLensZoom(lens);
   const width = lens.width / zoom;
@@ -647,12 +575,6 @@ export function studioImageBoardLensView(lens: StudioImageBoardLens): StudioImag
   };
 }
 
-/**
- * A lens given a new size because its area or its zoom changed. Where the
- * lens lies wholly to one side of its area it keeps its distance from the
- * area and grows away from it, so it never creeps over what it enlarges;
- * otherwise it grows about its own middle.
- */
 function refitLens(
   lens: StudioImageBoardLens,
   area: StudioImageBoardFrame,
@@ -684,12 +606,10 @@ function refitLens(
   };
 }
 
-/** The lens resized to show its area exactly `zoom` times larger. */
 export function studioImageBoardLensAtZoom(lens: StudioImageBoardLens, zoom: number): StudioImageBoardFrame {
   return refitLens(lens, lens.source, lens.source.width * zoom, lens.source.height * zoom);
 }
 
-/** The lens resized to show `area` as large as it shows its present one, so adjusting what is marked never changes the zoom. */
 export function studioImageBoardLensForArea(
   lens: StudioImageBoardLens,
   area: StudioImageBoardFrame
@@ -702,11 +622,6 @@ export function studioImageBoardLensForArea(
   );
 }
 
-/**
- * `next`, a lens that has just changed size, moved back inside `within` if
- * growing pushed it out. A lens that was already hanging off before, as
- * `before`, was put there on purpose and is left where it is.
- */
 export function studioImageBoardKeepLensInside(
   before: StudioImageBoardBox,
   next: StudioImageBoardBox,
@@ -726,17 +641,11 @@ export function studioImageBoardKeepLensInside(
   return { ...next, x: next.x + move.x, y: next.y + move.y };
 }
 
-/**
- * Where the lens for a freshly marked `area` lands: beside the area, never
- * over it, on the nearest side where it fits inside `within`. It is the
- * default zoom, or the gentlest when that leaves it more room.
- */
 export function studioImageBoardLensOver(
   area: StudioImageBoardFrame,
   within: StudioImageBoardFrame,
   base: StudioImageBoardSize
 ): StudioImageBoardFrame {
-  // Pixels, so that "nearest" and "gap" mean the same across and down.
   const centerX = (area.x + area.width / 2) * base.width;
   const centerY = (area.y + area.height / 2) * base.height;
   const left = within.x * base.width;
@@ -775,12 +684,10 @@ export function studioImageBoardLensOver(
   };
 }
 
-/** Whether a layer paints anything; an empty text box does not. */
 export function studioImageBoardLayerIsVisible(layer: StudioImageBoardLayer): boolean {
   return layer.kind !== "text" || layer.text.trim().length > 0;
 }
 
-/** False only when rendering the board would reproduce the node image exactly. */
 export function studioImageBoardHasEdits(board: StudioImageBoard): boolean {
   if (board.crop) {
     return true;
@@ -789,10 +696,6 @@ export function studioImageBoardHasEdits(board: StudioImageBoard): boolean {
   return !(visible.length === 1 && isPristineBase(visible[0]));
 }
 
-/**
- * The cached render, unless it was made from a different source image. One
- * made from different layers or another crop never survives the read.
- */
 export function resolveStudioImageBoardRenderedAsset(
   config: Record<string, StudioJsonValue>,
   sourcePathHint: string

@@ -176,7 +176,6 @@ describe("Studio leaf visibility", () => {
   it("cancels hidden freshness timers and resumes with current age, not queued ticks", async () => {
     const f = await fixture();
     try {
-      // Let the independent layout-persistence debounce finish first.
       jest.advanceTimersByTime(500);
       const source = f.view.contentEl.querySelector<HTMLElement>("[data-source-status]")!;
       const paint = jest.spyOn(source, "setText");
@@ -242,7 +241,6 @@ describe("Studio leaf visibility", () => {
     const iframe = document.createElement("iframe");
     document.body.appendChild(iframe);
     const owner = iframe.contentWindow as Window & typeof globalThis;
-    // Obsidian installs these DOM helpers in every popout realm.
     for (const [source, target] of [[Element.prototype, owner.Element.prototype], [HTMLElement.prototype, owner.HTMLElement.prototype]]) {
       for (const key of Object.getOwnPropertyNames(source)) {
         if (!(key in target)) Object.defineProperty(target, key, Object.getOwnPropertyDescriptor(source, key)!);
@@ -295,7 +293,6 @@ describe("Studio leaf visibility", () => {
       expect(armed()).toBe(true);
       expect(root.querySelector(".ss-studio-port-pin.is-drop-target")).not.toBeNull();
 
-      // Its own leaf becoming active (the press that armed it) keeps it.
       f.emit("active-leaf-change", f.view.leaf);
       expect(armed()).toBe(true);
 

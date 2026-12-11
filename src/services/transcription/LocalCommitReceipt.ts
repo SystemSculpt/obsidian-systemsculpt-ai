@@ -5,12 +5,6 @@ import { sha256HexFromBytesPortable } from "../../utils/sha256";
 
 const UTF8 = new TextEncoder();
 
-/**
- * The durable output named by a managed receipt was removed or changed after
- * it was committed. Callers may safely preserve the user's version and begin
- * a fresh operation; transport and vault-read failures must continue to
- * propagate instead of being mistaken for an intentional local edit.
- */
 export class LocalCommitReceiptMismatchError extends Error {
   constructor(message: string) {
     super(message);

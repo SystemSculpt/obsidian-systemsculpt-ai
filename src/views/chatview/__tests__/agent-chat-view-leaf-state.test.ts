@@ -4,7 +4,6 @@ import { AgentChatView } from "../AgentChatView";
 
 function view() {
   const chat: AgentChatView = Object.create(AgentChatView.prototype);
-  // As Obsidian does, applying a view state calls back into the view's setState.
   const setViewState = jest.fn(async (viewState: { state: Record<string, unknown> }) => { await chat.setState(viewState.state); });
   Object.assign(chat, {
     leaf: { setViewState },
@@ -40,12 +39,10 @@ describe("AgentChatView leaf state", () => {
       { focus: false },
     );
 
-    // Obsidian echoing the pushed state back does not force another push.
     await setViewState.mock.results[1].value;
     chat["updateViewState"]();
     expect(setViewState).toHaveBeenCalledTimes(2);
 
-    // Obsidian restoring a different state makes the next push authoritative again.
     await chat.setState({ chatId: "chat-1" });
     chat["updateViewState"]();
     expect(setViewState).toHaveBeenCalledTimes(3);

@@ -38,8 +38,7 @@ const MIME_TYPES: Readonly<Record<string, string>> = Object.freeze({
   flac: "audio/flac",
 });
 
-// Both hosts upload slices; only the managed service's input limit applies.
-/** @internal Tests assert against this value. */
+/** @internal */
 export const DESKTOP_TRANSCRIPTION_MAX_FILE_SIZE = MAX_FILE_SIZE;
 const MOBILE_TRANSCRIPTION_MAX_FILE_SIZE = MAX_FILE_SIZE;
 
@@ -87,7 +86,6 @@ export interface TranscriptionContext {
   language?: string;
   logicalSource?: string;
   timestamped?: boolean;
-  /** Stable description of caller-owned local output semantics for crash deduplication. */
   recoveryVariant?: string;
   onProgress?: (progress: number, status: string) => void;
   signal?: AbortSignal;
@@ -113,13 +111,11 @@ export interface TranscriptionRequest {
   callerScope?: string;
   language?: string;
   logicalSource?: string;
-  /** Only recorder-owned captures may follow the recorder retention setting. */
   sourceOwnership?: "recorder-capture" | "user-file";
   targetEditor?: Editor | null;
   validateInsertionTarget?: TranscriptionInsertionValidator;
   timestamped?: boolean;
   resumeOperationId?: string;
-  /** Persist a replacement recovery ID before a completed-but-edited output is retried. */
   onOperationIdChange?: (operationId: string) => Promise<void> | void;
   signal?: AbortSignal;
   onProgress?: (event: TranscriptionProgressEvent) => void;
@@ -182,10 +178,6 @@ function createOperationId(ownerWindow: Window): string {
   return `transcription-${random}`.slice(0, 128);
 }
 
-/**
- * Runs one transcription and owns its remote-to-local commit boundary. UI,
- * notices, and chat delivery remain caller concerns.
- */
 export class TranscriptionCoordinator {
   private readonly postProcessing: PostProcessingService;
   private managedAdapter: ManagedTranscriptionAdapter | null;
@@ -755,9 +747,6 @@ export class TranscriptionCoordinator {
     throwIfAborted(signal);
     report("saving", 98, "Saving transcript…");
     await this.writePlannedTranscriptionOutput(planned, signal);
-    // The vault write is an irreversible local side effect. Once it returns,
-    // cancellation only means "stop waiting"; always close the recovery
-    // transaction so a real adapter cannot strand a committed output.
     await this.adapter().completeLocalCommit(remote.operationId);
     return {
       finalText,
@@ -827,7 +816,6 @@ export class TranscriptionCoordinator {
     const basename = timestamped ? file.basename : toSafeVaultFileName(file.basename, {
       replacement: "-", fallback: "Audio transcript",
     });
-    // Keep pre-existing local commits recoverable after the naming change.
     const legacyBasename = timestamped ? file.basename : `${file.basename} - transcript`;
     const matchesBasename = (name: string, base: string): boolean => name === base || (
       name.startsWith(`${base} (`) && /^\([1-9]\d*\)$/u.test(name.slice(base.length + 1))
@@ -837,10 +825,6 @@ export class TranscriptionCoordinator {
         matchesBasename(name, legacyBasename) || name.startsWith(`${legacyBasename} - `)
       )
     );
-    // Recovery markers are useful metadata for the rich transcript format, but
-    // the clean-output contract must remain literal: only the processed text is
-    // written to the note. Clean Markdown and SRT recover by exact content
-    // matching instead.
     const marker = timestamped || cleanOutput
       ? null
       : `<!-- systemsculpt-transcription:${operationId} -->`;
@@ -853,9 +837,6 @@ export class TranscriptionCoordinator {
         marker,
         signal,
       )
-      // A fresh operation cannot claim an existing user note/subtitle merely
-      // because its text matches. Only explicit or adapter-adopted recovery may
-      // use this compatibility fallback when no local receipt was returned.
       : recoverExactOutput ? await this.findExactCommittedOutput(
         folderPath,
         ownsName,

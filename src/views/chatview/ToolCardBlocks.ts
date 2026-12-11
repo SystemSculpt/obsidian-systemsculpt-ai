@@ -2,20 +2,13 @@ import { setIcon, TFile, TFolder, type App } from "obsidian";
 import { createUiAction } from "../../core/ui/surface";
 import { openExternalUrl } from "../../utils/externalUrl";
 
-/**
- * The building blocks every tool card body is made of, so a read, a command, a
- * web search, a generated image and an unknown tool share one look: fields,
- * vault links, sources, a terminal, text, media thumbnails and one calm notice.
- */
 
 type RecordValue = Record<string, unknown>;
 
 export type ToolCardField = Readonly<{
   label: string;
   value: string;
-  /** Vault-relative path: the value opens the file. */
   path?: string;
-  /** http(s) address: the value opens in the browser. */
   url?: string;
   mono?: boolean;
 }>;
@@ -40,7 +33,6 @@ function record(value: unknown): RecordValue {
   return value && typeof value === "object" && !Array.isArray(value) ? value as RecordValue : {};
 }
 
-/** The card body; every block below goes inside it with one rhythm. */
 export function createToolCard(parent: HTMLElement, kind: string): HTMLElement {
   return parent.createDiv({ cls: "ss-tool-card", attr: { "data-card": kind } });
 }
@@ -62,7 +54,6 @@ function vaultLink(app: App, parent: HTMLElement, path: string, text = path): HT
   return link;
 }
 
-/** A vault folder, shown where it lives in the file explorer. */
 export function folderLink(app: App, parent: HTMLElement, path: string, text = path): HTMLElement {
   const folder = app.vault.getAbstractFileByPath(path);
   if (!(folder instanceof TFolder)) return parent.createSpan({ cls: "ss-tool-path", text });
@@ -97,7 +88,6 @@ function externalLink(parent: HTMLElement, url: string, text = url): HTMLAnchorE
   return link;
 }
 
-/** Label and value pairs: what the tool was asked, in words. */
 export function renderFields(app: App, card: HTMLElement, fields: readonly ToolCardField[]): void {
   if (!fields.length) return;
   const list = card.createEl("dl", { cls: "ss-tool-fields" });
@@ -112,7 +102,6 @@ export function renderFields(app: App, card: HTMLElement, fields: readonly ToolC
   }
 }
 
-/** Vault files and folders, one per row, each opening in the vault. */
 export function renderPathList(
   app: App,
   card: HTMLElement,
@@ -137,7 +126,6 @@ export function renderPathList(
   }
 }
 
-/** Web sources: the page title as the link, its site beside it. */
 export function renderLinks(card: HTMLElement, links: readonly ToolCardLink[]): void {
   if (!links.length) return;
   const list = card.createEl("ul", { cls: "ss-tool-links" });
@@ -152,7 +140,6 @@ function hostOf(url: string): string {
   try { return new URL(url).host.replace(/^www\./u, ""); } catch { return url; }
 }
 
-/** A command and the end of its output, the way a terminal shows it. */
 export function renderTerminal(card: HTMLElement, options: Readonly<{ command?: string; output?: string; tailLines?: number }>): void {
   const output = options.output?.replace(/\s+$/u, "") ?? "";
   if (!options.command && !output) return;
@@ -175,7 +162,6 @@ export function renderTerminal(card: HTMLElement, options: Readonly<{ command?: 
   }
 }
 
-/** Prose a tool returned (a subagent's answer, an MCP result), in the reading font. */
 export function renderText(card: HTMLElement, text: string, lineLimit = 8): void {
   const content = text.trim();
   if (!content) return;
@@ -190,7 +176,6 @@ export function renderText(card: HTMLElement, text: string, lineLimit = 8): void
   }
 }
 
-/** One calm line for errors, gates and partial results: an icon, plain words and at most one action. */
 export function renderNotice(card: HTMLElement, notice: ToolCardNotice): HTMLElement {
   const line = card.createDiv({ cls: `ss-tool-notice is-${notice.tone}`, attr: { "data-testid": "chat.tool.notice" } });
   if (notice.tone === "danger") line.setAttribute("role", "alert");
@@ -204,10 +189,6 @@ export function renderNotice(card: HTMLElement, notice: ToolCardNotice): HTMLEle
   return line;
 }
 
-/**
- * A media file's name as people read it: chat names generated files by time
- * and prompt words, so the time stamp and extension drop off.
- */
 export function mediaDisplayName(path: string, label?: string): string {
   if (label?.trim()) return label.trim();
   const file = path.split("/").pop() ?? path;
@@ -217,29 +198,22 @@ export function mediaDisplayName(path: string, label?: string): string {
 
 const TURN_MEDIA_ITEM = ":scope > .systemsculpt-agent-turn-media [data-media-path]";
 
-/**
- * Media the reply already shows full size is not shown again in its tool card:
- * the card keeps the file link instead of a second picture. Runs when the
- * reply's media renders and when a card renders into its turn.
- */
 export function syncToolMediaWithReply(turnBody: Element | null): void {
   if (!turnBody) return;
   const below = new Set(Array.from(turnBody.querySelectorAll(TURN_MEDIA_ITEM), item => item.getAttribute("data-media-path")));
   try {
     const shown: unknown = JSON.parse(turnBody.getAttribute("data-reply-media") ?? "[]");
     if (Array.isArray(shown)) for (const path of shown) if (typeof path === "string") below.add(path);
-  } catch { /* An unreadable list hides nothing. */ }
+  } catch { /* empty */ }
   for (const media of Array.from(turnBody.querySelectorAll<HTMLElement>(".ss-tool-media"))) {
     const paths = Array.from(media.querySelectorAll("[data-media-path]"), tile => tile.getAttribute("data-media-path"));
     media.classList.toggle("is-shown-in-reply", paths.length > 0 && paths.every(path => below.has(path)));
   }
 }
 
-/** Thumbnails of generated or viewed media; each opens its vault file. */
 export function renderMedia(app: App, card: HTMLElement, media: readonly ToolCardMedia[]): void {
   if (!media.length) return;
   const strip = card.createDiv({ cls: "ss-tool-media", attr: { "data-testid": "chat.tool.media" } });
-  // Shown instead of the thumbnails when the reply below already shows the same files.
   const files = card.createEl("dl", { cls: "ss-tool-fields ss-tool-media-files" }).createDiv({ cls: "ss-tool-field" });
   files.createEl("dt", { text: "Saved" });
   const links = files.createEl("dd");
@@ -261,7 +235,6 @@ export function renderMedia(app: App, card: HTMLElement, media: readonly ToolCar
     });
     const source = app.vault.getResourcePath(file);
     if (item.kind === "video") {
-      // The first frame stands in for a poster; the video plays in the vault, not inside a tool card.
       tile.createEl("video", { attr: { src: `${source}#t=0.1`, preload: "metadata", muted: "", playsinline: "", tabindex: "-1", "aria-hidden": "true" } });
       const play = tile.createSpan({ cls: "ss-tool-media-play", attr: { "aria-hidden": "true" } });
       setIcon(play, "play");
@@ -272,7 +245,6 @@ export function renderMedia(app: App, card: HTMLElement, media: readonly ToolCar
   }
 }
 
-/** Raw request and result for whoever needs them; never the first thing a card shows. */
 export function renderRawDetails(card: HTMLElement, payload: () => unknown): void {
   const raw = card.createEl("details", { cls: "systemsculpt-agent-tool-raw" });
   const summary = raw.createEl("summary", { attr: { "data-testid": "chat.tool.raw" } });
@@ -285,7 +257,6 @@ export function renderRawDetails(card: HTMLElement, payload: () => unknown): voi
   });
 }
 
-/** The text inside a tool result as each agent saves it: a string, content blocks or content items. */
 export function toolOutputText(output: unknown, depth = 0): string {
   if (depth > 3 || output == null) return "";
   if (typeof output === "string") return output;
@@ -316,7 +287,6 @@ const KEY_LABELS: Readonly<Record<string, string>> = {
   cwd: "Folder",
 };
 
-/** "file_path" → "File", "maxResults" → "Max results". */
 function humanizeKey(key: string): string {
   if (KEY_LABELS[key]) return KEY_LABELS[key];
   const words = key.replace(/([a-z\d])([A-Z])/gu, "$1 $2").replace(/[_-]+/gu, " ").trim().toLowerCase();
@@ -340,7 +310,6 @@ function shortValue(value: unknown): { value: string; mono: boolean } | null {
   return { value: json.length > 160 ? `${json.slice(0, 159)}…` : json, mono: true };
 }
 
-/** A tool we have no card for still reads as words: its input as labelled fields, never an apology. */
 export function inputFields(input: unknown, options: Readonly<{ skip?: readonly string[]; limit?: number }> = {}): ToolCardField[] {
   const skip = new Set(["type", "id", "status", ...(options.skip ?? [])]);
   const fields: ToolCardField[] = [];

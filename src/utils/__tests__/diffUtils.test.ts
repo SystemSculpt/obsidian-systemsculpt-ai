@@ -100,7 +100,6 @@ describe("diffUtils", () => {
 
       const result = generateDiff(oldContent, newContent, 2);
 
-      // Should include context lines around the change
       expect(result.lines.some(l => l.content === "changed")).toBe(true);
     });
 
@@ -110,7 +109,6 @@ describe("diffUtils", () => {
 
       const result = generateDiff(oldContent, newContent, 2);
 
-      // Should indicate truncation happened
       expect(result.isTruncated).toBe(true);
     });
 
@@ -161,15 +159,12 @@ describe("diffUtils", () => {
 
       const result = generateDiff(oldContent, newContent);
 
-      // Should have some additions and deletions
       expect(result.stats.additions).toBeGreaterThan(0);
       expect(result.stats.deletions).toBeGreaterThan(0);
     });
   });
 
   describe("generateDiff at scale", () => {
-    // The full-matrix LCS diff generateDiff used before prefix/suffix
-    // trimming. It is the reference for small inputs only.
     function legacyGenerateDiff(oldContent: string, newContent: string, contextLines: number): DiffResult {
       const split = (content: string) => {
         if (!content) return [];
@@ -249,7 +244,6 @@ describe("diffUtils", () => {
       expect(result.stats.deletions).toBe(result.lines.filter((line) => line.type === "removed").length);
     }
 
-    /** Minimal line edits (insertions plus deletions), from a two-row LCS. */
     function minimalEdits(oldLines: readonly string[], newLines: readonly string[]): number {
       let previous = new Uint32Array(newLines.length + 1);
       let current = new Uint32Array(newLines.length + 1);
@@ -304,7 +298,6 @@ describe("diffUtils", () => {
     });
 
     it("diffs a small edit in a 20,000-line note without a full matrix", () => {
-      // The full matrix here would be 400 million cells.
       const oldLines = Array.from({ length: 20_000 }, (_, index) => `Line ${index}`);
       const newLines = [...oldLines];
       newLines[10_000] = "Edited line";

@@ -1,5 +1,3 @@
-/** Audio Processor modal: Audio and YouTube sources, YouTube link and output
- * presets. The audio picker is components/audio-source-picker.css. */
 
 .ss-audio-processor {
   display: flex;

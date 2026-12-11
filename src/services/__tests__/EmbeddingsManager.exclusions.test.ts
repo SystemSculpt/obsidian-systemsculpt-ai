@@ -176,7 +176,6 @@ describe("EmbeddingsManager exclusions", () => {
           ignoreChatHistory: true,
           respectObsidianExclusions: true,
         },
-        // Current configured saved chats directory differs from where older notes live.
         savedChatsDirectory: "SystemSculpt/Saved Chats",
       },
     });
@@ -202,7 +201,6 @@ describe("EmbeddingsManager exclusions", () => {
           ignoreChatHistory: true,
           respectObsidianExclusions: true,
         },
-        // User may have moved chat transcripts under another SystemSculpt-related folder.
         savedChatsDirectory: "SystemSculpt/Saved Chats",
       },
     });
@@ -346,7 +344,6 @@ describe("EmbeddingsManager exclusions", () => {
 
       const engine = new SystemSculptSearchEngine(app as any, toolPlugin);
       toolPlugin.getSearchEngine = () => engine;
-      // Agent vault tools: find by name and search by content, sharing the modal index.
       const tools = new SearchOperations(app as any, ["/"], toolPlugin);
       const name = includedPath.split("/").pop()!.replace(/\.[^.]+$/, "");
       const found = (await tools.findFiles({ patterns: [name] }) as { results: Array<{ path: string }> })
@@ -358,7 +355,6 @@ describe("EmbeddingsManager exclusions", () => {
       expect(searched).toContain(includedPath);
       expect(searched).not.toContain(excludedPath);
 
-      // Search modal engine.
       try {
         const hits = (await engine.search("shared keyword", { mode: "lexical", limit: 10 })).results.map((hit) => hit.path);
         const eligible = (engine as any).getEligibleFiles().map((file: TFile) => file.path);

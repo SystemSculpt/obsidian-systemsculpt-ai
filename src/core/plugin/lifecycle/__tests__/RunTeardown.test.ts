@@ -3,7 +3,6 @@ import { registerRunTeardown } from "../RunTeardown";
 
 const children = (owner: Component): unknown[] => (owner as unknown as { children: unknown[] }).children;
 
-/** Obsidian's removeChild unloads the child; the shared mock only drops it. */
 class UnloadingOwner extends Component {
   removeChild<T extends Component>(child: T): T {
     super.removeChild(child);

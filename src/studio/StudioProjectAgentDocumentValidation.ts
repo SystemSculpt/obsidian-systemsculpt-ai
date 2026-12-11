@@ -75,8 +75,6 @@ const SHAPE_KINDS = new Set([
 const SHAPE_SIZE_FIELDS = new Set(["width", "height"]);
 const ARROW_FIELDS = new Set(["id", "fromShapeId", "toShapeId", "label"]);
 const ARROW_REQUIRED_FIELDS = ["id", "fromShapeId", "toShapeId"] as const;
-// Mirrors src/studio/StudioShapes.ts. Duplicated on purpose: this module keeps
-// zero schema imports so every entry point can validate before normalizing.
 const SHAPE_MIN_SIZE = 48;
 const SHAPE_MAX_SIZE = 4000;
 const PERMISSIONS_FIELDS = new Set(["policyVersion", "policyPath"]);
@@ -311,16 +309,6 @@ function assertStrictProjectEnvelope(document: Record<string, unknown>): void {
   }
 }
 
-/**
- * Rejects raw agent-authored structure that the compatibility parser would
- * otherwise normalize away. A successful edit must describe the same canvas
- * Studio will display, rather than silently moving nodes or dropping graph
- * data after a filesystem editor reports success.
- *
- * This module intentionally has no schema or persistence imports so the same
- * boundary can be used by ChatView file tools, direct filesystem reload, and
- * linting before any compatibility normalization occurs.
- */
 export function assertValidStudioProjectAgentDocumentStructure(document: unknown): void {
   if (!isRecord(document)) {
     throw new Error("The Studio project root must be a JSON object.");
@@ -402,15 +390,9 @@ export function assertValidStudioProjectAgentDocumentStructure(document: unknown
     if (entryNodeIds.has(rawNodeId)) {
       throw new Error(`graph.entryNodeIds contains duplicate node ID "${rawNodeId}".`);
     }
-    // Entry IDs referencing missing nodes are tolerated: entryNodeIds is
-    // derived data that Studio recomputes and parse drops stale references,
-    // so an edit that deletes a node without touching this list must not
-    // make the document unopenable.
     entryNodeIds.add(rawNodeId);
   });
 
-  // The diagram is validated first because a group may frame shapes, and its
-  // members have to resolve against a shape list that is already known good.
   const shapeIds = assertStrictDiagram(document, nodeIds);
 
   const groupIds = new Set<string>();
@@ -455,8 +437,6 @@ export function assertValidStudioProjectAgentDocumentStructure(document: unknown
       throw new Error(`${groupLabel}.shapeIds must be an array.`);
     }
     const groupShapeIds = Array.isArray(group.shapeIds) ? group.shapeIds : [];
-    // A group frames nodes, shapes, or both, so only an entirely empty one is
-    // invalid.
     if (group.nodeIds.length === 0 && groupShapeIds.length === 0) {
       throw new Error(`${groupLabel} must contain at least one node or shape.`);
     }
@@ -666,13 +646,10 @@ function assertLayoutAndParents(container: Record<string, unknown>, nodes: unkno
 }
 
 function assertStrictProjectV2(document: Record<string, unknown>): void {
-  // Former 6.10 merge state: still accepted so those files open and edit, then
-  // dropped by the next save. Studio never writes it.
   if (hasOwn(document, "document")) {
     const basis = assertClosedObject(document.document, new Set(["engine", "state", "heads"]), ["engine", "state", "heads"], "document");
     if (basis.engine !== "automerge" || typeof basis.state !== "string" || !basis.state || !Array.isArray(basis.heads) || !basis.heads.every(head => typeof head === "string" && /^[a-f0-9]{64}$/.test(head))) throw new Error("Invalid Studio merge state.");
   }
-  // Studio's merge record for other devices. Its content is read defensively and never blocks a file.
   if (hasOwn(document, "merge") && !isRecord(document.merge)) throw new Error("merge must be an object when present.");
   assertOnlyFields(document, ROOT_V2_FIELDS, "Studio project root");
   assertRequiredFields(document, ROOT_V2_REQUIRED_FIELDS, "Studio project root");
@@ -914,12 +891,6 @@ function documentIdentity(document: Record<string, unknown>): unknown {
   return document.schema === PROJECT_SCHEMA_V2 ? document.id : document.projectId;
 }
 
-/**
- * Generated and identity-bearing fields are plugin-owned. An ordinary file
- * edit may change the project name and canvas, but cannot silently replace
- * the document contract or detach it from its existing history. The schema
- * may only move forward: v1 documents may be rewritten as v2, never back.
- */
 export function assertStableStudioProjectAgentDocumentFieldsUnchanged(
   document: unknown,
   previousDocument: unknown,

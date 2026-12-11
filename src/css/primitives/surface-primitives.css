@@ -1,4 +1,3 @@
-/** Semantic actions, search, and presentation states shared by every surface. */
 
 .ss-surface .ss-button--icon {
   width: var(--ss-control-height);

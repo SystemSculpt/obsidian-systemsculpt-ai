@@ -245,8 +245,6 @@ describe("SemanticWorkQueue", () => {
     expect(recorded.size).toBe(200);
     expect(queue.failureCount).toBe(200);
 
-    // Every claim was durable before the batch resolved, so a crash here
-    // restores the same pending and failed work.
     const restarted = new SemanticWorkQueue(durableStore(state), 350);
     await restarted.restore();
     expect(restarted.size).toBe(500);

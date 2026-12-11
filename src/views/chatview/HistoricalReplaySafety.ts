@@ -106,10 +106,6 @@ export function historicalResubmitConsequences(
       index += 1;
       continue;
     }
-    // The renderer presents consecutive assistant protocol records as one
-    // response. Keep edit/resubmit consequences in those same user-visible
-    // units instead of counting reasoning, tool, and answer records
-    // separately.
     do { index += 1; }
     while (index < laterMessages.length && laterMessages[index].role === "assistant");
   }

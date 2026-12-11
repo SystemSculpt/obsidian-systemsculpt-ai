@@ -9,11 +9,9 @@ import {
 import { ChatMessage, MessagePart, ToolCall } from "../../../../types";
 import { parseYaml } from "obsidian";
 
-// Mock obsidian's parseYaml
 jest.mock("obsidian", () => ({
   ...jest.requireActual("obsidian"),
   parseYaml: jest.fn((content: string) => {
-    // Simple YAML parser for tests
     const result: Record<string, any> = {};
     const lines = content.split("\n");
     for (const line of lines) {
@@ -21,7 +19,6 @@ jest.mock("obsidian", () => ({
       if (match) {
         const [, key, value] = match;
         if ((value.startsWith("[") && !value.startsWith("[[")) || value.startsWith("{")) {
-          // JSON-backed arrays and objects emitted by the focused test helper.
           result[key] = JSON.parse(value.replace(/'/g, '"'));
         } else if (value === "null" || value === "") {
           result[key] = null;
@@ -135,7 +132,6 @@ describe("ChatMarkdownSerializer", () => {
       const result = ChatMarkdownSerializer.serializeMessages(messages);
 
       expect(result).toContain("<!-- TOOL-CALLS");
-      // Tool calls are stored as compact JSON on one line.
       expect(result).toContain(
         '<!-- TOOL-CALLS\n[{"id":"call-1","messageId":"asst-1","request":{"id":"call-1","type":"function","function":{"name":"search","arguments":"{\\"query\\":\\"test\\"}"}},"state":"completed","timestamp":1}]\n-->',
       );
@@ -909,7 +905,6 @@ Using tools...
 
       const result = ChatMarkdownSerializer.parseMarkdown(content);
 
-      // Empty messages may or may not be included depending on implementation
       expect(result).not.toBeNull();
     });
 
@@ -1087,7 +1082,6 @@ Using tools...
           expect(parsed?.messages[0]).toMatchObject({
             role: "assistant", message_id: "assistant-1", content,
           });
-          // The stored content stands once, where the note first shows it.
           expect(parsed?.messages[0].messageParts?.map((part) => part.type)).toEqual(order);
           expect(parsed?.messages[0].messageParts?.find((part) => part.type === "content")?.data).toEqual(order && content);
           if (body !== multipart) {
@@ -1253,7 +1247,6 @@ Valid message
       ["BOM plus LF", "\n", true],
       ["BOM plus CRLF", "\r\n", true],
     ])("fails closed on corrupt framed attachment metadata with %s framing", (_label, newline, bom) => {
-      // Explicit legacy bytes: new writers no longer frame message content.
       const payload = btoa(JSON.stringify({ version: 1, kind: "content", content: [
         { type: "text", text: "Quoted <!-- SYSTEMSCULPT-MESSAGE-END --> marker" },
         { type: "image_url", image_url: { url: "data:image/png;base64,YWJj" } },
@@ -1395,10 +1388,8 @@ Valid message
 
         expect(serialized).not.toContain("payload-format=");
         expect(serialized.match(/<!-- SYSTEMSCULPT-MESSAGE-END -->/g)).toHaveLength(4);
-        // Plain answers stay readable and searchable in the note.
         expect(serialized).toContain(`\nUser quoted ${sentinel}\n`);
         expect(serialized).toContain(`\nAssistant quoted ${sentinel}\n`);
-        // Neither hidden comment can be closed early by the quoted text.
         for (const block of serialized.match(/<!-- (?:REASONING|TOOL-CALLS)\n[\s\S]*?\n-->/g) ?? []) {
           expect(block.slice(4, -3)).not.toMatch(/--!?>/u);
         }
@@ -1450,7 +1441,6 @@ Valid message
     });
 
     it("round-trips generated histories exactly without making marker-containing replies opaque", () => {
-      // Deterministic xorshift so a failure reproduces from this seed.
       let seed = 0x363;
       const random = () => {
         seed ^= seed << 13;
@@ -1475,8 +1465,6 @@ Valid message
         for (let index = 0; index < length; index += 1) {
           value += random() < 0.04 ? pick(markerAtoms) : pick(atoms);
         }
-        // Stored content chunks are trimmed at their boundaries, so keep a
-        // non-whitespace sentinel on both ends of every generated value.
         return `${value}y`;
       };
       const markers = ["<!-- SYSTEMSCULPT-", "<!-- REASONING", "<!-- TOOL-CALLS"];
@@ -1526,7 +1514,6 @@ Valid message
         expect(parsed?.messages[1].content).toBe(content);
         const tool = parsed?.messages[1].messageParts?.find((part) => part.type === "tool_call");
         expect((tool?.data as any)?.result?.data).toBe(toolOutput);
-        // Escapes are stable across repeated saves, including quoted escapes.
         const resaved = ChatMarkdownSerializer.serializeMessages(parsed?.messages ?? []);
         expect(resaved).toBe(serialized);
         const reloaded = ChatMarkdownSerializer.parseMarkdown(`---\nid: resaved-${iteration}\n---\n\n${resaved}`);
@@ -1603,7 +1590,6 @@ Valid message
       expect(parsed?.messages[1].content).toBe("```mermaid\nA-->B\n```");
       expect(parsed?.messages[1].tool_calls).toEqual([legacyToolCall]);
 
-      // Saving it again drops the framing: the note becomes readable.
       const rewritten = ChatMarkdownSerializer.serializeMessages(parsed?.messages ?? []);
       expect(rewritten).not.toContain("payload-format=");
       const reloaded = ChatMarkdownSerializer.parseMarkdown(`---\nid: legacy-framed\n---\n\n${rewritten}`);

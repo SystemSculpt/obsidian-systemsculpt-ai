@@ -33,7 +33,6 @@ export async function displayChatTabContent(containerEl: HTMLElement, tabInstanc
             });
         });
 
-// --- Default Chat Font Size ---
 createCatalogSetting(containerEl, "chat.font-size")
     .addDropdown(dropdown => {
         dropdown
@@ -47,7 +46,6 @@ createCatalogSetting(containerEl, "chat.font-size")
             });
 	    });
 
-// --- Reduced Motion Preference ---
 createCatalogSetting(containerEl, "chat.reduce-motion")
     .addToggle((toggle) => {
         toggle

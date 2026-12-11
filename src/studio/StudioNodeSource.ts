@@ -35,7 +35,6 @@ function assertJson(value: unknown, depth = 0): asserts value is StudioJsonValue
   throw new Error('Source must contain JSON-compatible values.');
 }
 
-/** Compiles editable source into the existing typed config; it never executes it. */
 export function parseStudioNodeSource(node: StudioNodeInstance, text: string, definition?: StudioNodeDefinition | null): Record<string, StudioJsonValue> {
   if (new TextEncoder().encode(text).byteLength > STUDIO_NODE_SOURCE_MAX_BYTES) throw new Error('Node source exceeds 1 MiB. Keep large data in files.');
   const current = readStudioNodeSource(node);
@@ -64,7 +63,6 @@ export function parseStudioNodeSource(node: StudioNodeInstance, text: string, de
   return config;
 }
 
-/** A single conflict-checked config mutation shared by manual and agent edits. */
 export function applyStudioNodeSource(project: StudioProjectV1, nodeId: string, source: string, expectedSource: string,
   resolveDefinition: (node: StudioNodeInstance) => StudioNodeDefinition | null): boolean {
   const target = project.graph.nodes.find(node => node.id === nodeId);

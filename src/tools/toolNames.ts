@@ -1,6 +1,5 @@
 import { SYSTEMSCULPT_TOOL_NAMES } from "./systemsculpt/SystemSculptTools";
 
-/** Vault tools (obsidian.vault@1), then SystemSculpt tools (systemsculpt.tools@1). */
 const FIRST_PARTY_TOOL_NAMES = [
   "read",
   "write",

@@ -3,7 +3,6 @@ import { StudioProjectSession } from "./StudioProjectSession";
 
 type SessionEntry = { session: StudioProjectSession; retainCount: number };
 
-/** Owns shared session lifetime, including asynchronous creation, reload and close. */
 export class StudioProjectSessionManager {
   private readonly entriesByPath = new Map<string, SessionEntry>();
   private readonly operations = new Map<string, Promise<unknown>>();
@@ -27,7 +26,6 @@ export class StudioProjectSessionManager {
     return this.serialize(path, async () => {
       const existing = this.entriesByPath.get(path);
       if (existing) {
-        // A rejected reload must neither replace the live session nor retain it.
         await reloadSession?.(existing.session, path);
         existing.retainCount += 1;
         return existing.session;
@@ -54,7 +52,6 @@ export class StudioProjectSessionManager {
     const oldPath = this.normalizeProjectPath(oldProjectPath), newPath = this.normalizeProjectPath(newProjectPath);
     if (!oldPath || !newPath) return false;
     if (oldPath === newPath) return this.serialize(oldPath, async () => this.entriesByPath.has(oldPath));
-    // Stable lock order also protects a rename against pending destination loads.
     const [first, second] = [oldPath, newPath].sort();
     return this.serialize(first, () => this.serialize(second, async () => {
       const entry = this.entriesByPath.get(oldPath);
@@ -66,15 +63,12 @@ export class StudioProjectSessionManager {
     }));
   }
 
-  /** Save every session's pending edits now. A failed save keeps that session's edits pending. */
   async flushAll(): Promise<void> {
     await Promise.allSettled([...this.entriesByPath.values()].map(entry => entry.session.flushPendingSaveWork({ force: true })));
   }
 
   async closeAll(): Promise<void> {
     this.disposed = true;
-    // Include pending creations: disposal cannot finish while a load can still
-    // publish a new session after the last visible entry has been closed.
     await Promise.allSettled([...this.operations.values()]);
     const paths = [...this.entriesByPath.keys()];
     const results = await Promise.allSettled([...paths].map(path => this.serialize(path, async () => {
@@ -86,9 +80,7 @@ export class StudioProjectSessionManager {
   }
 
   private async closeEntry(path: string, entry: SessionEntry): Promise<void> {
-    // Keep the only remaining copy owned when recovery persistence fails.
     await entry.session.close();
-    // Run within the path's lifetime queue so a new owner cannot race eviction.
     await this.onSessionClosed?.(path);
     this.entriesByPath.delete(path);
   }

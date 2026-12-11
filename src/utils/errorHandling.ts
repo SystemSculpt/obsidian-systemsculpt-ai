@@ -1,11 +1,5 @@
-/**
- * Utility functions for consistent error handling across the application
- */
 import { errorLogger } from './errorLogger';
 
-/**
- * Log levels for controlling verbosity
- */
 export enum LogLevel {
     ERROR = 0,
     WARNING = 1,
@@ -13,10 +7,6 @@ export enum LogLevel {
     DEBUG = 3
 }
 
-/**
- * Current log level - only messages at this level or lower will be logged
- * Default to ERROR and WARNING only
- */
 let currentLogLevel: LogLevel = LogLevel.WARNING;
 
 function mapLogLevelToErrorLevel(level: LogLevel): 'error' | 'warn' | 'info' | 'debug' {
@@ -33,21 +23,11 @@ function mapLogLevelToErrorLevel(level: LogLevel): 'error' | 'warn' | 'info' | '
     }
 }
 
-/**
- * Set the current log level
- * @param level The log level to set
- */
 export function setLogLevel(level: LogLevel): void {
     currentLogLevel = level;
     errorLogger.setMinimumLevel(mapLogLevelToErrorLevel(level));
 }
 
-/**
- * Standard error logger with consistent formatting
- * @param context The context or component where the error occurred
- * @param message The error message
- * @param error The error object
- */
 export function logError(context: string, message: string, error: unknown): void {
     const text = context ? `${context}: ${message}` : message;
     errorLogger.error(text, error, {
@@ -55,9 +35,6 @@ export function logError(context: string, message: string, error: unknown): void
     });
 }
 
-/**
- * Log an informational message with consistent formatting
- */
 export function logInfo(context: string, message: string, data?: unknown): void {
     if (currentLogLevel >= LogLevel.INFO) {
         const text = context ? `${context}: ${message}` : message;
@@ -68,9 +45,6 @@ export function logInfo(context: string, message: string, data?: unknown): void 
     }
 }
 
-/**
- * Log a debug message with consistent formatting
- */
 export function logDebug(context: string, message: string, data?: unknown): void {
     if (currentLogLevel >= LogLevel.DEBUG) {
         const text = context ? `${context}: ${message}` : message;

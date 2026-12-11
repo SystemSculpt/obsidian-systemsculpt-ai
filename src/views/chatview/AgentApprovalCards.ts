@@ -79,7 +79,6 @@ function sessionScope(part: AgentToolPart): string {
 let approvalTitleSequence = 0;
 const RAW_DISPLAY_CHARACTERS = 128_000;
 
-/** Owns approval actions and focus; the renderer only reconciles card nodes. */
 export class AgentApprovalCards extends Component {
   private pending = new Map<string, AgentToolPart>();
   private readonly answering = new Set<string>();
@@ -107,13 +106,11 @@ export class AgentApprovalCards extends Component {
     const composer = this.options.composer?.();
     if (!composer || composer === this.composerEventTarget) return;
     this.composerEventTarget = composer;
-    // Element listeners follow the chat when Obsidian moves it into a pop-out.
     this.registerDomEvent(composer, "compositionstart", () => { this.composing = true; this.syncReviewVisibility(); });
     this.registerDomEvent(composer, "compositionend", () => { this.composing = false; this.syncReviewVisibility(); });
     this.registerDomEvent(composer, "input", () => this.syncReviewVisibility());
     this.registerDomEvent(composer, "focusin", () => this.syncReviewVisibility());
     this.registerDomEvent(composer, "focusout", () => this.syncReviewVisibilityAfterFocusMoves());
-    // The whole leaf, so Obsidian's view header actions review cards too.
     const keyboardRoot = composer.closest<HTMLElement>(".workspace-leaf-content")
       ?? composer.closest<HTMLElement>(".systemsculpt-agent-workspace")
       ?? composer;
@@ -203,7 +200,6 @@ export class AgentApprovalCards extends Component {
 
     const details = card.createEl("details", { cls: "systemsculpt-agent-approval-details" });
     details.createEl("summary", { text: "Details" });
-    // Secret answers are never copied into this disclosure or the conversation.
     const raw = JSON.stringify(part.native?.permissionSuggestions?.length
       ? { input: part.input, permissionSuggestions: part.native.permissionSuggestions }
       : part.input ?? {}, null, 2);
@@ -218,7 +214,6 @@ export class AgentApprovalCards extends Component {
     };
     action(plan ? "Start" : questionList.length ? "Send" : "Approve", "⏎", { testId: "chat.approval.allow-once" }, "tool-allow-once", "Enter Meta+Enter Control+Enter", true);
     action(plan ? "Keep planning" : questionList.length ? "Skip" : "Deny", "esc", { testId: "chat.approval.deny" }, "tool-deny", "Escape", false);
-    // Neither deleting files nor approving a plan grants ongoing permission.
     const deletesFiles = canonicalName === "trash" || (Array.isArray(record(part.input).changes) && (record(part.input).changes as unknown[]).some(change => {
       const operation = record(change).kind;
       return operation === "delete" || record(operation).type === "delete";
@@ -253,7 +248,6 @@ export class AgentApprovalCards extends Component {
       this.focusAfter(previouslyFocused, previousOrder);
       return;
     }
-    // Grouping a newly resolved tool can reparent the next pending card and blur it.
     if (previouslyFocused && this.root.ownerDocument.activeElement === this.root.ownerDocument.body) {
       const retained = this.cards().find(card => card.dataset.approvalId === previouslyFocused);
       if (retained) this.focusCard(retained);
@@ -345,19 +339,12 @@ export class AgentApprovalCards extends Component {
     this.syncReviewVisibility();
   }
 
-  /**
-   * The review pill shows only where a card could not take focus (spec 6.2.3):
-   * while the person types in the composer (or composes with an IME), or
-   * while focus is outside the chat. A card with focus, or an empty composer,
-   * needs no pill.
-   */
   private syncReviewVisibility(): void {
     if (!this.review) return;
     this.review.toggleAttribute("hidden", !this.reviewWanted());
   }
 
   private syncReviewVisibilityAfterFocusMoves(): void {
-    // focusout fires before the next element takes focus.
     this.root.ownerDocument.defaultView?.setTimeout(() => this.syncReviewVisibility(), 0);
   }
 

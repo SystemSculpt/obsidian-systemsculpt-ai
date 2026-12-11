@@ -12,11 +12,6 @@ const services = new WeakMap<SystemSculptPlugin, SystemSculptToolService>();
 
 type MediaAdapters = Readonly<{ images: ManagedImageGenerationAdapter; videos: ManagedVideoGenerationAdapter }>;
 
-/**
- * One tool service per plugin, over the same hosted media contract Studio
- * uses. Hosted clients are built on the first call, so offering the tools to
- * an agent costs nothing.
- */
 export function systemSculptToolService(plugin: SystemSculptPlugin): SystemSculptToolService {
   const existing = services.get(plugin);
   if (existing) return existing;
@@ -58,7 +53,6 @@ export function systemSculptToolService(plugin: SystemSculptPlugin): SystemSculp
       if (!(file instanceof TFile)) return;
       const workspace = plugin.app.workspace, shown = workspace.getMostRecentLeaf();
       await workspace.getLeaf("tab").openFile(file, { active });
-      // A new tab shows in its group even when inactive; put the chat back in front.
       if (!active && shown) workspace.setActiveLeaf(shown, { focus: false });
     },
     links: { subscribe: SYSTEMSCULPT_WEBSITE.MONTHLY_CHAT_TOOLS, credits: SYSTEMSCULPT_WEBSITE.BUY_CREDITS },

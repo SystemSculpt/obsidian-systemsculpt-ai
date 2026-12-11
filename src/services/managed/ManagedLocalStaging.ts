@@ -25,11 +25,6 @@ interface StagingFormat<Manifest> {
   digest?: (bytes: ArrayBuffer) => Promise<string>;
 }
 
-/**
- * Owns adapter-only staging publication and recovery. Binary files become usable
- * only through a ready immutable manifest, and every consumption verifies them.
- * Publication is logical crash recovery, not a physical filesystem flush.
- */
 export class ManagedLocalStaging<Manifest extends StagingManifest> {
   private readonly adapter: DataAdapter;
   private readonly root: string;
@@ -100,7 +95,6 @@ export class ManagedLocalStaging<Manifest extends StagingManifest> {
         try {
           value = JSON.parse(raw);
         } catch {
-          // A partial immutable generation must not hide older valid work.
           continue;
         }
         if (this.format.isManifest(value, stagingId) && accept(value)) return value;

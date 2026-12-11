@@ -26,29 +26,19 @@ type MutationJournalAdapter = Pick<DataAdapter, "exists" | "read" | "write" | "m
 const KEYED_RECORD_VERSION = 1;
 const LEGACY_MIGRATION_MARKER = "_legacy-v2-migrated.json";
 const RECORD_FILE_NAME = /^[a-f0-9]{64}\.json$/;
-/** @internal Tests assert against this value. */
+/** @internal */
 export const MAX_LEGACY_JOURNAL_CHARACTERS = 4 * 1024 * 1024;
 const MAX_LEGACY_JOURNAL_BYTES = 4 * 1024 * 1024;
-/** @internal Tests assert against this value. */
+/** @internal */
 export const MAX_LEGACY_JOURNAL_RECORDS = 10_000;
-/**
- * A receipt only matters while the server may still ask for its tool call
- * again after a reconnect, which is minutes, not weeks.
- * @internal Tests assert against this value.
- */
+/** @internal */
 export const MUTATION_RECEIPT_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_RETAINED_MUTATION_RECEIPTS = 5_000;
-/** The size bound only removes completed receipts, and never one from the last day. */
 const MIN_TRIMMED_RECEIPT_AGE_MS = 24 * 60 * 60 * 1000;
-/** Cleanup yields to claims between batches. */
 const CLEANUP_BATCH = 32;
 
 export type MutationReceiptRetention = Readonly<{ maxAgeMs: number; maxReceipts: number }>;
 
-/*
- * Canonical text of deeply frozen inputs. Wire tool inputs are frozen and are
- * compared on every presented frame, so each is canonicalized once.
- */
 const canonicalInputs = new WeakMap<object, string>();
 
 function canonicalize(value: unknown): Readonly<{ text: string; frozen: boolean }> {
@@ -217,12 +207,6 @@ export type ThinAgentMutationClaim =
   | Readonly<{ kind: "execute" }>
   | Exclude<ThinAgentMutationInspection, Readonly<{ kind: "absent" }>>;
 
-/**
- * Crash-safe receipt store for local vault mutations. Each action has one
- * keyed receipt file. The first time a conversation goes idle in a session,
- * receipts older than 30 days are removed in the background, then the oldest
- * completed receipts beyond 5,000.
- */
 export class AgentMutationJournal {
   private readonly state: SharedJournalState;
   private readonly recordsPath: string;
@@ -384,11 +368,6 @@ export class AgentMutationJournal {
     });
   }
 
-  /**
-   * Settles when every queued receipt operation has. Conversation detach is
-   * the idle point that starts the once-per-session receipt cleanup, which
-   * runs after the returned promise so detach never waits for it.
-   */
   public idle(): Promise<void> {
     const settled = this.state.operations;
     this.scheduleReceiptCleanup();
@@ -402,7 +381,6 @@ export class AgentMutationJournal {
     this.state.cleanupScheduled = true;
     const prefix = `${this.recordsPath}/`;
     void this.serialize(async () => {
-      // Finish any legacy migration first, and leave a damaged journal alone.
       await this.ensureInitialized();
       if (this.state.unavailable || !(await this.adapter.exists(this.recordsPath))) return [];
       const listed: { files: string[] } = await list.call(this.adapter, this.recordsPath);
@@ -411,7 +389,6 @@ export class AgentMutationJournal {
     }).then((paths) => this.cleanupReceipts(paths, 0, [])).catch(() => undefined);
   }
 
-  /** Age out receipts one batch at a time, then trim the oldest beyond the size bound. */
   private async cleanupReceipts(
     paths: readonly string[],
     offset: number,
@@ -440,10 +417,6 @@ export class AgentMutationJournal {
         if (this.state.unavailable) return;
         const current = this.now();
         for (const receipt of excess.slice(index, index + CLEANUP_BATCH)) {
-          // Compare and delete inside the serialized step: a claim or
-          // completion queued since selection may have rewritten this
-          // receipt. Only an unchanged, completed, day-old receipt goes; a
-          // started receipt may belong to an action still in flight.
           let record: JournalRecord;
           try {
             record = parseKeyedJournal(JSON.parse(await this.adapter.read(receipt.storagePath)));
@@ -461,11 +434,6 @@ export class AgentMutationJournal {
     }
   }
 
-  /**
-   * A recent modification time proves a receipt is recent without reading it.
-   * An older one is confirmed from the receipt itself before removal. A
-   * receipt that cannot be read is left in place.
-   */
   private async receiptUpdatedAt(storagePath: string, now: number): Promise<number | null> {
     try {
       const stat = this.adapter.stat ? await this.adapter.stat.call(this.adapter, storagePath) : null;

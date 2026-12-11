@@ -115,7 +115,7 @@ describe("ManagedDocumentLocalStaging", () => {
     const metadata = await staging.stage("operation-io", [
       { kind: "markdown", bytes: bytes("markdown") }, { kind: "image", bytes: bytes("image") },
     ]);
-    expect(digest).toHaveBeenCalledTimes(5); // Operation identity, two content hashes, two artifact identities.
+    expect(digest).toHaveBeenCalledTimes(5);
     expect(adapter.calls.filter(call => call === "readBinary")).toHaveLength(0);
     await staging.readVerified("operation-io", metadata);
     expect(digest).toHaveBeenCalledTimes(8);

@@ -1,7 +1,3 @@
-/**
- * Chat history inside the chat view (spec 4.4): a search field, grouped rows
- * with a backend badge and a compact time, and row actions on hover or focus.
- */
 
 .systemsculpt-history-panel {
   display: flex;
@@ -33,7 +29,6 @@
   font-weight: var(--ss-weight-semibold);
 }
 
-/* In a wide tab the list keeps the conversation's reading width. */
 .systemsculpt-history-panel > :not(.systemsculpt-history-panel-header) {
   box-sizing: border-box;
   width: min(100%, var(--ss-agent-content-width));
@@ -88,7 +83,6 @@
   box-shadow: inset 0 0 0 1px var(--ss-line-accent);
 }
 
-/* The open chat: an accent bar on the leading edge. */
 .systemsculpt-history-panel .systemsculpt-history-row.is-current::before {
   position: absolute;
   top: var(--ss-space-1);
@@ -153,7 +147,6 @@
   height: var(--ss-icon-size-sm);
 }
 
-/* Row actions replace the time while the row is hovered or active. */
 .systemsculpt-history-row-actions {
   display: none;
   flex: 0 0 auto;

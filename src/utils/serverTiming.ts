@@ -6,7 +6,6 @@ type ServerTimingOptions<Field extends string> = Readonly<{
   maximumEntries: number;
 }>;
 
-/** Parse only explicitly allowed, bounded Server-Timing duration fields. */
 export function parseBoundedServerTiming<Field extends string>(
   header: string | null,
   options: ServerTimingOptions<Field>,

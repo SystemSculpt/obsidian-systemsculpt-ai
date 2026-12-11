@@ -12,7 +12,6 @@ export type StudioMediaModelPickerModalOptions = {
   onSelect: (model: StudioMediaModelPickerModel) => void;
   onClose?: (selected: boolean) => void;
   favoriteIds?: readonly string[];
-  /** Persists the toggle and resolves to the model's new favorite state. */
   onToggleFavorite?: (modelId: string) => Promise<boolean>;
 };
 
@@ -26,10 +25,8 @@ const SORT_CHOICES: readonly { key: StudioMediaModelSortKey; label: string }[] =
   { key: "speed", label: "Fastest" },
 ];
 
-/** A group with no label renders as a plain run of cards under no heading. */
 export type StudioMediaModelGroup = { key: string; label: string; models: StudioMediaModelPickerModel[] };
 
-// Session-scoped: reopening the video picker keeps the last sort.
 let lastSort: StudioMediaModelSortKey = "released";
 
 function credits(value: number): string {
@@ -44,23 +41,14 @@ function defaultVideoEstimate(model: ManagedVideoModel) {
   });
 }
 
-/**
- * Short price for a trigger chip or card heading.
- * @internal Unit-tested directly.
- */
+/** @internal */
 export function studioMediaModelPriceLabel(model: StudioMediaModelPickerModel): string {
   const estimate = defaultVideoEstimate(model);
   if (!estimate) return "Priced per job";
   return `~${credits(estimate.estimatedCredits)} credits · ${estimate.durationSeconds}s ${estimate.resolution}`;
 }
 
-/**
- * Comparable price in credits per output second at the model's default
- * selection (durations differ, so a per-clip number would make long-clip
- * models look expensive). Null when the server published no usable estimate;
- * those sort last under either order.
- * @internal Unit-tested directly.
- */
+/** @internal */
 export function studioMediaModelPriceKey(model: StudioMediaModelPickerModel): number | null {
   const estimate = defaultVideoEstimate(model);
   if (!estimate || !Number.isFinite(estimate.estimatedCredits) || estimate.estimatedCredits <= 0) return null;
@@ -73,7 +61,7 @@ function releasedAtMs(model: StudioMediaModelPickerModel): number | null {
   return Number.isNaN(parsed) ? null : parsed;
 }
 
-/** @internal Unit-tested directly. */
+/** @internal */
 export function sortStudioMediaModels(models: readonly StudioMediaModelPickerModel[], sort: StudioMediaModelSortKey): StudioMediaModelPickerModel[] {
   const list = [...models];
   if (sort === "recommended") return list;
@@ -83,8 +71,6 @@ export function sortStudioMediaModels(models: readonly StudioMediaModelPickerMod
     return studioMediaModelPriceKey(model);
   };
   const ascending = sort === "price-asc" || sort === "speed";
-  // Stable sort keeps the server's recommended order inside ties; models
-  // without data always trail regardless of direction.
   return list.sort((a, b) => {
     const aKey = key(a);
     const bKey = key(b);
@@ -95,7 +81,7 @@ export function sortStudioMediaModels(models: readonly StudioMediaModelPickerMod
   });
 }
 
-/** @internal Unit-tested directly. */
+/** @internal */
 export function filterStudioMediaModels(models: readonly StudioMediaModelPickerModel[], query: string): StudioMediaModelPickerModel[] {
   const normalized = query.trim().toLowerCase();
   if (!normalized) return [...models];
@@ -105,23 +91,12 @@ export function filterStudioMediaModels(models: readonly StudioMediaModelPickerM
   });
 }
 
-/**
- * Favorites lead every order, including the server's recommended one: a user
- * who stars a model is saying it should be the first thing they see. The sort
- * is stable, so the chosen order still decides the run inside each group.
- */
 function pinFavoriteStudioMediaModels(models: readonly StudioMediaModelPickerModel[], favoriteIds: ReadonlySet<string>): StudioMediaModelPickerModel[] {
   if (favoriteIds.size === 0) return [...models];
   const favorites = models.filter(model => favoriteIds.has(model.id));
   return favorites.length === 0 ? [...models] : [...favorites, ...models.filter(model => !favoriteIds.has(model.id))];
 }
 
-/**
- * Release dates arrive as a plain YYYY-MM-DD day, so the month is read off the
- * string. Parsing to a Date first resolves midnight UTC in the local zone,
- * which drops the first of a month into the one before it for every user west
- * of UTC — exactly the boundary a month heading must get right.
- */
 function releaseMonthKey(model: StudioMediaModelPickerModel): string | null {
   const match = /^(\d{4})-(\d{2})/.exec(model.releasedAt ?? "");
   return match ? `${match[1]}-${match[2]}` : null;
@@ -132,12 +107,7 @@ function releaseMonthLabel(key: string): string {
   return new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString(undefined, { month: "long", year: "numeric", timeZone: "UTC" });
 }
 
-/**
- * The release order is the only one where a heading means anything, so it is
- * the only one that gets sections. Favorites lead as their own section rather
- * than inside their month; a model appears exactly once.
- * @internal Unit-tested directly.
- */
+/** @internal */
 export function groupStudioMediaModels(models: readonly StudioMediaModelPickerModel[], sort: StudioMediaModelSortKey, favoriteIds: ReadonlySet<string>): StudioMediaModelGroup[] {
   if (sort !== "released") {
     const flat = pinFavoriteStudioMediaModels(models, favoriteIds);
@@ -146,8 +116,6 @@ export function groupStudioMediaModels(models: readonly StudioMediaModelPickerMo
   const groups: StudioMediaModelGroup[] = [];
   const favorites = models.filter(model => favoriteIds.has(model.id));
   if (favorites.length > 0) groups.push({ key: "favorites", label: "Favorites", models: favorites });
-  // Insertion order is the caller's release order, so months come out newest
-  // first and each month keeps its newest model at the top.
   const byMonth = new Map<string, StudioMediaModelPickerModel[]>();
   const undated: StudioMediaModelPickerModel[] = [];
   for (const model of models) {
@@ -180,10 +148,7 @@ function formatDurationRange(values: readonly number[]): string {
   return `${sorted[0]}–${sorted[sorted.length - 1]}s clips`;
 }
 
-/**
- * Capability tags: what the model takes first, then what it can produce.
- * @internal Unit-tested directly.
- */
+/** @internal */
 export function studioMediaModelTags(model: StudioMediaModelPickerModel): string[] {
   const tags = describeStudioMediaModelInputs(model);
   if (model.resolutions.length > 0) tags.push(model.resolutions.join(" · "));
@@ -231,8 +196,6 @@ export class StudioMediaModelPickerModal extends StandardModal {
     this.listEl = this.contentEl.createDiv({ cls: "ss-studio-media-model-picker-list" });
     this.renderSortBar();
     this.renderModels();
-    // Touch hosts open the on-screen keyboard on focus, hiding half the list;
-    // only pre-focus search where a hardware keyboard is the norm.
     const win = this.modalEl.ownerDocument.defaultView;
     if (!win?.matchMedia?.("(pointer: coarse)").matches) searchInput.focus();
   }
@@ -296,7 +259,6 @@ export class StudioMediaModelPickerModal extends StandardModal {
     }
   }
 
-  /** Spans the whole card grid, so a month always starts its own row. */
   private renderGroupHeading(group: StudioMediaModelGroup): void {
     if (!this.listEl) return;
     const heading = this.listEl.createDiv({ cls: "ss-studio-media-model-picker-group", attr: { "data-testid": "studio.media-model-picker.group", "data-group": group.key } });
@@ -307,8 +269,6 @@ export class StudioMediaModelPickerModal extends StandardModal {
   private renderModelCard(model: StudioMediaModelPickerModel): void {
     if (!this.listEl) return;
     const selected = model.id === this.options.selectedId;
-    // The star is a sibling of the card, not a child: a button cannot legally
-    // contain another button, and nesting one breaks click handling.
     const shell = this.listEl.createDiv({ cls: "ss-studio-media-model-picker-card-shell" });
     const button = shell.createEl("button", {
       cls: `ss-studio-media-model-picker-card${selected ? " is-selected" : ""}`,
@@ -352,11 +312,6 @@ export class StudioMediaModelPickerModal extends StandardModal {
     super.onClose();
   }
 
-  /**
-   * Toggling restyles the star in place instead of re-sorting the list: a card
-   * that jumps out from under the pointer is worse than favorites settling
-   * into place the next time the list is built.
-   */
   private renderFavoriteToggle(shell: HTMLElement, modelId: string): void {
     const { onToggleFavorite } = this.options;
     if (!onToggleFavorite) return;

@@ -1,7 +1,3 @@
-/**
- * SystemSculpt search modal — full-vault search with keyboard navigation.
- * Root: `.ss-modal.ss-search-modal`.
- */
 
 .ss-modal.ss-search-modal {
   width: min(860px, 94vw);
@@ -31,7 +27,6 @@
   height: 100%;
 }
 
-/* Input row */
 .ss-search__input-row {
   display: flex;
   align-items: center;
@@ -47,8 +42,6 @@
   color: var(--ss-ink-muted);
 }
 
-/* Doubled class: Obsidian's input[type="text"] rules otherwise draw a
- * bordered box and a focus ring inside the row, which is the field already. */
 .ss-search__input.ss-search__input {
   flex: 1 1 auto;
   min-width: 0;
@@ -85,7 +78,6 @@
   color: var(--ss-ink-muted);
 }
 
-/* Results */
 .ss-search__list {
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -155,7 +147,6 @@
   flex: none;
 }
 
-/* Whole lines with an ellipsis, never a line cut through its middle. */
 .ss-search__excerpt {
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -176,7 +167,6 @@
   margin: var(--ss-space-4);
 }
 
-/* Footer hints */
 .ss-search__footer {
   display: flex;
   align-items: center;
@@ -197,8 +187,6 @@
   }
 }
 
-/* The narrow-desktop dimensions above are intentionally window-relative.
- * Mobile follows StandardModal's full-screen app-sheet contract instead. */
 .ss-mobile-layout .ss-modal.ss-search-modal {
   width: 100vw;
   max-width: 100vw;

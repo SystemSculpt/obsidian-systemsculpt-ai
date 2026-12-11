@@ -1,30 +1,15 @@
-/**
- * A packed, in-memory copy of one generation's vectors for similarity search.
- *
- * Rows are int8 codes with one scale per row (the portable snapshot's
- * encoding), so a 16.5k-chunk, 1536-dimension vault costs about 25 MB instead
- * of the 113 MB IndexedDB transfer every query used to pay. Each row points at
- * a note slot, so eligibility is decided once per note, not once per chunk.
- * Search returns candidate ids; callers rescore the few winners in Float32.
- *
- * Pure data structure: the storage layer builds it and patches it on every
- * publish, removal and rename.
- */
 
 import { quantizeInt8Into } from "../utils/quantization";
 
 export interface SemanticMatrixCandidate {
   path: string;
   chunkId: number;
-  /** Approximate cosine similarity from the int8 codes. */
   score: number;
 }
 
 export interface SemanticMatrixSearchOptions {
   signal?: AbortSignal;
-  /** Candidates at or below this approximate score are ignored. */
   minScore?: number;
-  /** Rows scored between yields to the event loop. */
   rowsPerSlice?: number;
 }
 
@@ -45,7 +30,6 @@ function yieldToEventLoop(signal?: AbortSignal): Promise<void> {
   });
 }
 
-/** Keep the best `limit` candidates in descending score order. */
 function insertTop(top: SemanticMatrixCandidate[], candidate: SemanticMatrixCandidate, limit: number): void {
   if (top.length >= limit && candidate.score <= top[top.length - 1].score) return;
   let low = 0;
@@ -62,17 +46,11 @@ function insertTop(top: SemanticMatrixCandidate[], candidate: SemanticMatrixCand
 export class SemanticMatrix {
   private codes: Int8Array;
   private scales: Float32Array;
-  /** Note slot per row; -1 marks a removed row awaiting compaction. */
   private rowSlot: Int32Array;
   private rowChunk: Int32Array;
   private rowCount = 0;
   private liveRows = 0;
   private readonly slotPaths: string[] = [];
-  /**
-   * Bumped whenever a slot starts naming a different note (reuse or rename),
-   * so a search in progress re-decides eligibility instead of trusting the
-   * verdict it made for the slot's previous note.
-   */
   private readonly slotGenerations: number[] = [];
   private readonly slotByPath = new Map<string, number>();
   private readonly rowsBySlot = new Map<number, number[]>();
@@ -90,18 +68,15 @@ export class SemanticMatrix {
     return this.liveRows;
   }
 
-  /** Approximate heap held by the packed rows. */
   get byteLength(): number {
     return this.codes.byteLength + this.scales.byteLength + this.rowSlot.byteLength + this.rowChunk.byteLength;
   }
 
-  /** Replace every row for one note. Vectors of the wrong length are ignored. */
   upsertPath(path: string, chunks: ReadonlyArray<{ chunkId: number; vector: Float32Array }>): void {
     this.removePath(path);
     this.appendRows(path, chunks);
   }
 
-  /** Add rows to a note, keeping the rows it already has (used while building). */
   appendRows(path: string, chunks: ReadonlyArray<{ chunkId: number; vector: Float32Array }>): void {
     const usable = chunks.filter((chunk) => chunk.vector.length === this.dimensions);
     if (usable.length === 0) return;
@@ -150,7 +125,6 @@ export class SemanticMatrix {
     this.slotGenerations[slot] = (this.slotGenerations[slot] ?? 0) + 1;
   }
 
-  /** Folder rename: every note under `oldPrefix` moves under `newPrefix`. */
   renamePrefix(oldPrefix: string, newPrefix: string): void {
     for (const path of [...this.slotByPath.keys()]) {
       if (path.startsWith(oldPrefix)) this.renamePath(path, `${newPrefix}${path.slice(oldPrefix.length)}`);
@@ -163,13 +137,6 @@ export class SemanticMatrix {
     }
   }
 
-  /**
-   * Score every eligible row against each query and keep the best `limit`
-   * candidates per query. `isEligible` runs once per note, lazily, and again
-   * whenever a slot starts naming another note between slices (a note removed
-   * and another added, or a rename). Yields to the event loop between slices
-   * and returns empty sets once `signal` aborts.
-   */
   async search(
     queries: readonly Float32Array[],
     limit: number,
@@ -181,7 +148,6 @@ export class SemanticMatrix {
     const usable = queries.filter((query) => query.length === this.dimensions);
     if (k === 0 || usable.length === 0 || options.signal?.aborted) return empty();
 
-    // Verdicts per slot, valid only for the slot generation they were made for.
     const decidedGeneration: number[] = [];
     const eligibleSlots: boolean[] = [];
     const eligible = (slot: number): boolean => {
@@ -197,7 +163,6 @@ export class SemanticMatrix {
     const slice = Math.max(1, options.rowsPerSlice ?? DEFAULT_ROWS_PER_SLICE);
     const dimensions = this.dimensions;
     const tops = queries.map(() => [] as SemanticMatrixCandidate[]);
-    // A mutation between slices may compact the arrays; re-read them per slice.
     for (let start = 0; start < this.rowCount; start += slice) {
       const codes = this.codes;
       const end = Math.min(this.rowCount, start + slice);
@@ -221,7 +186,6 @@ export class SemanticMatrix {
         const rowsBefore = this.rowCount;
         await yieldToEventLoop(options.signal);
         if (options.signal?.aborted) return empty();
-        // Compaction renumbers rows; restart rather than skip or repeat any.
         if (this.rowCount < rowsBefore) return this.search(queries, limit, isEligible, options);
       }
     }
@@ -246,7 +210,6 @@ export class SemanticMatrix {
     return next;
   }
 
-  /** Drop removed rows once they are the majority, keeping row order. */
   private compact(): void {
     let write = 0;
     const dimensions = this.dimensions;

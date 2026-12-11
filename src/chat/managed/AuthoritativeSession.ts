@@ -17,12 +17,6 @@ import {
   type AgentUserMessage,
 } from "./Protocol";
 import { isDeeplyFrozen } from "../../utils/immutableJson";
-/**
- * The synchronization states for the authoritative session.
- *
- * `open` means that the client accepted a current server snapshot. A failed
- * request returns the state to `closed` until a new snapshot restores it.
- */
 export type AgentConnectionState =
   | "idle"
   | "connecting"
@@ -60,16 +54,16 @@ export type AgentVisibleRunState =
 
 type AgentTerminal =
   AgentTerminalEvent["terminal"];
-/** @internal Test connection ports implement this command type. */
+/** @internal */
 export type AgentSubmitCommand =
   | ProtocolSubmitCommand
   | AgentRegenerateCommand;
-/** @internal Test connection ports implement this command type. */
+/** @internal */
 export type AgentToolResultCommand =
   ProtocolToolResultCommand;
-/** @internal Test connection ports implement this command type. */
+/** @internal */
 export type AgentApprovalCommand = ProtocolApprovalCommand;
-/** @internal Test connection ports implement this command type. */
+/** @internal */
 export type AgentCancelCommand = ProtocolCancelCommand;
 export type AgentCommandAckEvent = ProtocolCommandAckEvent;
 
@@ -124,7 +118,7 @@ type AgentSessionErrorCode =
   | "run_identity_mismatch"
   | "session_disposed";
 
-/** @internal Tests match this error class. */
+/** @internal */
 export class AgentSessionError extends Error {
   constructor(
     public readonly code: AgentSessionErrorCode,
@@ -248,11 +242,6 @@ function unknownRunState(
   return Object.freeze({ version: 1, cursor, state: "unknown", busy: true, reason });
 }
 
-/**
- * Own an authoritative value as a deeply frozen graph. Protocol parsing
- * already returns sanitized, deeply frozen copies; those are kept as-is
- * instead of being cloned and walked again.
- */
 function cloneAndFreeze<TValue>(value: TValue): TValue {
   if (isDeeplyFrozen(value)) return value;
   const cloned = structuredClone(value);
@@ -275,15 +264,6 @@ function frozenMessages<TMessage>(messages: readonly TMessage[]): readonly TMess
   return Object.freeze(messages.map((message) => cloneAndFreeze(message)));
 }
 
-/**
- * Freeze a delta-patched message without structuredClone. A delta patch
- * creates exactly three new layers — the message wrapper, the parts array,
- * and the patched or appended text part — and reuses every other reachable
- * object by reference from the previous message, which is already deeply
- * frozen. Shallow-freezing the new layers therefore leaves the whole message
- * deeply frozen at per-token cost proportional to the part count instead of
- * the accumulated message size.
- */
 function frozenDeltaPatchedMessage<TValue extends object>(
   message: TValue,
 ): TValue {
@@ -315,13 +295,6 @@ function streamedTextPart(value: unknown): Readonly<
     : null;
 }
 
-/**
- * Apply one live delta to a parts array. The delta targets the
- * `part_ordinal`-th part of its kind and applies only when the local text
- * length equals the delta offset exactly; a brand-new part may be created only
- * as the next part of that kind at offset zero. Any other shape returns null
- * and the delta is dropped — the next assistant snapshot heals the gap.
- */
 function partsWithAppliedDelta(
   parts: readonly unknown[],
   frame: AssistantDeltaFrame,
@@ -355,12 +328,6 @@ function patchedAssistantMessage(
     : { ...(message as Record<string, unknown>), parts: nextParts };
 }
 
-/**
- * Reconcile a cumulative assistant snapshot against locally streamed live
- * text. Deltas legitimately outrun persist-delayed snapshots, so when the
- * snapshot text is a strict prefix of the live text the longer live text is
- * kept; any non-prefix snapshot is an authoritative rewrite and wins as-is.
- */
 function snapshotKeepingLiveTail<TMessage extends AgentMessageBase>(
   snapshot: TMessage,
   live: TMessage,
@@ -441,13 +408,6 @@ export class AgentSession<
   ) => void>();
   private readonly detachFrameListener: () => void;
   private readonly detachConnectionStateListener: () => void;
-  /**
-   * Assistant replacements and full-session projections share one server-side
-   * epoch/sequence. Remember the greatest accepted order across both frame
-   * kinds so a slower equal-cursor full snapshot cannot replace newer tool or
-   * assistant authority, and a delayed assistant frame cannot undo a newer
-   * full projection.
-   */
   private latestSnapshotOrder: SnapshotOrder | null = null;
   private messages: readonly TMessage[] = Object.freeze([]);
   private runState: AgentVisibleRunState = unknownRunState(
@@ -659,13 +619,13 @@ export class AgentSession<
       try {
         this.options.onQueueSnapshot?.(parsed);
       } catch {
-        // Queue observers cannot mutate session authority.
+        // empty
       }
     } else if (parsed.kind === "command_ack") {
       try {
         this.options.onCommandAck?.(parsed);
       } catch {
-        // Delivery acknowledgement observers cannot mutate session authority.
+        // empty
       }
     }
   }
@@ -693,8 +653,6 @@ export class AgentSession<
       if (parsedRunState.cursor === currentRunState.cursor) {
         if (this.conflictedCursor === parsedRunState.cursor) return;
         if (!sameRunState(currentRunState, parsedRunState)) {
-          // Apply only the liveness conflict. Messages, terminal authority, and
-          // queue receipts must remain one atomic snapshot on rejection.
           this.applyRunState(parsedRunState);
           return;
         }
@@ -767,11 +725,6 @@ export class AgentSession<
     this.publish();
   }
 
-  /**
-   * Live deltas are render hints without snapshot authority: any delta that
-   * does not fit the local state exactly is dropped silently, because the
-   * next cumulative assistant snapshot always heals the message.
-   */
   private handleAssistantDelta(frame: AssistantDeltaFrame): void {
     const active = this.authoritativeRunState;
     if (!active || active.state === "idle"
@@ -848,11 +801,6 @@ export class AgentSession<
       this.protocolError("The terminal event does not match the active run.");
       return;
     }
-    // A provider/admission rejection can legitimately be the first server
-    // event after dispatch, before a running state is observable. The exact
-    // dispatched request and root message identities are enough to bind that
-    // authenticated terminal; clear the optimistic owner so the next turn can
-    // be submitted immediately.
     if (!matchesCorrelatedRun && matchesDispatchedSubmit) {
       this.pendingSubmit = null;
     }
@@ -959,7 +907,7 @@ export class AgentSession<
     try {
       this.options.onProtocolError?.(error);
     } catch {
-      // Diagnostics must never alter session authority.
+      // empty
     }
     this.publish();
   }
@@ -996,7 +944,7 @@ export class AgentSession<
         try {
           this.options.onCommandError?.(errorValue(error));
         } catch {
-          // Command diagnostics are observational only.
+          // empty
         }
       });
   }
@@ -1157,7 +1105,7 @@ export class AgentSession<
       try {
         listener(snapshot);
       } catch {
-        // A presentation observer cannot mutate session authority.
+        // empty
       }
     }
   }

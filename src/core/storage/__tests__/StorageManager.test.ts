@@ -5,7 +5,6 @@ import { StorageManager } from "../StorageManager";
 import { StorageManager as StorageManagerExport } from "../index";
 import { FileSystemAdapter } from "obsidian";
 
-// Create mock vault adapter
 const createMockAdapter = () => Object.assign(new FileSystemAdapter("/vault"), {
   exists: jest.fn().mockResolvedValue(false),
   read: jest.fn().mockResolvedValue(""),
@@ -16,22 +15,18 @@ const createMockAdapter = () => Object.assign(new FileSystemAdapter("/vault"), {
   getBasePath: jest.fn().mockReturnValue("/vault"),
 });
 
-// Create mock vault
 const createMockVault = (adapter = createMockAdapter()) => ({
   adapter,
   createFolder: jest.fn().mockResolvedValue(undefined),
   getAbstractFileByPath: jest.fn().mockReturnValue(null),
 });
 
-// Create mock app
 const createMockApp = (vault = createMockVault()) => ({
   vault,
 });
 
-// Create mock plugin
 const createMockPlugin = () => ({});
 
-// Both Obsidian adapters reject a missing path with code ENOENT.
 const missingPathError = (path: string) =>
   Object.assign(new Error(`ENOENT: no such file or directory, open '${path}'`), { code: "ENOENT" });
 
@@ -99,7 +94,6 @@ describe("StorageManager", () => {
       mockApp.vault.adapter.exists.mockImplementation(async (path: string) => path === ".systemsculpt");
       await storage.initialize();
 
-      // No settings, settings/backups, settings/emergency, cache or temp folder.
       const createdFolders = mockApp.vault.createFolder.mock.calls.map(([path]) => path);
       expect(createdFolders.filter((path) => path !== ".systemsculpt")).toEqual([]);
       expect(mockApp.vault.adapter.write).not.toHaveBeenCalled();
@@ -146,7 +140,6 @@ describe("StorageManager", () => {
       mockApp.vault.createFolder.mockClear();
       adapter.write.mockClear();
 
-      // The whole .systemsculpt folder was deleted outside the plugin.
       adapter.exists.mockResolvedValue(false);
       adapter.write.mockRejectedValueOnce(missingPathError(".systemsculpt/diagnostics/second.json"));
 
@@ -232,7 +225,6 @@ describe("StorageManager", () => {
 
       await storage.ensureDirectory(".systemsculpt/test");
 
-      // Still might be called for parent directories
     });
 
     it("creates parent directories", async () => {
@@ -240,7 +232,6 @@ describe("StorageManager", () => {
 
       await storage.ensureDirectory(".systemsculpt/a/b/c");
 
-      // Should create parent paths
       expect(mockApp.vault.createFolder).toHaveBeenCalled();
     });
 
@@ -380,8 +371,6 @@ describe("StorageManager", () => {
     });
   });
 
-  // Each call goes straight to the adapter: one call, and a missing path
-  // returns what the old exists() check returned.
   describe("readFile", () => {
     it("reads file content", async () => {
       mockApp.vault.adapter.read.mockResolvedValue("file content");
@@ -526,10 +515,6 @@ describe("StorageManager", () => {
     });
   });
 
-  // #214: disabled means fully inert. StorageManager is the single chokepoint
-  // through which every diagnostics/log/backup writer funnels, so guarding it
-  // makes "no disk writes after the plugin unloads" hold structurally — even if
-  // a timer or flush closure is still mid-flight (the #158 root cause).
   describe("inert once the plugin is unloading (#214, #158)", () => {
     const makeStorage = (unloading: boolean) => {
       const app = createMockApp();
@@ -574,15 +559,12 @@ describe("StorageManager", () => {
       expect(app.vault.adapter.write).toHaveBeenCalled();
     });
 
-    // TOCTOU: an entry-only check would still let an adapter write through if
-    // unload begins during an internal await. Each write path must re-check the
-    // unloading flag immediately before it mutates the vault.
     it("writeFile bails if unload flips after entry but before the adapter write", async () => {
       const app = createMockApp();
       let unloading = false;
       const storage = new StorageManager(app as any, { isPluginUnloading: () => unloading } as any);
       jest.spyOn(storage, "initialize").mockImplementation(async () => {
-        unloading = true; // unload begins while we await initialization
+        unloading = true;
       });
 
       const result = await storage.writeFile("diagnostics", "race.json", { a: 1 });
@@ -597,7 +579,7 @@ describe("StorageManager", () => {
       const storage = new StorageManager(app as any, { isPluginUnloading: () => unloading } as any);
       jest.spyOn(storage, "initialize").mockResolvedValue(undefined);
       app.vault.adapter.exists.mockImplementation(async () => {
-        unloading = true; // unload begins while we await exists()
+        unloading = true;
         return false;
       });
 

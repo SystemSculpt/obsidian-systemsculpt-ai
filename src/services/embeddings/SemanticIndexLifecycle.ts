@@ -61,7 +61,6 @@ const initialSnapshot = (): SemanticIndexSnapshot => ({
   updatedAt: Date.now(),
 });
 
-/** While indexing, progress-only changes reach observers at about 4 Hz. */
 const PROGRESS_NOTIFY_INTERVAL_MS = 250;
 
 function sameGeneration(
@@ -96,7 +95,6 @@ function sameVisibleState(left: SemanticIndexSnapshot, right: SemanticIndexSnaps
     && sameFailure(left.lastError, right.lastError);
 }
 
-/** Only counters and the current note moved; the phase and errors did not. */
 function isProgressOnly(previous: SemanticIndexSnapshot, next: SemanticIndexSnapshot): boolean {
   return previous.phase === "reconciling"
     && next.phase === "reconciling"
@@ -106,14 +104,6 @@ function isProgressOnly(previous: SemanticIndexSnapshot, next: SemanticIndexSnap
     && sameFailure(previous.lastError, next.lastError);
 }
 
-/**
- * The single observable projection of semantic-index lifecycle state.
- * Every presentation surface observes the same immutable snapshot.
- *
- * Updates that change nothing visible are dropped, and progress-only updates
- * while indexing are coalesced so observers repaint at a bounded rate. The
- * latest snapshot is always readable immediately through getSnapshot().
- */
 export class SemanticIndexLifecycle {
   private snapshot = initialSnapshot();
   private readonly listeners = new Set<SemanticIndexListener>();
@@ -169,7 +159,7 @@ export class SemanticIndexLifecycle {
     this.cancelPendingNotify();
     this.lastNotifiedAt = Date.now();
     for (const listener of [...this.listeners]) {
-      try { listener(this.snapshot); } catch { /* lifecycle observers are isolated */ }
+      try { listener(this.snapshot); } catch { /* empty */ }
     }
   }
 

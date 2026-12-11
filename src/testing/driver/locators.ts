@@ -2,24 +2,6 @@ import type { App, WorkspaceLeaf } from "obsidian";
 
 import { CHAT_VIEW_TYPE } from "../../core/plugin/viewTypes";
 
-/**
- * Target resolution for the E2E test driver.
- *
- * The canonical addressing scheme is `data-testid`: every interactive element
- * the product renders carries a dot-namespaced identity stamped by the UI
- * factories (see UiActionOptions.testId). A bare target like
- * `chat.composer.send` resolves to `[data-testid="chat.composer.send"]`.
- *
- * Escape hatches and sugar:
- *
- * - `css:<selector>` resolves document-wide.
- * - `chat:<selector>` resolves inside the open chat view.
- * - `label:<aria-label>` resolves the first visible element with that label.
- * - `setting:<name>` resolves an Obsidian settings row by its visible name
- *   and returns its interactive control.
- * - `settings.tab:<label>` resolves a SystemSculpt settings tab by label.
- * - `chat.view` resolves the chat view container via the workspace.
- */
 
 export interface LocatorContext {
   app: App;
@@ -99,11 +81,6 @@ function byTestId(ctx: LocatorContext, id: string): HTMLElement | null {
 const SETTING_CONTROL_SELECTOR =
   "button, input, select, textarea, .checkbox-container, [role='button']";
 
-/**
- * Resolves an Obsidian settings row by its visible name and returns its
- * interactive control (toggle, dropdown, text field, or button). This makes
- * every settings row drivable without per-row markers.
- */
 function settingRowControl(ctx: LocatorContext, name: string): HTMLElement | null {
   const wanted = name.trim().toLowerCase();
   const rows: Element[] = [];
@@ -198,7 +175,6 @@ export function queryChatElements(app: App, selector: string): HTMLElement[] {
     .filter((element): element is HTMLElement => element.instanceOf(HTMLElement));
 }
 
-/** Lists every `data-testid` currently in the DOM with its visibility. */
 export function liveTestIdCatalog(
   ctx: LocatorContext,
 ): Array<{ id: string; visible: boolean; count: number }> {

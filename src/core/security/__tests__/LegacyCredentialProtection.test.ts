@@ -14,7 +14,6 @@ const IGNORE_RULES = [
   "",
 ].join("\n");
 
-/** An in-memory vault adapter whose folders are made or implied by its file paths. */
 function adapter(initial: Record<string, string> = {}) {
   const files = new Map(Object.entries(initial));
   const folders = new Set<string>();

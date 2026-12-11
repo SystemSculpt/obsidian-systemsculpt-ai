@@ -2,7 +2,6 @@
  * @jest-environment node
  */
 
-// Mock obsidian
 jest.mock("obsidian", () => ({
   App: jest.fn(),
   TFile: jest.fn(),
@@ -10,10 +9,8 @@ jest.mock("obsidian", () => ({
   normalizePath: jest.fn((path: string) => path),
 }));
 
-// Mock the plugin
 jest.mock("../../../main", () => ({}));
 
-// Mock operation classes
 const mockReadFiles = jest.fn();
 const mockWriteFile = jest.fn();
 const mockEditFile = jest.fn();
@@ -104,7 +101,6 @@ describe("FirstPartyToolService", () => {
     });
 
     it("sets default allowed paths to root", () => {
-      // Verify by checking the constructor calls
       expect(FileOperations).toHaveBeenCalledWith(mockApp, ["/"]);
     });
   });
@@ -200,7 +196,6 @@ describe("FirstPartyToolService", () => {
 
         const result = await server.executeTool("edit", params);
 
-        // The model must not see a phantom success when nothing was applied.
         expect(result).toEqual(expect.objectContaining({
           success: false,
           appliedCount: 0,
@@ -364,7 +359,6 @@ describe("FirstPartyToolService", () => {
 
       server.setVaultAllowedPaths(newPaths);
 
-      // Verify by checking that operation classes are recreated with new paths
       expect(FileOperations).toHaveBeenLastCalledWith(mockApp, ["/notes", "/documents"]);
       expect(DirectoryOperations).toHaveBeenLastCalledWith(
         mockApp,
@@ -403,10 +397,8 @@ describe("FirstPartyToolService", () => {
       const paths = ["/test"];
       server.setVaultAllowedPaths(paths);
 
-      // Modify original array
       paths.push("/modified");
 
-      // Should still have original values
       expect(FileOperations).toHaveBeenLastCalledWith(mockApp, ["/test"]);
     });
   });
@@ -497,7 +489,6 @@ describe("FirstPartyToolService", () => {
 
   describe("integration scenarios", () => {
     it("supports sequential tool operations", async () => {
-      // Create folder, then write file
       mockCreateDirectories.mockResolvedValue({ created: ["notes/"] });
       mockWriteFile.mockResolvedValue({ success: true });
 

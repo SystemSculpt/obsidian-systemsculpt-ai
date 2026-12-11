@@ -4,13 +4,11 @@ import type { LocalAgentId } from '../LocalAgents';
 import { desktopHost } from '../../../platform/desktopOnly';
 jest.mock('../../../platform/desktopOnly', () => ({ desktopHost: { fs: jest.fn(), os: jest.fn(), path: jest.fn(), environment: jest.fn() } }));
 
-/** Found means a binary resolved; a launch-settings failure counts as not found. */
 const isLocalAgentInstalled = (agent: LocalAgentId) => resolveLocalAgentBinary(agent).then(binary => binary !== null, () => false);
 
 const missing = Object.assign(new Error('missing'), { code: 'ENOENT' });
 const executable = { isFile: () => true, mode: 0o100755 };
 
-/** A machine whose files are `files` (path → stat) and whose launch settings are `configs` (agent → JSON text). */
 function machine(files: Record<string, unknown>, configs: Record<string, string> = {}, platform = 'darwin') {
   const windows = platform === 'win32', paths = windows ? win32 : posix;
   (desktopHost.fs as jest.Mock).mockResolvedValue({

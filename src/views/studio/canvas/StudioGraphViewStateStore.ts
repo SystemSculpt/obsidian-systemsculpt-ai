@@ -9,13 +9,6 @@ import {
   type StudioNodeDetailMode,
 } from "./StudioGraphNodeDetailMode";
 
-/**
- * Where the viewport's top-left corner sits, in world px, plus the zoom.
- * World coordinates are origin-independent, so the elastic canvas can grow in
- * any direction without invalidating a saved view. Older saves stored the
- * scroll offsets of a fixed canvas whose origin was (0, 0); those convert as
- * `world = scroll / zoom`.
- */
 export type StudioGraphViewState = {
   x: number;
   y: number;
@@ -40,7 +33,6 @@ export function normalizeGraphZoom(value: unknown): number {
   return Math.min(STUDIO_GRAPH_MAX_ZOOM, Math.max(STUDIO_GRAPH_MIN_ZOOM, numeric));
 }
 
-/** Scroll-box px: never negative. */
 export function normalizeGraphCoordinate(value: unknown): number {
   const numeric = Number(value);
   if (!Number.isFinite(numeric)) {
@@ -49,7 +41,6 @@ export function normalizeGraphCoordinate(value: unknown): number {
   return Math.max(0, numeric);
 }
 
-/** World px: any finite number; the canvas has no corner. */
 export function normalizeWorldCoordinate(value: unknown): number {
   const numeric = Number(value);
   return Number.isFinite(numeric) ? numeric : 0;

@@ -3,11 +3,9 @@ import { parseAttachedTextContent } from "../../chat/ChatAttachmentContent";
 import { readManagedToolCallFunction } from "../../chat/managed/ManagedToolExecution";
 import { isRecord } from "../../utils/jsonRecord";
 
-/** Input fields that name what a tool acted on; the first one present wins (a command before its description). */
 const TOOL_TARGET_FIELDS = ["command", "file_path", "notebook_path", "path", "url", "query", "pattern", "description"] as const;
 const TOOL_LINE_LENGTH = 200;
 
-/** A message's visible text, or a short note (tool call, attachment, outcome) that sits on its own line. */
 type ReplayLine = { text: string; note?: true };
 
 function oneLine(text: string): string {
@@ -38,7 +36,6 @@ function toolOutcome(call: Record<string, unknown>): string | undefined {
   return result.success === false || call.state === "failed" ? "failed" : undefined;
 }
 
-/** One line per tool call: its name and target. Inputs and outputs stay with the session that ran it. */
 function toolLine(call: unknown): string | undefined {
   const fn = readManagedToolCallFunction(call);
   if (!fn || !isRecord(call)) return undefined;
@@ -48,7 +45,6 @@ function toolLine(call: unknown): string | undefined {
   return `[Tool: ${oneLine(target ? `${fn.name} ${target}` : fn.name)}${outcome ? ` (${outcome})` : ""}]`;
 }
 
-/** The text the chat shows for message content, and a line for each attachment it shows as a chip. */
 function presentContent(content: string | MultiPartContent[] | null | undefined, text: ReplayLine[], attachments: ReplayLine[] | null): void {
   if (typeof content === "string") {
     if (content.trim()) text.push({ text: content.trim() });
@@ -76,7 +72,6 @@ function presentMessage(message: Readonly<ChatMessage>): ReplayLine[] {
     presentContent(message.content, lines, metadata ? null : attachments);
     return [...lines, ...attachments];
   }
-  // Durable parts are the chronology the chat renders; reasoning is not part of the conversation.
   if (message.messageParts?.length) {
     for (const part of [...message.messageParts].sort((left, right) => left.timestamp - right.timestamp)) {
       if (part.type === "content") {
@@ -95,11 +90,6 @@ function presentMessage(message: Readonly<ChatMessage>): ReplayLine[] {
   return lines;
 }
 
-/**
- * The earlier chat for a native session that starts over after Retry or an
- * edit, as the person saw it: each message's role and visible text, attachment
- * names, and one line per tool call. Tool inputs and outputs are left out.
- */
 export function localAgentReplay(history: readonly Readonly<ChatMessage>[]): string {
   const blocks: { role: "user" | "assistant"; lines: ReplayLine[] }[] = [];
   for (const message of history) {

@@ -7,7 +7,6 @@ import {
   withExperimentArm,
 } from "../CopyExperiments";
 
-/** A vault with Obsidian's vault-scoped local storage. */
 function vaultApp(stored: Record<string, unknown> = {}) {
   const store = { ...stored };
   return {
@@ -18,13 +17,11 @@ function vaultApp(stored: Record<string, unknown> = {}) {
 }
 
 describe("copy experiments", () => {
-  // The Obsidian mock reports 1.5.0; vault-scoped local storage needs 1.8.7.
   const hostVersionCheck = jest.mocked(requireApiVersion).getMockImplementation()!;
   beforeEach(() => jest.mocked(requireApiVersion).mockImplementation(() => true));
   afterEach(() => jest.mocked(requireApiVersion).mockImplementation(hostVersionCheck));
 
   it("assigns arms exactly as Trellis' scorer does (@trellisbyte/analytics/experiment 0.5.0)", () => {
-    // Reference values from trellis tools/experiments.mjs variantFor and fnv1a.
     const variants = [{ key: "a" }, { key: "b" }];
     expect(fnv1a("ss-plugin-upgrade-pro-2026-11:0123456789abcdef")).toBe(3914063310);
     expect(variantFor("ss-plugin-upgrade-pro-2026-11", "0123456789abcdef", variants)).toBe("b");

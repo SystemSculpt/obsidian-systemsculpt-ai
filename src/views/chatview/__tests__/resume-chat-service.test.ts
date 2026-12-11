@@ -5,7 +5,6 @@ import { MarkdownView, TFile, Notice } from "obsidian";
 import { ResumeChatService } from "../ResumeChatService";
 import * as ChatResumeUtils from "../ChatResumeUtils";
 
-// Mock Notice
 jest.mock("obsidian", () => {
   const actual = jest.requireActual("obsidian");
   return {
@@ -65,7 +64,6 @@ describe("ResumeChatService", () => {
       const service = new ResumeChatService(plugin);
 
       expect(service).toBeInstanceOf(ResumeChatService);
-      // Should register 4 events: active-leaf-change, file-open, layout-change, metadata-changed
       expect(plugin.registerEvent).toHaveBeenCalledTimes(4);
     });
 
@@ -129,7 +127,6 @@ describe("ResumeChatService", () => {
 
       const file = new TFile({ path: "SystemSculpt/Chats/chat-1.md" });
 
-      // Missing id
       app.metadataCache.getCache.mockReturnValue({
         frontmatter: {
           model: "systemsculpt@@systemsculpt/ai-agent",
@@ -211,8 +208,6 @@ describe("ResumeChatService", () => {
       expect(service.isChatHistoryFile(oldFile)).toBe(true);
       expect(service.isChatHistoryFile(movedFile)).toBe(false);
 
-      // SettingsManager installs a new object on every save; a trailing
-      // slash in the setting still names the same folder.
       plugin.settings = { ...plugin.settings, chatsDirectory: "Archive/Chats/" };
 
       expect(service.isChatHistoryFile(oldFile)).toBe(true);
@@ -220,8 +215,6 @@ describe("ResumeChatService", () => {
       app.vault.getAbstractFileByPath.mockClear();
       await expect((service as any).chatStorage.getChatResumeDescriptor("chat-1"))
         .resolves.toBeNull();
-      // The live folder is searched first, then the folders chats may have
-      // stayed in after the setting changed.
       expect(app.vault.getAbstractFileByPath.mock.calls).toEqual([
         ["Archive/Chats/chat-1.md"],
         ["SystemSculpt/Chats/chat-1.md"],

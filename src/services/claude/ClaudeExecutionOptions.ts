@@ -16,7 +16,6 @@ export function isClaudePermissionMode(value: string): value is ClaudePermission
 export function resolveClaudeOptions(options: ClaudeExecutionOptions): Required<ClaudeExecutionOptions> & { permissionMode: ClaudePermissionMode } {
   const model = options.model?.trim() || '';
   const selected = options.permissionMode?.trim() || 'auto';
-  // "default" was the old CLI spelling of Ask; persisted defaults migrate to Auto.
   const permissionMode = selected === 'default' ? 'manual' : selected;
   if (model && !/^[A-Za-z0-9][A-Za-z0-9._:[\]-]{0,99}$/.test(model)) throw new Error('Invalid Claude Code model.');
   if (!isClaudePermissionMode(permissionMode)) throw new Error('Invalid Claude Code permission mode.');

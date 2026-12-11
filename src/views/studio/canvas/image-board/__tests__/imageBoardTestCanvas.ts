@@ -1,7 +1,3 @@
-/**
- * jsdom has no canvas. These stand-ins let the editor mount, measure text,
- * paint, and export so its behaviour can be tested through the DOM.
- */
 
 export const TEST_IMAGE_SIZE = { width: 400, height: 200 };
 
@@ -20,7 +16,6 @@ export function installImageBoardTestCanvas(): { encoded: ArrayBuffer } {
     ]) {
       context[name] = jest.fn();
     }
-    // Half an em a character at whatever size the font is set to.
     context.measureText = (text: string) => ({
       width: text.length * Number(/(\d+(?:\.\d+)?)px/.exec(String(context.font))?.[1] ?? 16) * 0.5,
     });
@@ -39,7 +34,6 @@ export function installImageBoardTestCanvas(): { encoded: ArrayBuffer } {
   jest.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation((callback) => {
     callback({ arrayBuffer: async () => encoded } as Blob);
   });
-  // One screen pixel per image pixel: pointer coordinates read directly as image coordinates.
   jest.spyOn(HTMLCanvasElement.prototype, "getBoundingClientRect").mockReturnValue({
     left: 0, top: 0, x: 0, y: 0, right: TEST_IMAGE_SIZE.width, bottom: TEST_IMAGE_SIZE.height,
     width: TEST_IMAGE_SIZE.width, height: TEST_IMAGE_SIZE.height, toJSON: () => ({}),
@@ -77,7 +71,6 @@ export function pointer(
   target.dispatchEvent(event);
 }
 
-/** Press on `target`, optionally travel through points, and release. */
 export function drag(
   target: EventTarget,
   from: [number, number],

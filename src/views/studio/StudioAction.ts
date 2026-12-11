@@ -10,11 +10,6 @@ export type StudioActionOptions = Omit<UiActionOptions, "onSelect"> & Readonly<{
   onSelect?: (event: MouseEvent) => void;
 }>;
 
-/**
- * Adapts the canonical action to Studio's draggable graph surfaces.
- * Clicks never leak into node/card selection, and callers can also contain
- * pointerdown when an action sits directly inside a draggable group surface.
- */
 export function createStudioAction(
   parent: HTMLElement,
   options: StudioActionOptions,

@@ -10,7 +10,6 @@ function mergeCliPath(rawPath: string, delimiter: string): string {
   return Array.from(new Set([...segments, ...COMMON_CLI_PATHS])).join(delimiter);
 }
 
-/** Byte-bounded UTF-8 capture also bounds callbacks (including unterminated lines). */
 function captureStream(limit: number, callback?: (chunk: string) => void) {
   const decoder = new TextDecoder();
   const encoder = new TextEncoder();
@@ -39,7 +38,6 @@ function captureStream(limit: number, callback?: (chunk: string) => void) {
       appendText(text);
     },
     finish() {
-      // A cap in the middle of a UTF-8 codepoint must not add replacement bytes beyond the cap.
       const tail = truncated ? "" : decoder.decode();
       appendText(tail);
       return { value, truncated };
@@ -81,11 +79,10 @@ export class StudioSandboxRunner {
       const processGroup = desktopHost.supportsProcessGroups();
       const child = childProcess.spawn(command, args, { cwd, env: mergedEnv, shell: false, detached: processGroup });
       const kill = (): void => {
-        // POSIX groups prevent helper subprocesses continuing a publish after cancellation.
         if (processGroup && child.pid) {
-          try { desktopHost.killProcessGroup(child.pid); return; } catch { /* fall back if already exited */ }
+          try { desktopHost.killProcessGroup(child.pid); return; } catch { /* empty */ }
         }
-        try { child.kill("SIGKILL"); } catch { /* already exited */ }
+        try { child.kill("SIGKILL"); } catch { /* empty */ }
       };
       const onAbort = (): void => { cancelled = true; kill(); };
       const timeout = window.setTimeout(() => { timedOut = true; kill(); }, timeoutMs);
@@ -103,7 +100,6 @@ export class StudioSandboxRunner {
       child.stdout.on("data", (chunk: Uint8Array | string) => { if (!settled) stdout.append(chunk); });
       child.stderr.on("data", (chunk: Uint8Array | string) => { if (!settled) stderr.append(chunk); });
       child.on("error", fail);
-      // Programs may legitimately ignore stdin; EPIPE must not become an uncaught host error.
       child.stdin?.on?.("error", (error: Error & { code?: string }) => { if (error.code !== "EPIPE") fail(error); });
       child.on("close", (code) => {
         if (settled) return;

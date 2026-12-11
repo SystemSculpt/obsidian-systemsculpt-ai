@@ -341,7 +341,6 @@ describe("SystemSculptSearchModal", () => {
       clear.click();
       await flush(4);
 
-      // Recents replace the cleared query's results at once, without the typing debounce.
       expect(input.value).toBe("");
       expect(clear.hidden).toBe(true);
       expect(plugin._testEngine.getRecent).toHaveBeenCalledWith(25);
@@ -573,7 +572,6 @@ describe("SystemSculptSearchModal", () => {
     });
 
     it("ends an overflowing excerpt on the last whole word that fits", async () => {
-      // Lay out 40 characters per line, one line visible.
       const isExcerpt = (el: Element) => el.classList.contains("ss-search__excerpt");
       const client = jest.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(function (this: HTMLElement) {
         return isExcerpt(this) ? 18 : 0;
@@ -690,7 +688,6 @@ describe("SystemSculptSearchModal", () => {
       plugin._testEngine.search.mockResolvedValue(createMockSearchResponse({ results: [] }));
 
       await (modal as any).executeSearch("nonexistent");
-      // The semantic pass decides first; mocked without embeddings, the empty result stands.
       await jest.advanceTimersByTimeAsync(400);
 
       const listEl = (modal as any).listEl as HTMLElement;

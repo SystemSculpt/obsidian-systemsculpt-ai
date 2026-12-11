@@ -28,7 +28,6 @@ type StudioWorkspaceControlOptions = Readonly<{
   disabled?: boolean;
   selected?: boolean;
   className?: string;
-  /** "icon" drops the visible label; the tools row uses it to stay compact. */
   size?: "small" | "icon";
   onSelect: () => void;
 }>;
@@ -62,14 +61,11 @@ export type StudioGraphWorkspaceRendererOptions = Omit<RenderStudioGraphNodeCard
   currentProject: StudioProjectV1 | null;
   currentProjectPath: string | null;
   getNodeRunState: (nodeId: string) => StudioNodeRunDisplayState;
-  /** First-paint activity per node (views/studio/activity); the applier patches later changes. */
   getNodeActivity?: (nodeId: string) => StudioNodeActivity | undefined;
   onRunGraph: () => void;
   onOpenAddNodeMenuAtViewportCenter: () => void;
-  /** Armed diagram tool; "select" is the normal pointer. */
   activeCanvasTool: StudioCanvasTool;
   onSelectCanvasTool: (tool: StudioCanvasTool) => void;
-  /** Diagram layer callbacks — shapes and arrows, never nodes and edges. */
   shapeLayer: Pick<
     StudioShapeLayerOptions,
     | "selection"
@@ -88,26 +84,20 @@ export type StudioGraphWorkspaceRendererOptions = Omit<RenderStudioGraphNodeCard
   onToggleNodeDetailMode: () => void;
   onOpenNodeContextMenu: (event: MouseEvent) => void;
   onCreateTextNodeAtPosition: (position: { x: number; y: number }) => void;
-  /** Active gestures and native editors keep ownership of their mounted card. */
   shouldPreserveNodeElement?: (nodeId: string) => boolean;
-  /** Text cards mount their editor; entering or leaving edit mode is a card transition. */
   isTextNodeEditing?: (nodeId: string) => boolean;
-  /** Image cards mount their editor in place; the card stays mounted for the whole edit. */
   isImageNodeEditing?: (nodeId: string) => boolean;
 };
 
 export type StudioGraphWorkspaceRenderResult = {
   viewportEl: HTMLElement | null;
-  /** Zoomed graph-coordinate layer; canvas gestures measure against it. */
   canvasEl: HTMLElement | null;
-  /** Applies a new snapshot without replacing the workspace or unaffected cards. */
   refresh: (options: StudioGraphWorkspaceRendererOptions) => boolean;
   dispose: () => void;
 };
 
 type StudioInboundEdge = { fromNodeId: string; fromPortId: string; toPortId: string };
 
-/** Every node's inbound connections, in edge order, from one pass over the edges. */
 function studioInboundEdgesByNode(project: StudioProjectV1): Map<string, StudioInboundEdge[]> {
   const byNode = new Map<string, StudioInboundEdge[]>();
   for (const edge of project.graph.edges) {
@@ -118,10 +108,6 @@ function studioInboundEdgesByNode(project: StudioProjectV1): Map<string, StudioI
   return byNode;
 }
 
-/**
- * What a card shows, except its geometry and the run lock: a run starting or
- * ending patches the lock in place (see StudioCardLock).
- */
 function studioNodeContentSignature(
   node: StudioProjectV1["graph"]["nodes"][number],
   options: StudioGraphWorkspaceRendererOptions,
@@ -129,14 +115,12 @@ function studioNodeContentSignature(
 ): string {
   const { position: _position, size: _size, ...content } = node;
   const outputs = options.getNodeRunState(node.id).outputs;
-  // A preview resolves after its bytes are confirmed; the card it turns into is different content.
   const media = resolveNodeMediaPreview(node, outputs);
   return JSON.stringify({
     content,
     inboundEdges,
     outputs,
     mediaSrc: media ? options.resolveAssetPreviewSrc?.(media.path) ?? null : null,
-    // The selected model decides which inputs a media card offers; its catalog can load later.
     mediaInputPlan: options.resolveMediaNodeInputPlan?.(node) ?? null,
     nodeDetailMode: options.nodeDetailMode,
     editing: studioNodeIsEditing(node.id, options),
@@ -196,7 +180,6 @@ export function renderStudioGraphWorkspace(
   const readOnly = options.readOnly === true;
   const viewport = editor.createDiv({ cls: "ss-studio-graph-viewport" });
   if (readOnly) {
-    // Keep scrolling, zoom and readable content, but never dispatch editing/run handlers.
     for (const type of ["pointerdown", "click", "dblclick", "contextmenu", "keydown", "paste", "drop", "beforeinput"]) {
       viewport.addEventListener(type, event => {
         if (type === "pointerdown" && (event as PointerEvent).pointerType === "touch"
@@ -287,9 +270,6 @@ export function renderStudioGraphWorkspace(
   const surface = viewport.createDiv({ cls: "ss-studio-graph-surface" });
   graphInteraction.registerSurfaceElement(surface);
 
-  // The canvas is the scroll box; the world inside it is where every layer
-  // lives in world px, translated by the elastic origin (see
-  // StudioGraphWorldExtent). The interaction engine sizes both.
   const canvas = surface.createDiv({ cls: "ss-studio-graph-canvas" });
   const world = canvas.createDiv({ cls: "ss-studio-graph-world" });
   graphInteraction.registerCanvasElement(canvas, world);
@@ -381,9 +361,6 @@ export function renderStudioGraphWorkspace(
     onSelect: onToggleNodeDetailMode,
   });
 
-  // Second row — diagram tools. Each is an armed mode, not an immediate
-  // action: the shape tools draw freeform on empty canvas, and the arrow tool
-  // visually connects nodes and shapes without creating workflow connections.
   const toolsRow = controls.createDiv({
     cls: "ss-studio-graph-workspace-control-row is-tools",
   });
@@ -465,8 +442,6 @@ export function renderStudioGraphWorkspace(
       testId: control.testId,
       ariaLabel: control.label,
       title: control.title,
-      // Icon-only: seven shapes plus the arrow only stay one compact row
-      // without labels, and each carries its name as tooltip and aria-label.
       size: "icon",
       selected: activeCanvasTool === control.tool,
       disabled: busy || readOnly,
@@ -474,7 +449,6 @@ export function renderStudioGraphWorkspace(
         if (currentBusy) {
           return;
         }
-        // Selecting the armed tool disarms it, back to the pointer.
         onSelectCanvasTool(currentActiveCanvasTool === control.tool ? "select" : control.tool);
       },
     });
@@ -489,7 +463,6 @@ export function renderStudioGraphWorkspace(
   world.appendChild(edgesLayer);
   graphInteraction.registerEdgesLayerElement(edgesLayer);
 
-  // Diagram arrows use visual card bounds while remaining separate from ports.
   const { registerLayerHandle, ...shapeLayerOptions } = shapeLayer;
   const shapeHandle = renderStudioShapeLayer({
       canvasEl: world,
@@ -519,7 +492,6 @@ export function renderStudioGraphWorkspace(
   const nodeSignatures = new Map<string, string>();
   const nodeStructureSignatures = new Map<string, string>();
   const nodeEditing = new Map<string, boolean>();
-  /** The run lock each card shows. */
   const cardBusy = new Map<string, boolean>();
   const cardEditors = new Map<string, StudioEditorRevision>();
   const mountCard = (
@@ -527,7 +499,6 @@ export function renderStudioGraphWorkspace(
     renderOptions: StudioGraphWorkspaceRendererOptions,
     inboundEdges: readonly StudioInboundEdge[],
   ): StudioGraphNodeCardHandle => {
-    // The card's controls show these values; later keystrokes are relative to them.
     const editor = new StudioEditorRevision();
     editor.display("title", node.title);
     for (const [key, value] of Object.entries(node.config)) editor.display(`config:${key}`, value);
@@ -629,15 +600,10 @@ export function renderStudioGraphWorkspace(
         existing.updateGeometry(node);
       }
       const signature = studioNodeContentSignature(node, next, inboundEdges);
-      // Entering or leaving an edit swaps preview for editor: remount even while focused or dragging.
       const editing = studioNodeIsEditing(node.id, next);
       const editingChanged = nodeEditing.get(node.id) !== editing;
       const active = existing.element.ownerDocument.activeElement;
       const focused = Boolean(active && existing.element.contains(active));
-      // A run started or ended: lock the card in place. A focused card waits
-      // until focus leaves, so typing isn't cut off. An open text editor picks
-      // its kind by the lock as it mounts, and a card without setBusy shows
-      // other nodes' run status, so those remount as before.
       let busyPending = cardBusy.get(node.id) !== next.busy;
       if (busyPending && existing.setBusy && !focused && (!editing || existing.syncNode)) {
         existing.setBusy(next.busy);
@@ -646,7 +612,6 @@ export function renderStudioGraphWorkspace(
       }
       if (!busyPending && nodeSignatures.get(node.id) === signature) continue;
       if (!editingChanged && existing.syncNode) {
-        // An in-place editor owns its card: hand it the change (e.g. an undo) instead of remounting.
         existing.syncNode(node);
         nodeSignatures.set(node.id, signature);
         nodeStructureSignatures.set(node.id, studioNodeStructureSignature(node, next, inboundEdges));

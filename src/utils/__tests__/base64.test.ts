@@ -3,8 +3,6 @@
  */
 import { isBase64 } from "../base64";
 
-// The backtracking pattern isBase64 replaced. It is kept here only as the
-// reference for short inputs, where it cannot exhaust the stack.
 const LEGACY_BASE64_PATTERN =
   /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
 

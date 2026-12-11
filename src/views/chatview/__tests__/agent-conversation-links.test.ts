@@ -43,7 +43,6 @@ function snapshot(status: AgentConversationSnapshot["status"]): AgentConversatio
 async function renderActive(renderer: AgentConversationRenderer, status: AgentConversationSnapshot["status"]) {
   const value = snapshot(status);
   await renderer.renderActive(value, presentAgentConversation(value, false));
-  // Streaming commits run on the renderer's throttle, independently of renderActive.
   if (status === "running") {
     await new Promise<void>(resolve => {
       const observer = new MutationObserver(() => {

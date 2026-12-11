@@ -11,7 +11,6 @@ type Options = {
   onPermissions?: (description: string) => void;
 };
 
-/** One native picker owns catalog loading, compatible choices, errors, and teardown. */
 export function mountCodexModelControls(root: HTMLElement, options: Options): { refresh: () => void; showError: (message: string) => void; dispose: () => void } {
   const command = options.variant === 'command', prefix = command ? 'studio.command' : 'codex.execution';
   const field = (label: string, key: string) => {

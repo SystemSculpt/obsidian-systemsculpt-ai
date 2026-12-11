@@ -12,7 +12,6 @@ import { StudioService } from "../StudioService";
 import { createManagedCapabilityGraphStub, getManagedStudioTestVaultName } from "./managed-capability-graph.stub";
 import { deriveStudioAssetsDir, deriveStudioNodeCachePath, deriveStudioPolicyPath, deriveStudioRunsDir, sanitizeStudioProjectName } from "../paths";
 
-// Spy on the CJS module object so `new Notice(...)` in the service is intercepted.
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const obsidian = require("obsidian");
 
@@ -37,11 +36,8 @@ type InMemoryApp = {
   };
 };
 
-/** Authored and copied files. */
 const authoredFiles = (files: Map<string, string>) => [...files.keys()];
-/** The merge record a published project file carries. */
 const mergeRecord = (raw: string) => JSON.parse(raw).merge as { deleted: Record<string, string>; stamps: Record<string, unknown> };
-/** The canonical canvas text of a published file, without its merge record: what an agent revision names. */
 const canonicalText = (raw: string) => { const { merge: _merge, ...content } = JSON.parse(raw); return `${JSON.stringify(content, null, 2)}\n`; };
 
 function createService(app: InMemoryApp) {
@@ -332,7 +328,6 @@ describe("StudioProjectStore", () => {
 
     expect((await store.loadProject(created.path)).name).toBe("Edited outside Studio");
     expect((await store.loadProject(created.path, { forceReload: true })).name).toBe("Edited outside Studio");
-    // A new consumer must see the accepted edit without the previous store's cache.
     expect((await reopen().loadProject(created.path)).name).toBe("Edited outside Studio");
   });
 
@@ -454,7 +449,6 @@ describe("Studio concurrent workspace writers", () => {
     project.name = "Local title";
     project.graph.nodes.push({ id: "local", kind: "studio.text", version: "1.0.0", title: "Text", position: { x: 0, y: 0 }, config: { value: "keep me" } });
     const saved = await store.saveProject(path, project, { baseProject: base });
-    // The session preserves its own version of a reported field as an Undo step.
     expect(saved.conflicts).toEqual(["name"]);
     expect(saved.project.name).toBe("External title");
     expect(saved.project.graph.nodes[0].id).toBe("local");
@@ -562,7 +556,6 @@ describe("single authored file", () => {
     const {revision: latest} = await store.readDocument(path);
     await expect(store.editDocument(path, latest, [{kind: "create", entityId: "node:a", value: text("a", "again")}])).rejects.toThrow("This entity ID is already used; choose a new ID or explicitly restore it.");
     expect((await reopen().loadProject(path)).graph.nodes).toHaveLength(0);
-    // Only the key and its deletion time are kept, in the file's merge record.
     expect(Object.keys(mergeRecord(files.get(path)!).deleted)).toEqual(["node:a"]);
     expect(Object.keys(mergeRecord(files.get(path)!).stamps)).not.toContain("node:a");
     expect(JSON.stringify(mergeRecord(files.get(path)!))).not.toContain("hello");
@@ -615,7 +608,6 @@ describe("single authored file", () => {
     if (cache === "revision") {
       await expect(service.editAgentDocument(path, read.heads, [])).rejects.toThrow("This Studio revision is no longer available.");
     } else {
-      // A closed project's last good snapshot must not hide an invalid file on reopen.
       files.set(path, "{incomplete");
       await expect(service.retainProjectSession(path)).rejects.toThrow("Studio couldn't read this project file");
     }
@@ -679,7 +671,6 @@ describe("single authored file", () => {
     const raw = serializeStudioProject(draft); files.set(path, raw);
     await store.refreshDocument(path);
     await store.refreshDocument(path);
-    // A delayed watcher event only refreshes from the current file, so it cannot roll the document back.
     await store.refreshDocument(path);
     expect((await store.loadProject(path)).graph.nodes[0].config.value).toBe("hello world");
     expect(files.get(path)).toBe(raw);
@@ -692,15 +683,12 @@ describe("single authored file", () => {
     const editor = new StudioEditorRevision();
     editor.display("config:value", base.graph.nodes[0].config.value);
     const remote = await store.editDocument(path, revision, [{entityId: "node:a", path: ["config", "value"], value: "hello remote"}]);
-    // The card still shows "hello": the typed character lands in the agent's text.
     const first = editor.commit("config:value", "hello!", remote.project.graph.nodes[0].config.value);
     expect(first).toBe("hello! remote");
     const draft = cloneStudioProjectSnapshot(remote.project); draft.graph.nodes[0].config.value = first;
     const saved = (await store.saveProject(path, draft, {baseProject: remote.project})).project;
     expect(editor.commit("config:value", "hello!!", saved.graph.nodes[0].config.value)).toBe("hello!! remote");
-    // A change that overlaps the typed range cannot be merged without guessing: the typed value wins.
     expect(editor.commit("config:value", "bye", "hello!! remote")).toBe("bye");
-    // Without another writer, a keystroke is its plain value.
     editor.display("title", "Title");
     expect(editor.commit("title", "Title!", "Title")).toBe("Title!");
     expect(editor.commit("title", "Title!!", "Title!")).toBe("Title!!");
@@ -862,7 +850,6 @@ describe("v1 projects with retired node kinds", () => {
       "studio.retire-http-request.v1",
     ]));
 
-    // The first import publishes the migrated canvas in the current dialect without the retired node's secrets.
     const written = files.get(path)!;
     expect(JSON.parse(written).schema).toBe("studio.project.v2");
     expect(written).not.toMatch(/sentinel-header|sentinel-token|"label"|"http_request"/);
@@ -889,7 +876,6 @@ describe("v1 projects with retired node kinds", () => {
     expect(legacyCopies(files)).toHaveLength(1);
     const [copyPath] = legacyCopies(files);
     expect(copyPath).toMatch(/\/legacy\/\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z-v1-original\.json$/);
-    // The copy is written from the file's own bytes, not from a re-serialized project.
     const [, written] = adapter.writeBinary.mock.calls.find(([target]) => target === copyPath)!;
     expect(new Uint8Array(written)).toEqual(new TextEncoder().encode(v1Text));
     expect(copiesAtRewrite).toEqual([v1Text]);
@@ -925,7 +911,6 @@ describe("v1 projects with retired node kinds", () => {
     await expect(store.editDocument(path, revision, [{ entityId: "project", path: ["name"], value: "Not saved" }])).rejects.toThrow(/read-only/i);
     expect(files.get(path)).toBe(v1Text);
 
-    // The user moves the blocking file; retry still preserves the exact original before rewriting.
     files.delete(assets);
     const retried = await store.refreshDocument(path);
     expect(retried.readOnlyReason).toBeUndefined();
@@ -965,7 +950,6 @@ describe("v1 projects with retired node kinds", () => {
     expect(adapter.process).not.toHaveBeenCalled();
     expect(files.get(path)).toBe(v1Text);
 
-    // A failed explicit retry retains the same readable session and restriction.
     expect(await service.retainProjectSession(path, { forceReload: true })).toBe(session);
     await service.releaseProjectSession(path);
     expect(session.getReadOnlyReason()).toBeDefined();
@@ -1061,14 +1045,12 @@ describe("v1 projects with retired node kinds", () => {
     expect(legacyCopies(files)).toHaveLength(1);
     expect(copied).toHaveBeenCalledTimes(1);
 
-    // A sync client restoring the same v1 bytes is upgraded again without a second copy.
     files.set(path, v1Text);
     await reopen().loadProject(path);
     expect(JSON.parse(files.get(path)!).schema).toBe("studio.project.v2");
     expect(legacyCopies(files)).toHaveLength(1);
     expect(copied).toHaveBeenCalledTimes(1);
 
-    // Different original bytes are a separate record.
     const edited = v1Text.replace("Fetch items", "Fetch all items");
     files.set(path, edited);
     await reopen().loadProject(path);
@@ -1082,7 +1064,6 @@ describe("v1 projects with retired node kinds", () => {
     const created = await store.createProject({ name: "Current", minPluginVersion: "9.9.9", maxRuns: 100, maxArtifactsMb: 1024 });
     const loaded = await store.loadProject(created.path);
     await store.saveProject(created.path, { ...loaded, name: "Current renamed" });
-    // A v2 file whose formatting differs is read as it is, still without a copy.
     files.set(created.path, JSON.stringify(JSON.parse(files.get(created.path)!)));
     await store.refreshDocument(created.path);
 

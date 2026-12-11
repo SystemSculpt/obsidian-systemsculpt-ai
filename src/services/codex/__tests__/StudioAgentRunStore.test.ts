@@ -8,7 +8,6 @@ const folder = agentRunFolder(projectPath);
 const NOW = Date.parse('2026-09-25T12:00:00.000Z');
 const DAY = 24 * 60 * 60 * 1000;
 
-/** Run IDs embed their creation time, so older runs sort first. */
 function runId(sequence: number, createdDaysAgo = 1): string {
   return `agent_${NOW - createdDaysAgo * DAY + sequence * 1000}_${sequence.toString(16).padStart(8, '0')}`;
 }
@@ -42,7 +41,6 @@ function fixture(records: StudioAgentRun[], index?: unknown) {
   return { store, files, adapter, savedIndex, recordReads };
 }
 
-/** A complete index, as a previous session would have left it. */
 function completeIndex(runs: StudioAgentRun[]) {
   return {
     schema: 'studio.agent-run-index.v1', complete: true,
@@ -119,7 +117,6 @@ it('checks the run folder once per session and recreates it after it was removed
   await store.write({ ...run, currentActivity: 'Writing' });
   expect(folderChecks()).toBe(firstChecks);
 
-  // Someone deletes the run folder: the next save fails once, then recreates it.
   adapter.write.mockImplementationOnce(async () => { throw new Error('ENOENT'); });
   await store.write({ ...run, currentActivity: 'Testing' });
   expect(folderChecks()).toBe(firstChecks * 2);
@@ -150,11 +147,9 @@ it('seeds a missing index from every record once, so an old open workflow is sti
 
   expect(page.records.map(run => run.id)).toEqual(expect.arrayContaining([runId(0), runId(1)]));
   expect(page.records).toHaveLength(AGENT_RUN_PAGE_SIZE + 2);
-  // One pass reads each record once, then the page reuses what it needs.
   expect(first.recordReads()).toBe(120 + AGENT_RUN_PAGE_SIZE + 2);
   expect(first.savedIndex().complete).toBe(true);
 
-  // The next session trusts the complete index and reads only what it shows.
   const next = fixture([], undefined);
   for (const [path, content] of first.files) next.files.set(path, content);
   expect((await next.store.list(projectPath, 'project')).records.map(run => run.id)).toEqual(expect.arrayContaining([runId(0), runId(1)]));
@@ -176,7 +171,6 @@ describe('on-disk retention', () => {
     const kept = (sequence: number) => files.has(`${folder}/${runId(sequence)}.json`);
     expect([0, 1, 2, 3, 4, 5].map(kept)).toEqual([true, true, true, false, true, true]);
     expect(removed).toBe(1);
-    // With a complete index only the one eligible record is read, to confirm it.
     expect(recordReads()).toBe(1);
   });
 
@@ -195,7 +189,6 @@ describe('on-disk retention', () => {
     expect(files.has(`${folder}/${runs[0].id}.json`)).toBe(false);
     expect(files.has(`${folder}/${runs[1].id}.json`)).toBe(true);
     expect(files.has(`${folder}/${runs[2].id}.json`)).toBe(true);
-    // Seeding reads all three once; only the old one is read again to confirm.
     expect(recordReads()).toBe(4);
     expect(Object.keys(savedIndex().runs)).toEqual([runs[1].id, runs[2].id]);
   });

@@ -301,7 +301,6 @@ describe("ManagedJobRecoveryStore hardening", () => {
   ] as const)("reconciles acknowledged processing %s %s → %s", async (capability, status, expected) => {
     const adapter = new MemoryAdapter(); const id = `processing-${capability}-${status}`; const record = { schemaVersion: 1, revision: 1, capability, operationId: id, source: { identity: "vault:source", fingerprint: `sha256:${"a".repeat(64)}` }, jobId: "job", phase: "processing", createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z" };
     adapter.files.set(`.systemsculpt/managed-jobs/${capability}/${id}.json`, JSON.stringify(record)); const result = await new ManagedJobRecoveryStore(adapter).applyReconciliation(capability, id, 1, status);
-    // A job still running keeps its phase, so the record is not rewritten.
     expect(result).toMatchObject({ phase: expected, revision: expected === "processing" ? 1 : 2 });
     expect(adapter.events.some((event) => event.startsWith("write:"))).toBe(expected !== "processing");
   });
@@ -374,7 +373,6 @@ describe("ManagedJobRecoveryStore hardening", () => {
       dispatchedAt: "December 31, 2025 00:00:00 GMT",
       createRequest: { filename: " ../ audio ", contentType: " not a MIME type ", contentLengthBytes: 1, language: "" },
     };
-    // Interrupt after moving the original, before updating the journal phase.
     adapter.failAt = adapter.boundaries + 4;
     await expect(store.beginDispatch("transcription", "op-1", ready.revision, pending))
       .rejects.toMatchObject({ code: "recovery_unavailable", message: "Atomic recovery write interrupted." });

@@ -929,9 +929,6 @@ describe("AgentSession server authority", () => {
       ),
     }));
 
-    // These frames model two same-request HTTP response bodies arriving in a
-    // different order than the server broadcasts. Sequence 12 is authoritative;
-    // the late 11 and duplicate 12 must not replace it or cause an idle error.
     connection.emit(event("assistant_snapshot", {
       request_id: "request_parallel",
       snapshot_epoch: 3,
@@ -1048,9 +1045,6 @@ describe("AgentSession server authority", () => {
     connection.emit(event("run_state", { run_state: idle(15) }));
     const settled = session.current;
 
-    // A slower cancellation/finalization response can still contain the full
-    // pre-terminal snapshot. Its lower liveness cursor must reject the entire
-    // frame before any message, terminal, or queue authority is replaced.
     connection.emit(event("session_snapshot", {
       messages: [user, partial],
       run_state: active(14, "running", requestId, RUN_A, user.id),
@@ -1109,9 +1103,6 @@ describe("AgentSession server authority", () => {
       message: complete,
     }));
 
-    // A slower full projection has the same liveness cursor and identity but
-    // predates the accepted assistant replacement. Reject its messages and
-    // queue state atomically instead of regressing the visible tool timeline.
     connection.emit(event("session_snapshot", {
       snapshot_epoch: 5,
       snapshot_sequence: 2,
@@ -1122,8 +1113,6 @@ describe("AgentSession server authority", () => {
     expect(session.current.messages).toEqual([user, complete]);
     expect(session.current.queuedRequestIds).toEqual(["request_initial_queue"]);
 
-    // A genuinely newer same-cursor projection remains valid and advances the
-    // fence for both delayed ordered and deployment-transition legacy frames.
     connection.emit(event("session_snapshot", {
       snapshot_epoch: 5,
       snapshot_sequence: 4,
@@ -1308,11 +1297,8 @@ describe("AgentSession server authority", () => {
 
       connection.emit(liveDelta({ offset: 0, delta: "Hello" }));
       connection.emit(liveDelta({ offset: 5, delta: " world" }));
-      // Replay of an already-applied run and a gap beyond the local text are
-      // both render hints that no longer fit; each is dropped silently.
       connection.emit(liveDelta({ offset: 5, delta: " world" }));
       connection.emit(liveDelta({ offset: 99, delta: "lost" }));
-      // A delta for a different run or a non-assistant identity never applies.
       connection.emit(liveDelta({
         offset: 11,
         delta: "!",
@@ -1344,7 +1330,6 @@ describe("AgentSession server authority", () => {
         run_state: active(1, "running"),
       }));
       connection.emit(liveDelta({ offset: 0, delta: "First part." }));
-      // Ordinal 2 would skip a part; it must not create anything.
       connection.emit(liveDelta({ offset: 0, delta: "skipped", partOrdinal: 2 }));
       connection.emit(liveDelta({ offset: 0, delta: "Second part.", partOrdinal: 1 }));
 
@@ -1368,7 +1353,6 @@ describe("AgentSession server authority", () => {
       connection.emit(liveDelta({ offset: 0, delta: "Hello" }));
       connection.emit(liveDelta({ offset: 5, delta: " world" }));
 
-      // The durable snapshot cadence legitimately trails the delta stream.
       connection.emit(event("assistant_snapshot", {
         request_id: "request_active",
         message: message("assistant_live", "assistant", "Hello"),
@@ -1377,7 +1361,6 @@ describe("AgentSession server authority", () => {
         { type: "text", text: "Hello world" },
       ]);
 
-      // A non-prefix snapshot is an authoritative rewrite and always wins.
       connection.emit(event("assistant_snapshot", {
         request_id: "request_active",
         message: message("assistant_live", "assistant", "Rewritten answer"),
@@ -1386,7 +1369,6 @@ describe("AgentSession server authority", () => {
         { type: "text", text: "Rewritten answer" },
       ]);
 
-      // Later deltas continue from the rewrite's exact tail offset.
       connection.emit(liveDelta({ offset: 16, delta: " continues" }));
       expect(session.current.messages[0]?.parts).toEqual([
         { type: "text", text: "Rewritten answer continues" },
@@ -1430,8 +1412,6 @@ describe("AgentSession server authority", () => {
         messages: [],
         run_state: active(1, "running"),
       }));
-      // A first observable delta must be the exact start of the message;
-      // anything else waits for the healing assistant snapshot instead.
       connection.emit(liveDelta({ offset: 3, delta: "late tail" }));
       connection.emit(liveDelta({ offset: 0, delta: "late part", partOrdinal: 1 }));
 
@@ -1481,8 +1461,6 @@ describe("AgentSession server authority", () => {
         messages: [],
         run_state: active(1, "running"),
       }));
-      // Additive part shapes without text are legal on the wire; they must
-      // pass through the live-tail merge untouched.
       connection.emit(event("assistant_snapshot", {
         request_id: "request_active",
         message: {

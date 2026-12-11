@@ -1,10 +1,4 @@
 #!/usr/bin/env node
-/**
- * CSS Lint Script for SystemSculpt
- *
- * Checks for CSS selectors that could leak into Obsidian's native UI.
- * Run with: node scripts/lint-css.mjs
- */
 
 import fs from "fs";
 import path from "path";
@@ -16,21 +10,15 @@ const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.join(__dirname, "..");
 const CSS_DIR = path.join(ROOT_DIR, "src", "css");
 
-// ANSI colors
 const RED = "\x1b[31m";
 const GREEN = "\x1b[32m";
 const YELLOW = "\x1b[33m";
 const RESET = "\x1b[0m";
 const BOLD = "\x1b[1m";
 
-/**
- * Check if a selector is properly scoped to plugin containers
- */
 function isScopedToPlugin(selector) {
-  // Check if selector contains plugin-specific class/attribute after the Obsidian selector
   return /\.(systemsculpt-|ss-)/.test(selector) ||
          /\[data-type="systemsculpt-/.test(selector) ||
-         // Callouts the plugin writes into notes carry this callout metadata.
          /\[data-callout-metadata="systemsculpt"\]/.test(selector);
 }
 
@@ -40,11 +28,7 @@ function stripComments(content) {
   );
 }
 
-/**
- * Forbidden patterns that could affect Obsidian's native UI
- */
 const FORBIDDEN_PATTERNS = [
-  // Bare Obsidian selectors that DON'T contain plugin scoping
   {
     pattern: /^\.workspace-leaf-content\s+(?!\[data-type)/,
     check: (selector) => !isScopedToPlugin(selector),
@@ -71,11 +55,10 @@ const FORBIDDEN_PATTERNS = [
   },
   {
     pattern: /^\.file-explorer/,
-    check: () => true, // Always forbidden
+    check: () => true,
     message: ".file-explorer selector - directly targets Obsidian's file explorer",
     severity: "error",
   },
-  // Bare attribute selectors without plugin scoping
   {
     pattern: /^\[role=/,
     check: (selector) => !isScopedToPlugin(selector),
@@ -84,23 +67,11 @@ const FORBIDDEN_PATTERNS = [
   },
   {
     pattern: /^\[data-type=(?!"systemsculpt)/,
-    check: () => true, // Always forbidden if not systemsculpt
+    check: () => true,
     message: "Bare [data-type=] selector - must only target systemsculpt views",
     severity: "error",
   },
   {
-    // Top-level class selectors whose leading class lacks a plugin prefix
-    // (ss-/systemsculpt-) or a state prefix (is-/mod-). By the time a
-    // selector reaches this check, extractSelectors has already stripped
-    // the `{` and split comma lists, so this matches the bare selector
-    // text. Compound selectors that START with a prefixed class or with
-    // [data-type="systemsculpt-*"] scoping never match the `^.` anchor,
-    // so they stay silent by construction.
-    //
-    // Promoted from warning to ERROR once the tree reached zero bare
-    // classes: every top-level class must now carry the design-system
-    // naming (ss-*/systemsculpt-*, or is-*/mod-* state grammar), and the
-    // check:plugin/CI gate fails on any new bare class.
     pattern: /^\.(?!ss-|systemsculpt-|is-|mod-)[a-z][a-z0-9_-]*/,
     message: "Non-prefixed class - use an ss-* or systemsculpt-* prefix (state classes: is-*/mod-*)",
     severity: "error",
@@ -121,21 +92,15 @@ const RUNTIME_CUSTOM_PROPERTIES = new Set([
   "--ss-tool-text-lines",
 ]);
 
-/**
- * Allowed patterns (safe selectors)
- */
 const ALLOWED_PATTERNS = [
-  /^\.(systemsculpt-|ss-)/,                           // Plugin-prefixed classes
-  /^\.workspace-leaf-content\[data-type="systemsculpt-/,  // Scoped to plugin views
-  /^\.(theme-dark|theme-light)\s+\.(systemsculpt-|ss-)/, // Theme variations of plugin styles
-  /^:root\s*\{/,                                      // CSS variables in :root
-  /^@(keyframes|media|supports)/,                     // At-rules
-  /^\*.*systemsculpt/,                                // Universal selectors scoped to plugin
+  /^\.(systemsculpt-|ss-)/,
+  /^\.workspace-leaf-content\[data-type="systemsculpt-/,
+  /^\.(theme-dark|theme-light)\s+\.(systemsculpt-|ss-)/,
+  /^:root\s*\{/,
+  /^@(keyframes|media|supports)/,
+  /^\*.*systemsculpt/,
 ];
 
-/**
- * Parse a CSS file and extract selectors
- */
 function extractSelectors(content, filePath) {
   const selectors = [];
 
@@ -214,9 +179,6 @@ function splitSelectorList(value) {
   return selectors;
 }
 
-/**
- * Check a selector against patterns
- */
 function checkSelector(selectorInfo) {
   const { selector, line, file } = selectorInfo;
   const issues = [];
@@ -232,17 +194,14 @@ function checkSelector(selectorInfo) {
     return issues;
   }
 
-  // Skip if allowed
   for (const allowed of ALLOWED_PATTERNS) {
     if (allowed.test(selector)) {
       return issues;
     }
   }
 
-  // Check forbidden patterns
   for (const forbidden of FORBIDDEN_PATTERNS) {
     if (forbidden.pattern.test(selector)) {
-      // If there's a check function, use it to determine if this is truly an issue
       const isIssue = forbidden.check ? forbidden.check(selector) : true;
       if (isIssue) {
         issues.push({
@@ -275,23 +234,12 @@ function checkSelector(selectorInfo) {
   return issues;
 }
 
-/* ------------------------------------------------------------------ *
- * Design-system rules
- *
- * The design system (src/css/foundation/tokens.css) is the single source
- * of visual truth. These rules keep component sheets on the tokens:
- * no raw colors, tokenized radii/font-sizes/shadows/transitions, z-index
- * from the layer scale, and none of the selectors or flags the Obsidian
- * community scorecard warns about (`!important`, `:has()`).
- * ------------------------------------------------------------------ */
 
-/** Files exempt from token rules (they DEFINE the tokens/keyframes). */
 const TOKEN_SOURCE_FILES = new Set(["foundation/tokens.css"]);
 
 
-/** font-size values allowed besides var(--ss-*)/var(--chat-*)/calc/inherit. */
 const FONT_SIZE_LITERAL_ALLOW = new Set([
-  "16px", // keeps narrow-window text inputs readable
+  "16px",
   "inherit",
   "1em",
 ]);
@@ -316,7 +264,6 @@ const DECLARATION_RULES = [
     test: (value) => {
       const v = value.trim();
       if (FONT_SIZE_LITERAL_ALLOW.has(v)) return false;
-      // --ss-studio-text-node-font-size is a runtime contract written by TS.
       return !/var\(--ss-text|var\(--chat-|var\(--ss-studio-text-node-font-size|^calc\(/.test(v);
     },
     message: "font-size must come from the --ss-text-* scale (or the chat font-scale vars)",
@@ -335,7 +282,6 @@ const DECLARATION_RULES = [
     test: (value) => {
       const v = value.trim();
       if (v === "none") return false;
-      // Any raw duration literal (e.g. 0.2s / 150ms) outside tokens.
       return /(^|[\s,])\d+(\.\d+)?m?s\b/.test(v) && !/0\.01ms/.test(v);
     },
     message: "transition durations must use var(--ss-dur-*)",
@@ -346,7 +292,6 @@ const DECLARATION_RULES = [
       const v = value.trim();
       if (/var\(--ss-z|^calc\(/.test(v)) return false;
       const n = Number(v);
-      // Studio canvas layer tiers (0-20) are a documented local scale.
       return !(
         cssPath.startsWith("views/studio") &&
         Number.isInteger(n) &&
@@ -358,9 +303,6 @@ const DECLARATION_RULES = [
   },
 ];
 
-/**
- * Lint declarations inside a CSS file against the design-system rules.
- */
 function checkDeclarations(content, relPath) {
   const issues = [];
   const normalized = relPath.replace(/\\/g, "/");
@@ -377,8 +319,6 @@ function checkDeclarations(content, relPath) {
     const lineNum = idx + 1;
     const decl = line.match(/^\s*([a-z-]+)\s*:\s*([^;{}]+);?\s*$/);
 
-    // The Obsidian community scorecard reports each of these as a warning.
-    // Raise specificity instead, e.g. `:is(.ss-x, #ss-specificity-boost)`.
     if (line.includes("!important")) {
       issues.push({
         severity: "error",
@@ -490,9 +430,6 @@ export function lintCssDirectory({ cssDir }) {
   return { errorCount, warningCount, fileCount: cssFiles.length, issues };
 }
 
-/**
- * Recursively find all CSS files
- */
 function findCssFiles(dir) {
   const files = [];
 
@@ -509,9 +446,6 @@ function findCssFiles(dir) {
   return files;
 }
 
-/**
- * Main function
- */
 function main() {
   console.log(`${BOLD}CSS Lint - SystemSculpt${RESET}`);
   console.log("─".repeat(50));
@@ -532,7 +466,6 @@ function main() {
     issuesByFile.get(issue.file).push(issue);
   }
 
-  // Report issues
   for (const [file, issues] of issuesByFile) {
     console.log(`${BOLD}${file}${RESET}`);
 
@@ -545,7 +478,6 @@ function main() {
     console.log();
   }
 
-  // Summary
   console.log("─".repeat(50));
   if (errorCount === 0 && warningCount === 0) {
     console.log(`${GREEN}✓ All CSS selectors are properly scoped${RESET}`);
@@ -558,15 +490,11 @@ function main() {
     }
   }
 
-  // Exit with error code if there are errors
   if (errorCount > 0) {
     process.exit(1);
   }
 }
 
-// Run the CLI only when invoked directly (e.g. `node scripts/lint-css.mjs`),
-// not when imported (the check:plugin gate and the guard test import
-// lintCssDirectory instead).
 if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
   main();
 }

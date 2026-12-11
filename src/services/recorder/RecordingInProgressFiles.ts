@@ -1,17 +1,7 @@
 import { TFile, type App, type DataAdapter, type TAbstractFile } from "obsidian";
 
-/**
- * A recording streams here, not into the recordings folder. Obsidian Sync
- * skips dot-folders, so a growing file is never re-uploaded while recording;
- * only the finished file is moved to where Sync and the vault see it.
- */
 export const RECORDINGS_IN_PROGRESS_DIRECTORY = ".systemsculpt/recordings-in-progress";
-/**
- * An in-progress file the capture abandoned, renamed so recovery never
- * mistakes it for an interrupted recording. Recovery deletes it.
- */
 export const DISCARDED_RECORDING_SUFFIX = ".discarded";
-/** How long a moved recording may take to appear in the vault index. */
 const VAULT_INDEX_WAIT_MS = 5_000;
 
 type InProgressAdapter = Pick<DataAdapter, "exists" | "mkdir" | "rename" | "copy" | "remove">;
@@ -20,7 +10,6 @@ function fileName(path: string): string {
   return path.slice(path.lastIndexOf("/") + 1);
 }
 
-/** The hidden file a capture streams into, named like its final file. */
 export function inProgressRecordingPath(finalPath: string): string {
   return `${RECORDINGS_IN_PROGRESS_DIRECTORY}/${fileName(finalPath)}`;
 }
@@ -33,7 +22,6 @@ export function isDiscardedRecordingPath(path: string): boolean {
   return path.endsWith(DISCARDED_RECORDING_SUFFIX);
 }
 
-/** The final path for a recovered in-progress file, in the given recordings folder. */
 export function recordingPathIn(directory: string, inProgressPath: string): string {
   const base = directory.replace(/\/+$/, "");
   return base ? `${base}/${fileName(inProgressPath)}` : fileName(inProgressPath);
@@ -52,7 +40,6 @@ export async function ensureAdapterDirectory(adapter: Pick<DataAdapter, "exists"
   }
 }
 
-/** `desired`, or the first free `name-1.ext`, `name-2.ext`, … sibling. */
 export async function availableRecordingPath(
   adapter: Pick<DataAdapter, "exists">,
   desired: string,
@@ -71,13 +58,6 @@ export async function availableRecordingPath(
   throw new Error("Could not find an available filename for the captured audio.");
 }
 
-/**
- * Move a finished in-progress recording to its final vault path and return
- * the path used. A taken name gets a numbered sibling. If the rename fails,
- * the file is copied and the hidden original removed. The move is complete
- * once the file is on disk at its final path; the wait for the vault index
- * only lets transcription find it straight away.
- */
 export async function moveRecordingIntoVault(
   app: App,
   fromPath: string,
@@ -97,7 +77,7 @@ export async function moveRecordingIntoVault(
     try {
       await adapter.remove(fromPath);
     } catch {
-      // The copy is in place; a leftover hidden original is harmless.
+      // empty
     }
   }
   await waitForVaultFile(app, target, hostWindow);

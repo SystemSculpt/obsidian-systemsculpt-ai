@@ -61,9 +61,6 @@ function createIconButton(parent: HTMLElement, testId: string, label: string, ic
 
 function stateKind(kind: StatePaneOptions["kind"]): UiStateKind {
   if (kind === "error") return "error";
-  // The large processing pane owns an explicit progress treatment. Keep its
-  // semantics informational and reserve the shared loading spinner for compact
-  // lifecycle strips that opt into motion.
   if (kind === "processing") return "info";
   return "empty";
 }
@@ -82,13 +79,6 @@ function similarityPercent(score: number): number {
   return Math.round(Math.max(0, Math.min(1, score)) * 100);
 }
 
-/**
- * Owns the complete Similar Notes presentation state machine.
- *
- * The view coordinator supplies one view model and semantic actions; DOM shape,
- * copy, keyboard behavior, progress, result density, and drag affordances stay
- * local to this module.
- */
 export class SimilarNotesPresentation extends Component {
   public readonly element: HTMLElement;
 
@@ -101,7 +91,6 @@ export class SimilarNotesPresentation extends Component {
   private sourceName: string | null = null;
   private dragReleaseTimer: number | null = null;
   private dragging = false;
-  /** What the index strip currently shows; null when it shows nothing. */
   private indexStatusKey: string | null = null;
 
   constructor(parent: HTMLElement, private readonly actions: SimilarNotesPresentationActions) {
@@ -169,11 +158,6 @@ export class SimilarNotesPresentation extends Component {
     this.resultsEl.setAttribute("aria-busy", refreshing ? "true" : "false");
   }
 
-  /**
-   * Removes lifecycle state when semantic indexing is not an active capability.
-   * This keeps a previously-rendered progress/error strip from surviving an
-   * enabled -> disabled settings transition.
-   */
   public clearIndexSnapshot(): void {
     this.indexStatusKey = null;
     this.indexStatusEl.empty();
@@ -257,8 +241,6 @@ export class SimilarNotesPresentation extends Component {
 
     const progressTotal = Math.max(1, snapshot.total, snapshot.completed + snapshot.pending);
     const progressValue = Math.min(snapshot.completed, progressTotal);
-    // Lifecycle snapshots arrive for every indexed note; only repaint the
-    // strip when something it shows changed.
     const key = JSON.stringify([
       iconName,
       label,

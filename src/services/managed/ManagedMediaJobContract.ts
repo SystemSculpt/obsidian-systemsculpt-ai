@@ -2,13 +2,6 @@ import type { ManagedUploadedImageInput, ManagedImageOutputMetadata, ManagedVide
 import { MANAGED_IMAGE_OUTPUT_MAX_BYTES, MANAGED_VIDEO_OUTPUT_MAX_BYTES } from "./ManagedTypes";
 import { MANAGED_MEDIA_DELIVERY_MAX_OFFSET_MS as MEDIA_DELIVERY_MAX_OFFSET_MS } from "./ManagedMediaDeliveryTiming";
 
-/**
- * managed-job-protocol-v2 — the negotiated media contract that adds model
- * selection, video generation, and synthesized progress fields
- * (typical_duration_ms). Audio and documents retain their strict
- * managed-job-protocol-v1 parser in ManagedJobClient; media never shares
- * parsing state with it.
- */
 export const MANAGED_MEDIA_JOB_PROTOCOL = "managed-job-protocol-v2" as const;
 
 export type ManagedMediaKind = "image" | "video";
@@ -52,7 +45,6 @@ export interface ManagedMediaStatusResponse<Output> {
   usage: ManagedMediaUsage;
   poll_after_ms?: number;
   typical_duration_ms?: number;
-  /** HTTP Date as observation metadata; never read from the response body. */
   serverTimeMs?: number;
 }
 export interface ManagedMediaListResponse<Output> {
@@ -78,8 +70,6 @@ export interface ManagedMediaDeliveryAcknowledgment {
   acknowledged_at: string;
 }
 
-// Server-authored codes and messages are still untrusted input: only a small
-// character set and bounded length may reach users or logs.
 const SERVER_CODE_PATTERN = /^[a-z][a-z0-9_]{0,63}$/;
 const SERVER_MESSAGE_PATTERN = /^[\x20-\x7E]{1,240}$/;
 const MODEL_PATTERN = /^(?!.*:\/\/)[A-Za-z0-9][A-Za-z0-9./_:-]{0,159}$/;
@@ -87,13 +77,9 @@ const UPLOADED_KEY_PATTERN = /^[A-Za-z0-9][A-Za-z0-9/_.-]*$/;
 const SHA256_PATTERN = /^[a-f0-9]{64}$/;
 const IMAGE_MIME_TYPES = ["image/png", "image/jpeg", "image/webp"] as const;
 const VIDEO_MIME_TYPES = ["video/mp4", "video/webm", "video/quicktime"] as const;
-// Image models publish their own aspect/size matrices via the server catalog,
-// so the client checks shape only ('auto', 'match_input_image', or W:H with
-// optional decimals; a pixel/K size token) and the server enforces membership.
 const IMAGE_ASPECT_RATIO_PATTERN = /^\d{1,2}(\.\d{1,2})?:\d{1,2}(\.\d{1,2})?$/;
 const VIDEO_ASPECT_RATIO_PATTERN = /^[0-9]{1,2}:[0-9]{1,2}$/;
 const IMAGE_SIZE_PATTERN = /^\d{1,4}(\.\d{1,2})?K?$/i;
-// Quality and background values are model-specific; the server checks membership.
 const IMAGE_OPTION_TOKEN_PATTERN = /^[a-z][a-z0-9_-]{0,23}$/;
 const MEDIA_STATUSES: readonly ManagedMediaJobStatus[] = ["queued", "processing", "succeeded", "failed", "expired"];
 
@@ -101,10 +87,6 @@ type JsonObject = Record<string, unknown>;
 type DecodeFailure = (message?: string) => never;
 type ImageInput = { mime_type: string; size_bytes: number; sha256: string };
 
-/**
- * Owns the strict v2 media contract, not HTTP dispatch or verified byte delivery.
- * Keep its exact envelopes distinct from additive catalog/admission contracts.
- */
 export function createManagedMediaDecoder(malformed: DecodeFailure, invalid: DecodeFailure, now: () => number) {
   function exact(value: unknown, required: readonly string[], optional: readonly string[] = []): JsonObject {
     if (!value || typeof value !== "object" || Array.isArray(value)) malformed();
@@ -135,9 +117,6 @@ export function createManagedMediaDecoder(malformed: DecodeFailure, invalid: Dec
     return text;
   }
 
-  // Terminal failure detail is advisory presentation data, so unsafe or
-  // unexpected shapes degrade to the generic terminal message instead of
-  // rejecting an otherwise valid job snapshot.
   function jobError(value: unknown): { code: string | null; message: string | null } | null {
     if (value === null || typeof value !== "object" || Array.isArray(value)) return null;
     const holder = value as JsonObject;

@@ -583,7 +583,6 @@ describe("AgentTranscriptRepository", () => {
     const reconciled = await repository.reconcileServerHistory(projectedServerHistory(100));
     expect(storage.saveChat).toHaveBeenCalledTimes(1);
 
-    // The terminal assistant save carries its own synthesized timestamps.
     const saved = await repository.persistAssistant(projectedServerHistory(20_000)[1]);
     expect(storage.saveChat).toHaveBeenCalledTimes(1);
     expect(saved.version).toBe(reconciled.version);
@@ -986,15 +985,12 @@ describe("AgentTranscriptRepository", () => {
 
   it("does not rewrite history when the projected echo only reorders message keys", async () => {
     const { repository, storage } = createHarness();
-    // The locally committed user row serializes as {role, content, message_id}.
     const committed = await repository.commitUser({
       kind: "append",
       message: user("user-1", "Check the plan."),
     }, conversationId);
     expect(committed.version).toBe(1);
 
-    // The server-projected echo of the same message carries identical fields
-    // in a different insertion order: {role, message_id, content}.
     const reorderedEcho = {
       role: "user",
       message_id: "user-1",
@@ -1475,7 +1471,6 @@ describe("AgentTranscriptRepository", () => {
     }).toThrow(TypeError);
     expect(Object.isFrozen(accepted.messages)).toBe(true);
     expect(repository.snapshot().messages[0].content).toBe("u1");
-    // Snapshots share the stored graph instead of cloning it.
     expect(repository.snapshot().messages).toBe(accepted.messages);
   });
 
@@ -1494,7 +1489,6 @@ describe("AgentTranscriptRepository with saved chat notes", () => {
   const conversationId = "conversation_0123456789abcdef0123456789abcdef";
   const chatPath = "SystemSculpt/Chats/chat-1.md";
 
-  /** Notes held in memory; every write updates the note's stat, as Obsidian's vault does. */
   function noteVault() {
     const notes = new Map<string, { file: TFile; content: string }>();
     let clock = 1_000;
@@ -1523,7 +1517,6 @@ describe("AgentTranscriptRepository with saved chat notes", () => {
     return { app: { vault } as unknown as App, vault, notes };
   }
 
-  /** The server's durable history for one turn that read a note, as the session projects it. */
   function serverHistory(
     noteText: string,
     now: number,
@@ -1572,7 +1565,6 @@ describe("AgentTranscriptRepository with saved chat notes", () => {
     return projection.history({ kind: "prefix", now })!.messages as readonly ChatMessage[];
   }
 
-  /** The same history as chats saved it before tool results were bounded. */
   function withFullReadResult(messages: readonly ChatMessage[], noteText: string): ChatMessage[] {
     const result = { success: true, data: { files: [{ path: "Plan.md", content: noteText }] } };
     return messages.map((message) => {
@@ -1587,7 +1579,6 @@ describe("AgentTranscriptRepository with saved chat notes", () => {
     });
   }
 
-  /** Older versions wrote each tool call as indented JSON. */
   function indentToolCalls(note: string): string {
     return note.replace(/<!-- TOOL-CALLS\n(.*)\n-->/g, (_block, json: string) =>
       `<!-- TOOL-CALLS\n${JSON.stringify(JSON.parse(json), null, 2).replace(/>/g, "\\u003e")}\n-->`);
@@ -1931,7 +1922,6 @@ describe("AgentTranscriptRepository with saved chat notes", () => {
 
     const repository = openChat(app);
     const loaded = await repository.load("chat-1");
-    // The server hydrates the chat with its own clocks and bounded tool results.
     const reconciled = await repository.reconcileServerHistory(serverHistory(noteText, 9_000_000));
 
     expect(vault.modify).not.toHaveBeenCalled();
@@ -1939,7 +1929,6 @@ describe("AgentTranscriptRepository with saved chat notes", () => {
     expect(notes.get(chatPath)!.content).toBe(saved);
     expect(reconciled.version).toBe(loaded!.version);
 
-    // The next real save stores the bounded summary instead of the whole note.
     await repository.commitUser({ kind: "append", message: user("user-2", "Thanks.") }, conversationId);
     const rewritten = notes.get(chatPath)!.content;
     expect(vault.process).toHaveBeenCalledTimes(1);

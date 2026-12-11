@@ -37,11 +37,8 @@ import { STUDIO_IMAGE_BOARD_TOOL_KEYS, StudioImageBoardToolbar } from "./StudioI
 
 export type StudioImageBoardEditorOptions = StudioImageBoardAssetIo & {
   app: App;
-  /** The card's media area; the stage takes the place of the image. */
   contentEl: HTMLElement;
-  /** Where the toolbar mounts. */
   toolbarHost: HTMLElement;
-  /** True when the toolbar floats over the Studio workspace instead of sitting in the card. */
   toolbarDocked: boolean;
   node: StudioNodeInstance;
   nodeRunState: StudioNodeRunDisplayState;
@@ -52,18 +49,13 @@ export type StudioImageBoardEditorOptions = StudioImageBoardAssetIo & {
     value: StudioJsonValue,
     options?: StudioGraphNodeMutationOptions
   ) => void;
-  /** Asks the host to leave edit mode for this node. */
   onClose: (nodeId: string) => void;
 };
 
 export type StudioImageBoardEditorHandle = {
-  /** Adopts the node after a change made elsewhere, such as undo. */
   syncNode: (node: StudioNodeInstance) => void;
-  /** True when the key belonged to the editor. */
   handleKeyDown: (event: KeyboardEvent) => boolean;
-  /** True when the paste belonged to the editor. */
   handlePaste: (event: ClipboardEvent) => boolean;
-  /** Saves the flattened image and asks the host to close. */
   finish: () => Promise<void>;
   dispose: () => void;
 };
@@ -78,12 +70,6 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/**
- * Edits one image node where it sits on the Studio canvas. It composes the
- * session (state), the stage (pixels and gestures), and the toolbar, and owns
- * what crosses the edge of the board: loading images, adding pictures,
- * copying the result, and saving the flattened image on the way out.
- */
 class StudioImageBoardEditor implements StudioImageBoardEditorHandle {
   private readonly session: StudioImageBoardSession;
   private readonly stage: StudioImageBoardStage;
@@ -185,11 +171,9 @@ class StudioImageBoardEditor implements StudioImageBoardEditorHandle {
         if (id) this.session.duplicateLayer(id);
         return consume();
       }
-      // Select-all and cut would act on Studio nodes behind the editor.
       if (lower === "a" || lower === "x") {
         return consume();
       }
-      // Undo, redo, and zoom stay with Studio; board edits are ordinary history.
       return false;
     }
     if (event.altKey) {
@@ -208,7 +192,6 @@ class StudioImageBoardEditor implements StudioImageBoardEditorHandle {
         return consume();
       case "Delete":
       case "Backspace":
-        // Always spent here: it must never delete the node being edited.
         this.removeSelected();
         return consume();
       case "ArrowLeft":
@@ -229,7 +212,6 @@ class StudioImageBoardEditor implements StudioImageBoardEditorHandle {
     if (key.length === 1) {
       const tool = this.base && !event.shiftKey ? STUDIO_IMAGE_BOARD_TOOL_KEYS[lower] : undefined;
       if (tool) this.session.setTool(tool);
-      // Plain keys never fall through to the canvas shortcuts underneath.
       return consume();
     }
     return false;
@@ -267,7 +249,6 @@ class StudioImageBoardEditor implements StudioImageBoardEditorHandle {
   finish(): Promise<void> {
     if (!this.finishing) {
       this.finishing = this.saveAndClose().finally(() => {
-        // Still mounted only if the host declined to close.
         this.finishing = null;
         this.busy = null;
         this.render();
@@ -306,7 +287,6 @@ class StudioImageBoardEditor implements StudioImageBoardEditorHandle {
     }
     for (const layer of this.session.board.layers) {
       if (layer.kind === "image" && !this.images.get(layer.asset)) {
-        // Repaint when a stacked image arrives; a missing one simply stays blank.
         void this.images.load(layer.asset).then(() => this.stage.render(), () => undefined);
       }
     }
@@ -351,7 +331,6 @@ class StudioImageBoardEditor implements StudioImageBoardEditorHandle {
     if (!layer || layer.kind !== "magnify" || !this.base) {
       return;
     }
-    // Zooming in grows the lens away from its area; it stays on the picture.
     const lens = studioImageBoardKeepLensInside(
       layer,
       { ...studioImageBoardLensAtZoom(layer, zoom), rotation: layer.rotation },
@@ -370,7 +349,6 @@ class StudioImageBoardEditor implements StudioImageBoardEditorHandle {
       this.session.patchLayer(layer.id, { strokeWidth });
       return;
     }
-    // An arrow's box is the arrow, so its weight is the box height.
     const height = studioImageBoardArrowThicknessPx(strokeWidth, this.base) / this.base.height;
     this.session.patchLayer(layer.id, {
       strokeWidth,
@@ -396,8 +374,6 @@ class StudioImageBoardEditor implements StudioImageBoardEditorHandle {
           return;
         }
         const frame = studioImageBoardOutputFrame(this.session.board);
-        // Its own size when that reads well; otherwise large enough to grab
-        // and small enough to leave the picture beneath it in view.
         const fit = Math.min(
           (frame.width * base.width) / image.width,
           (frame.height * base.height) / image.height
@@ -425,7 +401,6 @@ class StudioImageBoardEditor implements StudioImageBoardEditorHandle {
     }
   }
 
-  /** Every stacked image decoded, or a refusal: a picture must never silently drop out. */
   private async completeScene(): Promise<StudioImageBoardScene> {
     const scene = this.scene();
     if (!scene) {
@@ -455,10 +430,6 @@ class StudioImageBoardEditor implements StudioImageBoardEditorHandle {
     }
   }
 
-  /**
-   * An editor taken down while it flattens saves nothing more: by then the
-   * node of that name may belong to another project, or to a later edit.
-   */
   private async saveAndClose(): Promise<void> {
     this.stage.endTextEdit();
     this.busy = "done";
@@ -483,7 +454,6 @@ class StudioImageBoardEditor implements StudioImageBoardEditorHandle {
       if (this.disposed) {
         return;
       }
-      // The edits themselves are already saved; only the flattened copy is missing.
       new Notice(`Your edits are saved, but the finished image could not be produced. ${messageOf(error)}`);
     }
     this.options.onClose(this.options.node.id);

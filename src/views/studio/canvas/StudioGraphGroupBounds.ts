@@ -56,7 +56,6 @@ export function computeStudioGraphGroupBounds(
     maxY = Math.max(maxY, node.position.y + nodeHeight);
   }
 
-  // A grouped shape stretches the same frame; its size is already in the model.
   if (group.shapeIds && group.shapeIds.length > 0) {
     const shapes = options?.getShape
       ? group.shapeIds.map(options.getShape).filter((shape): shape is StudioShapeInstance => Boolean(shape))

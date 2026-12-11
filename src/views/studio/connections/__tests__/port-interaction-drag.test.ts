@@ -9,7 +9,6 @@ import { createEmptyStudioProject } from "../../../../studio/schema";
 import { workflowNode } from "../../../../studio/nodes/workflowNode";
 import { jsonNode } from "../../../../studio/nodes/jsonNode";
 
-// jsdom has no PointerEvent and no setPointerCapture; provide minimal shims.
 class FakePointerEvent extends MouseEvent {
   pointerId: number;
   constructor(type: string, init: MouseEventInit & { pointerId?: number }) {
@@ -105,7 +104,6 @@ describe("StudioPortInteraction drag-to-connect", () => {
       describeConnectionAutoCreate: () => null,
     };
 
-    // The whole point: read the pending source AT THE MOMENT of commit.
     let sourceAtCommit: string | null = "UNSET";
     const interaction = new StudioPortInteraction(host as never, store, {
       onConnectionCommit: () => {
@@ -159,7 +157,6 @@ describe("StudioPortInteraction drag-to-connect", () => {
       width: 12,
       height: 12,
     });
-    // Far outside the pin snap radius: only the card drop can resolve it.
     const targetPin = makePin("ss-studio-port-pin is-input", "dst", "in", {
       left: 400,
       top: 400,

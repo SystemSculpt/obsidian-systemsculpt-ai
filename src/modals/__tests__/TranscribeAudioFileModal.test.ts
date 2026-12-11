@@ -417,7 +417,6 @@ describe("TranscribeAudioFileModal", () => {
     }
     await (h.modal as any).picker.selectDeviceFile(h.deviceFile);
     const running = (h.modal as any).handleTranscribe();
-    // A missing slice implementation must fail instead of hanging this test.
     await Promise.race([started, running]);
     expect(phase === "read" ? h.slice : phase === "append" ? h.append : h.rename).toHaveBeenCalled();
     h.modal.onClose();

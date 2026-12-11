@@ -1,29 +1,21 @@
-/**
- * DiffViewer component - shows only changed sections with minimal context
- */
 
 import { DiffResult, DiffLine } from '../utils/diffUtils';
 import { createUiAction } from '../core/ui/surface';
 
 let diffContentSequence = 0;
 
-/**
- * Why a diff is empty. An empty diff has more than one cause and they are not
- * equivalent: "identical" is safe to approve, the rest are edits that will not
- * apply. Rendering them all as "No changes" hides a failure behind a non-event.
- */
 export type DiffEmptyReason = 'identical' | 'unmatched' | 'missing';
 
 export interface DiffViewerOptions {
   container: HTMLElement;
   diffResult: DiffResult;
   fileName: string;
-  maxContextLines?: number; // Context lines around changes (default 2)
-  showLineNumbers?: boolean; // Show line numbers (default false for compactness)
-  emptyReason?: DiffEmptyReason; // Why there is nothing to show (default 'identical')
-  emptyDetail?: string; // Extra context for the empty state, e.g. unmatched edit count
-  hideHeader?: boolean; // A single-file card already names the file and change size
-  maxVisibleLines?: number; // Disclose the complete diff instead of silently clipping it
+  maxContextLines?: number;
+  showLineNumbers?: boolean;
+  emptyReason?: DiffEmptyReason;
+  emptyDetail?: string;
+  hideHeader?: boolean;
+  maxVisibleLines?: number;
 }
 
 export class DiffViewer {
@@ -54,10 +46,8 @@ export class DiffViewer {
     this.container.classList.add('systemsculpt-diff-viewer');
     this.container.classList.toggle('is-blocked', this.emptyReason !== 'identical');
 
-    // A single-file approval already names the file above its preview.
     if (!this.hideHeader) this.createHeader();
 
-    // Create diff content with change hunks
     this.createChangeHunks();
   }
 
@@ -66,7 +56,6 @@ export class DiffViewer {
       cls: 'systemsculpt-diff-header'
     });
 
-    // File name and stats in one line
     const fileInfo = header.createDiv({
       cls: 'systemsculpt-diff-file-info'
     });
@@ -77,7 +66,6 @@ export class DiffViewer {
       text: this.fileName
     });
 
-    // Stats
     const stats = fileInfo.createSpan({
       cls: 'systemsculpt-diff-stats'
     });
@@ -92,7 +80,6 @@ export class DiffViewer {
         this.container.addClass('is-blocked');
       }
     } else {
-      // Create separate spans for additions and deletions to style them independently
       if (this.diffResult.stats.additions > 0) {
         stats.createSpan({
           cls: 'systemsculpt-diff-additions',
@@ -100,7 +87,6 @@ export class DiffViewer {
         });
       }
       if (this.diffResult.stats.deletions > 0) {
-        // Add space between additions and deletions if both exist
         if (this.diffResult.stats.additions > 0) {
           stats.createSpan({ text: ' ' });
         }
@@ -154,7 +140,6 @@ export class DiffViewer {
     });
     content.classList.toggle('is-disclosed', this.maxVisibleLines !== undefined);
 
-    // Group lines into change hunks (continuous groups of changes with context)
     const hunks = this.diffResult.hunks
       ? this.diffResult.hunks.flatMap((hunk) => this.groupIntoHunks(hunk))
       : this.groupIntoHunks(this.diffResult.lines);
@@ -163,7 +148,6 @@ export class DiffViewer {
       const notice = content.createDiv({
         cls: 'systemsculpt-diff-no-changes-notice',
       });
-      // Without the header row, the notice carries the headline itself.
       if (this.hideHeader) {
         notice.createEl('strong', { cls: 'systemsculpt-diff-no-changes-headline', text: this.emptyHeadline() });
         notice.appendText(' ');
@@ -223,25 +207,19 @@ export class DiffViewer {
       if (line.type === 'unchanged') {
         contextBuffer.push(line);
         
-        // If we've collected too much context, start a new hunk
         if (contextBuffer.length > this.maxContextLines * 2) {
-          // Close current hunk with context if it has changes
           if (currentHunk.length > 0) {
             currentHunk.push(...contextBuffer.slice(0, this.maxContextLines));
             hunks.push([...currentHunk]);
             currentHunk = [];
           }
           
-          // Reset context buffer, keeping only recent context
           contextBuffer = contextBuffer.slice(-this.maxContextLines);
         }
       } else {
-        // This is a change line
         if (currentHunk.length === 0) {
-          // Starting new hunk - add preceding context
           currentHunk.push(...contextBuffer.slice(-this.maxContextLines));
         } else {
-          // Continuing hunk - add all buffered context
           currentHunk.push(...contextBuffer);
         }
         
@@ -250,7 +228,6 @@ export class DiffViewer {
       }
     }
     
-    // Close final hunk if it has changes
     if (currentHunk.length > 0) {
       currentHunk.push(...contextBuffer.slice(0, this.maxContextLines));
       hunks.push(currentHunk);
@@ -264,12 +241,10 @@ export class DiffViewer {
       cls: 'systemsculpt-diff-hunk'
     });
 
-    // Add separator for multiple hunks
     if (index > 0) {
       hunkEl.addClass('systemsculpt-diff-hunk-separated');
     }
 
-    // Hunk header with location summary
     const hunkSummary = this.computeHunkSummary(hunk);
     if (hunkSummary) {
       hunkEl.createDiv({
@@ -278,12 +253,9 @@ export class DiffViewer {
       });
     }
 
-    // Create lines container
     const linesContainer = hunkEl.createDiv({
       cls: 'systemsculpt-diff-lines'
     });
-    // Every number column in a hunk is as wide as its longest number, so a
-    // line with no old (or new) number keeps its text in line with the rest.
     const digits = hunk.reduce((widest, line) => Math.max(
       widest,
       String(line.oldLineNumber ?? '').length,
@@ -291,7 +263,6 @@ export class DiffViewer {
     ), 1);
     linesContainer.setCssProps({ '--ss-diff-number-digits': String(digits) });
 
-    // Render each line in the hunk
     hunk.forEach(line => {
       this.createCompactLine(linesContainer, line);
     });
@@ -303,7 +274,6 @@ export class DiffViewer {
       attr: { "data-testid": "chat.diff.line", "data-change": line.type }
     });
 
-    // Optional line numbers (only if enabled and space allows)
     if (this.showLineNumbers) {
       lineEl.createSpan({
         cls: 'systemsculpt-diff-line-number systemsculpt-diff-line-number-old',
@@ -316,7 +286,6 @@ export class DiffViewer {
       });
     }
 
-    // Line prefix (compact)
     const prefix = lineEl.createSpan({
       cls: 'systemsculpt-diff-prefix'
     });
@@ -333,20 +302,17 @@ export class DiffViewer {
         break;
     }
 
-    // Line content
     const content = lineEl.createSpan({
       cls: 'systemsculpt-diff-line-content',
       attr: { "data-testid": "chat.diff.content" },
       text: line.content || ''
     });
 
-    // Handle empty lines
     if (!line.content && line.content !== '') {
       content.textContent = '\u00a0';
     }
   }
 
-  /** A standard unified-diff range ("-3,4 +3,5"); the change count has its own badge. */
   private computeHunkSummary(hunk: DiffLine[]): string | null {
     const firstOld = hunk.find((line) => typeof line.oldLineNumber === 'number');
     const firstNew = hunk.find((line) => typeof line.newLineNumber === 'number');
@@ -355,7 +321,6 @@ export class DiffViewer {
     }
     const oldCount = hunk.filter((line) => typeof line.oldLineNumber === 'number').length;
     const newCount = hunk.filter((line) => typeof line.newLineNumber === 'number').length;
-    // An empty side starts at the line before the change, as in unified diff.
     const oldStart = firstOld?.oldLineNumber ?? Math.max(0, (firstNew?.newLineNumber ?? 1) - 1);
     const newStart = firstNew?.newLineNumber ?? Math.max(0, (firstOld?.oldLineNumber ?? 1) - 1);
     const range = (start: number, count: number) => count === 1 ? `${start}` : `${start},${count}`;

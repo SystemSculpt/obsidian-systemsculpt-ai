@@ -66,11 +66,6 @@ function asRecord(value: unknown): Record<string, unknown> | null {
     : null;
 }
 
-/**
- * Admits the persisted recovery format without normalizing or dropping fields.
- * Source metadata remains additive; the record and other nested envelopes do not.
- * Mutation policy belongs to the store, not this historical record format.
- */
 export function decodeManagedRecoveryRecord(value: unknown): ManagedJobRecoveryRecord {
   const record = asRecord(value);
   if (!record) {
@@ -416,8 +411,6 @@ function validateLocalCommitReceipt(value: unknown): asserts value is ManagedLoc
   if (keys.some((key) => !["kind", "outputPath", "contentSha256", "marker"].includes(key))) {
     throw new ManagedRecoveryError("invalid_record", "Invalid local commit receipt.");
   }
-  // Preserve the persisted format's string coercion, including its strict-kind
-  // marker checks below. Admission is not a migration or a hardening pass.
   if (!["marker", "exact"].includes(String(receipt.kind))) {
     throw new ManagedRecoveryError("invalid_record", "Invalid local commit receipt kind.");
   }

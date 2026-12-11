@@ -13,12 +13,6 @@ const MANAGED_NODE_CONFIG_MIGRATION_ID = "studio.managed-node-config.v1";
 const RETIRED_HTTP_NODE_MIGRATION_ID = "studio.retire-http-request.v1";
 const TEXT_NODE_KINDS_MIGRATION_ID = "studio.text-node-kinds.v1";
 
-/**
- * Every migration stamp a born-current project starts with. v2 documents do
- * not persist migration history: their content is by definition written in
- * the current dialect, so parse stamps the full set to keep the migration
- * pass from ever rewriting freshly parsed v2 projects.
- */
 export const ALL_STUDIO_GRAPH_MIGRATION_IDS: readonly string[] = [
   PATH_ONLY_PORTS_MIGRATION_ID,
   PROMPT_TEMPLATE_INLINE_MIGRATION_ID,
@@ -31,23 +25,11 @@ export const ALL_STUDIO_GRAPH_MIGRATION_IDS: readonly string[] = [
   TEXT_NODE_KINDS_MIGRATION_ID,
 ];
 
-/**
- * One-shot kind renames applied as a single atomic lookup: every node kind is
- * mapped through this table at most once, so a project persisted with BOTH
- * legacy kinds can never chain studio.label -> studio.text ->
- * studio.text_output. The pass is gated on TEXT_NODE_KINDS_MIGRATION_ID
- * because "studio.text" is reused: pre-migration it names the port-bearing
- * text-output node, post-migration it names the visual canvas Text node
- * (formerly "studio.label"). Once the stamp is present the pass never runs
- * again, and the stamp is recorded even for projects that contained neither
- * legacy kind so text nodes created later are never falsely renamed.
- */
 const LEGACY_TEXT_NODE_KIND_RENAMES: Record<string, string> = {
   "studio.text": "studio.text_output",
   "studio.label": "studio.text",
 };
 
-/** Node kinds a v1 file can still carry that the registry no longer defines; the passes below rewrite or remove them. */
 export const RETIRED_STUDIO_NODE_KINDS: ReadonlySet<string> = new Set([
   "studio.label",
   "studio.http_request",
@@ -151,18 +133,6 @@ function asFiniteGeometryNumber(value: StudioJsonValue | undefined): number | nu
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-/**
- * Moves legacy canvas geometry out of node config and into the first-class
- * node.size field.
- *
- * Deliberately stampless and unconditional: "size is absent while
- * config.width/config.height hold numbers" is unambiguous (unlike the text
- * kind rename, where a kind id was reused and only a stamp could
- * disambiguate), the pass is a no-op on already-migrated nodes, and no
- * production write path emits config geometry anymore (guarded by
- * studio-node-geometry.test.ts). Migration is lossless: values
- * move unclamped — the geometry resolvers clamp at read time.
- */
 function migrateNodeGeometryToSize(
   nodes: StudioProjectV1["graph"]["nodes"]
 ): {
@@ -183,7 +153,6 @@ function migrateNodeGeometryToSize(
     delete nextConfig.width;
     delete nextConfig.height;
 
-    // An existing first-class size is authoritative; only strip the stale keys.
     if (node.size) {
       return {
         ...node,
@@ -194,9 +163,6 @@ function migrateNodeGeometryToSize(
     const width = asFiniteGeometryNumber(config.width);
     const height = asFiniteGeometryNumber(config.height);
 
-    // Non-numeric garbage is dropped without minting a size; partial data
-    // fills the missing dimension with the kind's default rendered value so
-    // rendering stays identical to the pre-migration read path.
     if (width === null && height === null) {
       return {
         ...node,
@@ -354,7 +320,6 @@ function migrateResendAudienceSyncNodes(
       }
       if (edge.toPortId === "emails") {
         changed = true;
-        // Dropped intentionally: the retired placeholder does not consume payload data.
         continue;
       }
     }
@@ -370,7 +335,6 @@ function migrateResendAudienceSyncNodes(
       }
       if (edge.fromPortId === "synced") {
         changed = true;
-        // Dropped intentionally: the retired placeholder has no success result.
         continue;
       }
     }
@@ -580,8 +544,6 @@ export function migrateStudioProjectToPathOnlyPorts(project: StudioProjectV1): {
   let sourceNodes = project.graph.nodes;
   if (!textKindStampApplied) {
     textKindMigrationRan = true;
-    // Force a rewrite even when no node needed renaming: the stamp itself is
-    // the guard that keeps future (post-rename) "studio.text" nodes intact.
     changed = true;
     sourceNodes = sourceNodes.map((node) => {
       const renamedKind = LEGACY_TEXT_NODE_KIND_RENAMES[node.kind];
@@ -641,9 +603,6 @@ export function migrateStudioProjectToPathOnlyPorts(project: StudioProjectV1): {
     changed = true;
   }
 
-  // Geometry must be promoted before any retirement pass replaces config.
-  // Retired nodes keep first-class canvas size, while their legacy request
-  // fields (including width/height-adjacent secrets) are discarded below.
   const geometryMigration = migrateNodeGeometryToSize(nodes);
   if (geometryMigration.changed) {
     changed = true;

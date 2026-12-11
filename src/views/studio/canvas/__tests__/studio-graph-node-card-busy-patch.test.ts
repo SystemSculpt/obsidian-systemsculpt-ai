@@ -33,7 +33,6 @@ function render(kind: string, busy: boolean, config: StudioNodeInstance["config"
   return { handle, nodeEl: handle.element };
 }
 
-/** Everything a lock changes, element by element in document order. */
 function lockState(nodeEl: HTMLElement): string[] {
   return [nodeEl, ...nodeEl.querySelectorAll<HTMLElement>("*")].map(element => {
     const control = element as HTMLElement & { disabled?: boolean; readOnly?: boolean };
@@ -52,7 +51,6 @@ describe("a run starting or ending, patched into a mounted card", () => {
 
   const cases: Array<[string, StudioNodeInstance["config"]]> = [
     ...patchable.map(kind => [kind, {}] as [string, StudioNodeInstance["config"]]),
-    // The picture is the card; its action bar rides below it.
     ["studio.media_ingest", { sourcePath: "Assets/photo.png" }],
   ];
 

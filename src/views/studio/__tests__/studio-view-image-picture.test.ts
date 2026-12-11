@@ -174,10 +174,8 @@ describe("StudioImageEditingController: the picture an image node shows", () => 
     expect(h.board().lastRenderedAsset).toEqual(FLATTENED);
     expect(h.board().sourceAssetPath).toBe(SOURCE.path);
     expect(h.board().lastRenderedOf).toBe(studioImageBoardDrawingKey(board));
-    // Bookkeeping, not an edit to undo.
     expect(h.context.commitCurrentProjectMutationAsync.mock.calls[0][2]).toEqual({ captureHistory: false });
 
-    // The second time it is simply read back.
     await expect(h.picture()).resolves.toEqual(FLATTENED);
     expect(composeStudioImageBoardAsset).toHaveBeenCalledTimes(1);
   });
@@ -232,7 +230,6 @@ describe("StudioImageEditingController: the picture an image node shows", () => 
   });
 
   it("is flattened again when the picture on record is of other layers", async () => {
-    // As an undo leaves it: the blur is back on the board, the picture is from before it.
     const stale = asset("stale");
     const h = harness({
       [STUDIO_IMAGE_BOARD_CONFIG_KEY]: serializeStudioImageBoard(
@@ -250,7 +247,6 @@ describe("StudioImageEditingController: the picture an image node shows", () => 
     jest.mocked(resolveStudioImageBoardBaseAsset).mockRejectedValue(new Error("still syncing"));
     const h = harness(
       { [STUDIO_IMAGE_BOARD_CONFIG_KEY]: serializeStudioImageBoard(blurred()) },
-      // An output left from a run made before the blur was added.
       { preview_asset: SOURCE, preview_path: SOURCE.path }
     );
 

@@ -152,10 +152,8 @@ describe("run line (spec 4.1)", () => {
       .toMatchObject({ label: "1,000 credits", tone: "warning" });
     expect(segments(state({ ...hosted, account: "no-plan", credits: credits({ totalRemaining: 0, availableUnreserved: 0 }) }))[2])
       .toMatchObject({ label: "Out of credits", tone: "danger", action: "credits" });
-    // A spent starter account goes straight to Monthly checkout (T-5302).
     expect(segments(state({ ...hosted, account: "no-plan", credits: credits({ includedCreditsEntitled: false, totalRemaining: 0, availableUnreserved: 0 }) }))[2])
       .toMatchObject({ label: "Out of credits", tone: "danger", action: "monthly" });
-    // A spent past-due subscriber fixes their card, never a second checkout (T-5348).
     expect(segments(state({ ...hosted, account: "no-plan", credits: credits({ includedCreditsEntitled: false, subscriptionStatus: "past_due", totalRemaining: 0, availableUnreserved: 0 }) }))[2])
       .toMatchObject({ label: "Out of credits", tone: "danger", action: "update-card" });
     expect(segments(state({ ...hosted, account: "signed-out" }))[2])
@@ -332,7 +330,6 @@ describe("empty state: what Pro adds (T-5585)", () => {
     expect(presentEmptyState(state({ account: "paid", credits: null })).pro).toBeNull();
     expect(presentEmptyState(state({ account: "signed-in", credits: null })).pro).toBeNull();
     expect(presentEmptyState(state({ account: "paid", credits: credits({ ...paid, subscriptionStatus: "past_due" }) })).pro).toBeNull();
-    // An older server that omits the plan status cannot prove there is no plan.
     expect(presentEmptyState(state({ account: "signed-in", credits: credits({ ...starter, subscriptionStatus: undefined }) })).pro).toBeNull();
   });
 
@@ -409,7 +406,6 @@ describe("empty states (spec 3.1)", () => {
     const noPlan = presentEmptyState(state({ backend: "systemsculpt", account: "no-plan" }));
     expect(noPlan.lead).toBe("Start free with 500 credits, or choose a plan.");
     expect(noPlan.offer?.actions).toEqual(["see-plans"]);
-    // Spent starter credits: no "Start free" contradiction; the Monthly line above the composer is the one tap (T-5302).
     const spent = presentEmptyState(state({
       backend: "systemsculpt",
       account: "no-plan",
@@ -536,7 +532,6 @@ describe("presentCreditsOffer", () => {
     const fix = { lead: "Your last payment failed.", link: "Update your card" };
     expect(presentCreditsOffer(state({ ...hosted, credits: { ...starter(0), subscriptionStatus: "past_due" } }))).toEqual(fix);
     expect(presentCreditsOffer(state({ ...hosted, credits: { ...starter(400), subscriptionStatus: "unpaid" } }))).toEqual(fix);
-    // A starter (no plan subscription) keeps the Monthly offer.
     expect(presentCreditsOffer(state({ ...hosted, credits: { ...starter(0), subscriptionStatus: null } })))
       .toEqual({ lead: "", link });
     expect(presentCreditsOffer(state({ ...hosted, credits: { ...starter(0), subscriptionStatus: "active" } }))).toBeNull();

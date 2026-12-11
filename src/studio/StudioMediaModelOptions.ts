@@ -9,7 +9,6 @@ import {
 import { resolveStudioImageModelOptions } from "./StudioImageModelOptions";
 import type { StudioNodeConfigDynamicOptionsSource, StudioNodeConfigSelectOption, StudioNodeInstance } from "./types";
 
-/** Resolves dynamic image and video options from the server catalogs. */
 export function resolveStudioMediaModelOptionsForPlugin(
   plugin: SystemSculptPlugin,
   source: StudioNodeConfigDynamicOptionsSource,
@@ -22,7 +21,6 @@ export function resolveStudioMediaModelOptionsForPlugin(
   return resolveStudioVideoModelOptions(getStudioMediaCatalogs(plugin).videos, source, node);
 }
 
-/** Whether changing this config key must re-render the card so dependent pickers reload. */
 export function isStudioMediaModelConfigKey(kind: string, key: string): boolean {
   return kind === STUDIO_VIDEO_GENERATION_NODE_KIND && STUDIO_VIDEO_MODEL_CONFIG_KEYS.includes(key);
 }

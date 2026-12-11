@@ -74,8 +74,6 @@ describe("ChatAttachmentVaultStore", () => {
     expect(adapter.readBinary).toHaveBeenCalledTimes(readsBeforeSend);
     expect(hash).toHaveBeenCalledTimes(1);
 
-    // A restored descriptor is untrusted disk data: hash once on read, then
-    // reuse that verified immutable part for the subsequent send.
     const reference = store.referencePersistedAttachment(store.dehydrateAttachment(attachments[0]));
     const restored = await store.hydrateMessage({ ...message, content: [{ type: "text", text: "Describe" }, reference.contentPart] });
     await store.hydrateMessage(restored);
@@ -226,7 +224,6 @@ describe("ChatAttachmentVaultStore", () => {
       chatAttachmentRefKey(kept.contentRef),
     ]));
 
-    // The reachable payload and the malformed-layout file are both preserved.
     expect(files.size).toBe(2);
     expect(adapter.remove).toHaveBeenCalledTimes(1);
   });
@@ -256,7 +253,6 @@ describe("ChatAttachmentVaultStore", () => {
     await adapter.mkdir(".systemsculpt/chat-attachments/bb");
     files.set(`.systemsculpt/chat-attachments/bb/${hash}.txt`, new Uint8Array([1]));
 
-    // The payload looks unreferenced at discovery, but the confirmation finds a chat that refers to it.
     const discovery = jest.fn()
       .mockResolvedValueOnce(new Set<string>())
       .mockResolvedValueOnce(new Set([key]));
@@ -280,8 +276,6 @@ describe("ChatAttachmentVaultStore", () => {
     await siblingViewStore.pruneOncePerSession(firstDiscovery);
     await new ChatAttachmentVaultStore(second.adapter).pruneOncePerSession(secondDiscovery);
 
-    // Discovery, then its confirmation before an old unreferenced payload
-    // could be deleted; sibling views of the same adapter do not repeat it.
     expect(firstDiscovery).toHaveBeenCalledTimes(2);
     expect(secondDiscovery).toHaveBeenCalledTimes(2);
   });

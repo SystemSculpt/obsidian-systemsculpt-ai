@@ -45,7 +45,6 @@ describe("LifecycleCoordinator", () => {
 
       coordinator.registerTask("bootstrap", task);
 
-      // Task should be registered (we verify by running the phase)
       expect(() => coordinator.registerTask("bootstrap", task)).not.toThrow();
     });
 
@@ -56,7 +55,6 @@ describe("LifecycleCoordinator", () => {
       coordinator.registerTask("bootstrap", task1);
       coordinator.registerTask("bootstrap", task2);
 
-      // Both tasks should be registered
       expect(() => coordinator.registerTask("bootstrap", task1)).not.toThrow();
     });
 

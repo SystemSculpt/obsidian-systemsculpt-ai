@@ -1,12 +1,6 @@
-// Common Jest setup for plugin tests
 
-// Provide a minimal window with timer APIs that delegate to global timers
-// so Jest's fake timers control both global and window timers consistently.
 const g: any = globalThis as any;
 
-// Build defines are injected by esbuild in real bundles. Test hosts load
-// source modules directly, so supply the canonical release API identity here;
-// src/constants/api.ts fails closed without it.
 if (typeof g.__SYSTEMSCULPT_API_BASE_URL__ === "undefined") {
   g.__SYSTEMSCULPT_API_BASE_URL__ = "https://systemsculpt.com/api/plugin";
 }
@@ -22,7 +16,6 @@ try {
   if (typeof g.WritableStream === "undefined") g.WritableStream = streams.WritableStream;
   if (typeof g.TransformStream === "undefined") g.TransformStream = streams.TransformStream;
 } catch (_) {
-  // Web streams may be unavailable; individual tests can skip stream behavior.
 }
 try {
   const { TextDecoder, TextEncoder } = require('util');
@@ -33,7 +26,6 @@ try {
     if (typeof g.window.TextEncoder === 'undefined') g.window.TextEncoder = TextEncoder;
   }
 } catch (_) {
-  // util may be unavailable; ignore in that case
 }
 
 try {
@@ -43,7 +35,6 @@ try {
     g.window.crypto = webcrypto;
   }
 } catch (_) {
-  // crypto may be unavailable; ignore in that case
 }
 const sharedWebCrypto = g.crypto;
 
@@ -60,7 +51,6 @@ try {
     };
   }
 } catch (_) {
-  // Blob may be unavailable; ignore in that case
 }
 
 if (typeof g.Headers === "undefined") {
@@ -154,8 +144,6 @@ function ensureWindowCrypto(win: any = g.window) {
         value: sharedWebCrypto,
       });
     } catch (_) {
-      // Some JSDOM windows expose crypto through a read-only getter.
-      // Leave the native object in place when it cannot be replaced.
     }
   }
 }
@@ -190,7 +178,6 @@ function ensureDesktopModuleLoader(win: any = g.window) {
   });
 }
 
-// Default to real timers; tests opt-in to fake timers when needed
 jest.useRealTimers();
 
 type StorageLike = {
@@ -228,12 +215,6 @@ const createMemoryStorage = (): StorageLike => {
 };
 
 const installWebStorageShim = () => {
-  // Node 25+ exposes `localStorage` on the Node global. Without `--localstorage-file`,
-  // Node returns a warning-emitting Proxy. Jest's teardown touches it (via Reflect.get),
-  // which creates noisy warnings that hide real test failures.
-  //
-  // Provide a stable in-memory storage during Jest runs. Skip in JSDOM where
-  // the browser-like implementation is expected/available.
   const isJSDOM = typeof (globalThis as any).document !== "undefined";
   if (isJSDOM) return;
 
@@ -311,7 +292,6 @@ const applyConsolePolicy = () => {
 
 applyConsolePolicy();
 
-// Obsidian DOM helper polyfills for JSDOM
 const ensureObsidianDomHelpers = (win: any = g.window) => {
   const nodeProto = win?.Node?.prototype as any;
   const proto = win?.HTMLElement?.prototype as any;
@@ -574,7 +554,6 @@ const syncGlobalDomFactories = () => {
     createRootElement("div", options);
   (g as any).createSpan = (options?: { cls?: string | string[]; text?: string; attr?: Record<string, any> }) =>
     createRootElement("span", options);
-  // Obsidian's createFragment runs its callback on the new fragment.
   (g as any).createFragment = (callback?: (fragment: DocumentFragment) => void) => {
     const fragment = createRootFragment();
     callback?.(fragment);
@@ -597,9 +576,6 @@ const syncRuntimeWindowGlobals = (win: any = g.window) => {
 syncRuntimeWindowGlobals();
 
 beforeEach(() => {
-  // Guardrails so the suite can safely run in parallel and keep tests isolated.
-  // Note: this must run in `beforeEach` (not `afterEach`) so it doesn't interfere
-  // with test-file `afterEach` hooks that intentionally run under fake timers.
   jest.useRealTimers();
   jest.clearAllMocks();
   jest.restoreAllMocks();

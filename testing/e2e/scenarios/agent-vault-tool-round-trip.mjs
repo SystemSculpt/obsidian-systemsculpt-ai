@@ -1,13 +1,3 @@
-/**
- * End-to-end proof that a turn actually completes, including the client-tool
- * round trip.
- *
- * A text-only prompt exercises none of the client-tool path, so it stays green
- * while tool delivery is broken. This scenario therefore makes the model write
- * a uniquely named vault file through the guarded development-state driver.
- * The driver owns the temporary chat, requires exact Ask Approval consent,
- * records the live tool lifecycle, and cleans only the marker-owned artifacts.
- */
 
 import {
   LATEST_DURABLE_ASSISTANT_TEXT,

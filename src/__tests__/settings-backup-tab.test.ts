@@ -76,7 +76,6 @@ describe("Backup settings tab", () => {
     toggle!.click();
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
 
-    // The settings manager arms and clears the backup timer on these updates.
     expect(updateSettings.mock.calls).toEqual([
       [{ automaticBackupsEnabled: true }],
       [{ automaticBackupsEnabled: false }],

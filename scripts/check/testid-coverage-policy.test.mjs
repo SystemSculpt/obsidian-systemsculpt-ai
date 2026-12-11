@@ -4,23 +4,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { toRepositoryPath } from "../platform-portability.mjs";
 
-/**
- * Testid coverage ratchet.
- *
- * The canonical UI factories require a testid, so this policy watches the
- * escape hatch: raw interactive elements created with createEl. Every raw
- * `button`, `input`, `select`, or `textarea` creation must declare
- * `data-testid` in its attributes, except for the counts frozen in
- * testid-coverage.baseline.json. The baseline may only shrink: tag an element
- * and reduce the number, never raise one.
- */
 
 const ROOT = process.cwd();
 const BASELINE_PATH = path.join(ROOT, "scripts/check/testid-coverage.baseline.json");
 const INTERACTIVE_CREATE_PATTERN =
   /\.createEl\(\s*["'](button|input|select|textarea)["']/g;
 const FACTORY_FILES = new Set([
-  // The factory stamps data-testid via button.dataset after creation.
   "src/core/ui/surface/SurfacePrimitives.ts",
 ]);
 

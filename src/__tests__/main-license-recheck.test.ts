@@ -9,7 +9,6 @@ import { DEFAULT_SETTINGS } from "../types";
 
 function jsonResponse(status: number, body: unknown, headers: Record<string, string> = {}): Response {
   const response = new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", ...headers } });
-  // The jsdom test Response has no clone(); managed reads clone error bodies.
   return Object.assign(response, { clone: () => jsonResponse(status, body, headers) });
 }
 

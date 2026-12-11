@@ -1,14 +1,3 @@
-/**
- * SystemSculpt Modal Shell
- *
- * The one modal system. StandardModal (src/core/ui/modals/standard/) puts
- * `.ss-modal` on Obsidian's `.modal` element and builds:
- *   .ss-modal > .ss-modal__header + .ss-modal__content + .ss-modal__footer
- *
- * Sizing comes from `.ss-modal--{small|medium|large|fullwidth}` (setSize()).
- * The list is the scroll region by default; `.ss-modal--scrollable` makes
- * the whole content scroll instead.
- */
 
 .ss-modal {
   display: flex;
@@ -28,7 +17,6 @@
   animation: ss-scale-in var(--ss-dur-base) var(--ss-ease-out);
 }
 
-/* Sizes */
 .ss-modal--small {
   max-width: 420px;
 }
@@ -48,9 +36,6 @@
   height: 90vh;
 }
 
-/* ------------------------------------------------------------------ *
- * Header
- * ------------------------------------------------------------------ */
 .ss-modal__header {
   flex-shrink: 0;
   padding: var(--ss-space-4) var(--ss-space-5);
@@ -87,9 +72,6 @@
   text-wrap: pretty;
 }
 
-/* ------------------------------------------------------------------ *
- * Content — sections manage their own padding; the list scrolls
- * ------------------------------------------------------------------ */
 .ss-modal__content {
   display: flex;
   flex-direction: column;
@@ -108,17 +90,11 @@
   padding: var(--ss-space-4) var(--ss-space-5);
 }
 
-/* ------------------------------------------------------------------ *
- * Search
- * ------------------------------------------------------------------ */
 .ss-modal__search {
   flex-shrink: 0;
   margin: var(--ss-space-3) var(--ss-space-5);
 }
 
-/* ------------------------------------------------------------------ *
- * Prompt fields
- * ------------------------------------------------------------------ */
 .ss-prompt-modal__body {
   display: flex;
   flex-direction: column;
@@ -194,9 +170,6 @@
   accent-color: var(--ss-accent);
 }
 
-/* ------------------------------------------------------------------ *
- * List + items
- * ------------------------------------------------------------------ */
 .ss-modal__list {
   flex: 1 1 auto;
   min-height: 0;
@@ -272,9 +245,6 @@
   text-overflow: ellipsis;
 }
 
-/* ------------------------------------------------------------------ *
- * Summary bar (e.g. pending-files)
- * ------------------------------------------------------------------ */
 .ss-modal__summary {
   display: flex;
   align-items: center;
@@ -304,16 +274,12 @@
   border-radius: var(--ss-radius-xs);
 }
 
-/* Search-result highlight */
 .ss-hl {
   background-color: var(--ss-accent-tint-strong);
   color: var(--ss-ink);
   border-radius: 2px;
 }
 
-/* ------------------------------------------------------------------ *
- * Footer
- * ------------------------------------------------------------------ */
 .ss-modal__footer {
   display: flex;
   align-items: center;
@@ -326,9 +292,6 @@
   background-color: var(--ss-surface-0);
 }
 
-/* ------------------------------------------------------------------ *
- * Narrow desktop window
- * ------------------------------------------------------------------ */
 @media (max-width: 768px) {
   .ss-modal,
   .ss-modal--small,
@@ -342,8 +305,6 @@
 
 }
 
-/* The modal frame follows the app viewport; its interior follows the actual
- * modal surface, including pop-out windows and constrained side-by-side panes. */
 @container ss-surface (max-width: 480px) {
   .ss-modal__header,
   .ss-modal__footer,
@@ -376,8 +337,6 @@
   }
 }
 
-/* StandardModal becomes a true app sheet on mobile. This prevents nested
- * modal chrome and actions from leaking beneath Obsidian's fixed navigation. */
 .ss-mobile-layout .ss-modal,
 .ss-mobile-layout .ss-modal--small,
 .ss-mobile-layout .ss-modal--medium,

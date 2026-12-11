@@ -11,11 +11,6 @@ import { generateDiff, DiffResult } from "../../utils/diffUtils";
 import { VaultMutationPreparation, type PreparedVaultMutation } from "../../tools/vault/VaultMutationPreparation";
 import type { FileEdit, MultiEditParams, SkippedEdit, WriteFileParams } from "../../tools/vault/types";
 
-/**
- * Why a preview shows no diff. Only "identical" means the change is genuinely
- * a no-op; every other value is a reason the edit cannot be applied and must
- * be said out loud before the user approves it.
- */
 type WriteEditPreviewStatus = "changed" | "identical" | "unmatched" | "missing" | "unavailable";
 
 export interface WriteEditPreview {
@@ -31,13 +26,13 @@ export interface WriteEditPreview {
   isNewFile?: boolean;
 }
 
-/** @internal Unit-tested directly. */
+/** @internal */
 export function isWriteOrEditTool(toolName: string): boolean {
   const { canonicalName } = splitToolName(toolName);
   return canonicalName === "write" || canonicalName === "edit" || canonicalName === "multi_edit";
 }
 
-/** @internal Unit-tested directly. */
+/** @internal */
 export async function prepareWriteEditPreviews(app: App, toolCall: ToolCall): Promise<WriteEditPreview[]> {
   const fn = getFunctionDataFromToolCall(toolCall);
   if (!fn) return [];
@@ -55,7 +50,7 @@ export async function prepareWriteEditPreviews(app: App, toolCall: ToolCall): Pr
   }
 }
 
-/** @internal Unit-tested directly. */
+/** @internal */
 export async function prepareWriteEditPreview(app: App, toolCall: ToolCall): Promise<WriteEditPreview | null> {
   const fn = getFunctionDataFromToolCall(toolCall);
   if (!fn || !isWriteOrEditTool(fn.name)) return null;
@@ -92,7 +87,6 @@ function nativeRecord(value: unknown): Record<string, unknown> {
     ? value as Record<string, unknown> : {};
 }
 
-/** Native edits use literal strings, never the hosted tool's fuzzy/range applier. */
 export async function prepareNativeWriteEditPreview(app: App, part: AgentToolPart): Promise<WriteEditPreview | null> {
   if (part.native?.agent !== "claude" || !["Edit", "MultiEdit", "Write"].includes(part.name)) return null;
   const input = nativeRecord(part.input);
@@ -110,7 +104,6 @@ export async function prepareNativeWriteEditPreview(app: App, part: AgentToolPar
       try { vaultRoot = await localAgentChatDirectory(app); }
       catch { vaultRoot = null; }
     }
-    // Saved native metadata is not authority to read a same-named file in another vault.
     if (!vaultRoot || !sameRoot(vaultRoot)
       || (vaultRootAlias && (!hostRoot || !samePath(vaultRootAlias, hostRoot)))) target.vaultPath = null;
   }
@@ -121,7 +114,6 @@ export async function prepareNativeWriteEditPreview(app: App, part: AgentToolPar
     diff: generateDiff(oldContent, newContent, 5), notice,
   });
   if (!target.vaultPath) return result("", "", "unavailable", 0, [], "This file is outside your vault or its vault location could not be verified. Its current contents were not read; review the requested change in Details.");
-  // Never use folder-note aliases or synthesize a missing file's before-content.
   const file = app.vault.getAbstractFileByPath(target.vaultPath);
   if (file && !(file instanceof TFile)) return result("", "", "unavailable", 0, [], "This path is a folder, not a file.");
   let original = "";
@@ -149,8 +141,6 @@ export async function prepareNativeWriteEditPreview(app: App, part: AgentToolPar
     else if (before && !changed.includes(before)) reason = "The original text does not match exactly, including spaces and line endings.";
     else if (before && edit.replace_all !== true && changed.indexOf(before, changed.indexOf(before) + before.length) !== -1) reason = "The original text appears more than once. This request does not replace every occurrence.";
     if (reason) {
-      // MultiEdit is one proposed operation: an unmatched step must not look like
-      // the remaining steps succeeded, or expose a fictitious partial after-file.
       return result(original, original, "unmatched", 0, [{ index, reason }], `Edit ${index + 1}: ${reason} No proposed changes are shown for this request.`);
     }
     const oldText = before as string, newText = after as string;
@@ -163,20 +153,14 @@ export async function prepareNativeWriteEditPreview(app: App, part: AgentToolPar
   return preview;
 }
 
-/**
- * Render a unified inline diff block under a host element for write/edit tool calls.
- * Returns the created diff container or null if not applicable.
- */
 export async function renderWriteEditInlineDiff(app: App, hostElement: HTMLElement, toolCall: ToolCall): Promise<HTMLElement | null> {
   const previews = await prepareWriteEditPreviews(app, toolCall);
   return renderPreparedWriteEditPreviews(hostElement, previews, { approval: true });
 }
 
-/** Shared appearance for native exact previews and hosted executor previews. */
 export function renderPreparedWriteEditPreviews(hostElement: HTMLElement, previews: readonly WriteEditPreview[], options: { approval?: boolean } = {}): HTMLElement | null {
   if (previews.length === 0) return null;
 
-  // Remove any existing inline diff to avoid duplicates
   const existing = hostElement.querySelector(".systemsculpt-inline-diff");
   if (existing) existing.remove();
 
@@ -223,11 +207,6 @@ function describeSkippedEdits(preview: WriteEditPreview): string | undefined {
   return `${failed} of ${preview.requestedCount} edit${preview.requestedCount === 1 ? "" : "s"} did not match.`;
 }
 
-/**
- * A multi-file change is approved as one unit, so the totals belong at the top.
- * Without this the user has to scroll every file to learn whether anything is
- * wrong with the batch.
- */
 function renderInlineDiffSummary(container: HTMLElement, previews: readonly WriteEditPreview[]): void {
   const additions = previews.reduce((sum, preview) => sum + preview.diff.stats.additions, 0);
   const deletions = previews.reduce((sum, preview) => sum + preview.diff.stats.deletions, 0);
@@ -253,16 +232,13 @@ function renderInlineDiffSummary(container: HTMLElement, previews: readonly Writ
 }
 
 
-// -----------------------------
-// Operations (move/trash/create_folders) preview
-// -----------------------------
 
 type OperationsPreview =
   | { type: "move"; items: Array<{ source: string; destination: string }> }
   | { type: "trash"; items: Array<{ path: string }> }
   | { type: "create_folders"; items: Array<{ path: string }> };
 
-/** @internal Unit-tested directly. */
+/** @internal */
 export function prepareOperationsPreview(toolCall: ToolCall): OperationsPreview | null {
   const fn = getFunctionDataFromToolCall(toolCall);
   if (!fn) return null;
@@ -282,7 +258,6 @@ export function prepareOperationsPreview(toolCall: ToolCall): OperationsPreview 
               : "";
 
     const rawItems = Array.isArray(args.items) ? args.items : [];
-    // De-duplicate identical move pairs (source,destination)
     const seen = new Set<string>();
     const items = rawItems
       .map((item: unknown) => {
@@ -331,7 +306,6 @@ export async function renderOperationsInlinePreview(hostElement: HTMLElement, to
   const preview = prepareOperationsPreview(toolCall);
   if (!preview) return null;
 
-  // Remove any existing inline ops preview to avoid duplicates
   const existing = hostElement.querySelector(".systemsculpt-inline-ops");
   if (existing) existing.remove();
 
@@ -341,8 +315,6 @@ export async function renderOperationsInlinePreview(hostElement: HTMLElement, to
 
   const list = body.createEl("ul");
   if (preview.type === "move") {
-    // One move per item: the FULL source path, then "→ destination" on its own
-    // line, so neither path breaks around the arrow in a narrow pane.
     list.addClass("is-moves");
     preview.items.forEach((it) => {
       const li = list.createEl("li", { cls: "systemsculpt-inline-ops__move" });
@@ -352,7 +324,6 @@ export async function renderOperationsInlinePreview(hostElement: HTMLElement, to
       to.createEl("code", { cls: "ss-modal__inline-code", text: it.destination });
     });
   } else {
-    // Keep full paths visible so folders with the same base name stay distinct.
     const li = list.createEl("li");
     li.createSpan({ text: preview.type === "trash" ? "Trash: " : "Create folders: " });
     preview.items.forEach((it, idx) => {

@@ -28,7 +28,6 @@ import { isChatAttachmentContentRef } from "./attachments/ChatAttachmentDescript
 import { composeAttachmentMetadata, composeUserMessageContent, restoreChatMessageDraft, type ChatMessageAttachment, type RestoredChatMessageDraft } from "./attachments/ChatMessageAttachments";
 import { nativeChatSessions } from "./NativeChatSessions";
 
-/** Live conversation and presentation ports. Navigation replaces these resources. */
 interface ChatTurnHost {
   readonly viewer: object;
   readonly app: App;
@@ -127,9 +126,6 @@ const LOCAL_FAILED_RECEIPT_MAX_ATTEMPTS = 3;
 const LOCAL_FAILED_RECEIPT_RETRY_DELAY_MS = 250;
 const CHAT_VIEW_CLOSE_PERSISTENCE_DEADLINE_MS = 750;
 
-/** Owns local turn admission, recovery drafts, edits, receipts, and the durable FIFO.
- * Execution remains in ChatSession and its native or hosted backend.
- */
 export class ChatTurnCoordinator {
   private activeSubmissionOperation: ActiveSubmissionOperation | null = null;
   private queuedFollowUps: AgentQueuedFollowUp[] = [];
@@ -241,15 +237,6 @@ export class ChatTurnCoordinator {
       || sessionStatus === "waiting";
   }
 
-  /**
-   * Whether a run is actually executing, as opposed to the view merely being
-   * between conversations.
-   *
-   * Local policy like tool access has to be protected from changing underneath
-   * a live run, but not from a conversation switch: opening a chat runs no
-   * model step, so refusing the change there only produces an error the user
-   * cannot act on.
-   */
   public isRunActive(): boolean {
     const sessionStatus = this.host.agent?.getSnapshot?.()?.status;
     return this.activeSubmissionOperation?.kind === "submission"
@@ -378,10 +365,6 @@ export class ChatTurnCoordinator {
     const wasActive = this.activeSubmissionOperation === operation;
     if (wasActive) this.activeSubmissionOperation = null;
     if (wasActive) {
-      // A settled active operation leaves nothing pending. Transitions must
-      // clear this too: otherwise a conversation switch that retires a
-      // streaming submission leaves runPending set, and the next empty
-      // conversation renders a phantom pending turn.
       this.host.workspace?.setRunPending(false);
       if (recordComposerUnlock && operation.kind === "submission" && operation.turnId) {
         const snapshot = this.host.agent?.getSnapshot?.();
@@ -474,11 +457,6 @@ export class ChatTurnCoordinator {
     );
   }
 
-  /**
-   * After a failed turn, re-read what the failure may have changed: the
-   * balance after a billing failure, and the license after a refused one,
-   * where a key replaced from the dashboard signs the plugin out.
-   */
   public refreshCreditsAfterBillingFailure(error: unknown): void {
     if (isAgentAuthorizationRejection(error)) this.host.plugin.recheckLicenseAfterRejection();
     if (!isAgentBillingFailure(error)) return;
@@ -496,8 +474,6 @@ export class ChatTurnCoordinator {
       ?? this.host.conversationOriginToken;
     const currentOperation = this.activeSubmissionOperation;
     if (currentOperation?.kind === "transition") {
-      // A message sent while first-open detection runs waits for the result,
-      // but its bubble shows at once (spec 3.1 G).
       if (this.host.detecting && !this.host.detectionPendingBubble) {
         this.host.detectionPendingBubble = {
           role: "user",
@@ -526,8 +502,6 @@ export class ChatTurnCoordinator {
       });
       return;
     }
-    // Follow-up queueing reads no attachment or vault content. Recheck the
-    // spendable balance only when the queued item is promoted for admission.
     if (this.isSubmissionActive()) {
       if (this.host.isCurrentConversationOrigin(admissionOriginToken)) {
         this.queueSubmission(submission, true);
@@ -557,9 +531,6 @@ export class ChatTurnCoordinator {
     void this.prepareSubmission(submission).then((prepared) => {
       operation.preparedSubmission = prepared;
       if (!this.isCurrentSubmissionOperation(operation)) return;
-      // Recorder dictation remains visible and recoverable until asynchronous
-      // attachment preparation/admission has revalidated the exact chat. Do
-      // not erase text the user added while that work was pending.
       if (clearComposerAfterAdmission && this.host.getInputText() === submission.text) {
         this.host.setInputText("");
         operation.draftRestorable = true;
@@ -624,8 +595,6 @@ export class ChatTurnCoordinator {
       queueIfBusy?: boolean;
     }> = {},
   ): Promise<void> {
-    // Composer submissions are externalized at admission; queued attachments
-    // are restored from durable refs. Do not rewrite the same CAS payload here.
     const prepared = submission;
     const expectedConversationOriginToken = options.expectedConversationOriginToken
       ?? this.host.conversationOriginToken;
@@ -686,13 +655,6 @@ export class ChatTurnCoordinator {
         return;
       }
       if (!this.isCurrentSubmissionOperation(operation)) return;
-      // Both calls enqueue onto the workspace's serial render queue, so the
-      // history baseline still lands before the projection clear. Neither is
-      // awaited: holding the submit behind the coalesced (32ms-debounced)
-      // render taxes time-to-first-token, and the queue itself guarantees
-      // the cleared projection can never duplicate the previous answer once
-      // the next run publishes. Later isCurrentSubmissionOperation guards
-      // still fence conversation switches.
       const unsavedConversation = this.host.unsavedCompletedHistory?.originToken === expectedConversationOriginToken
         ? this.host.unsavedCompletedHistory.conversationId : undefined;
       const displayHistory = this.host.historyForDisplay(undefined, unsavedConversation);
@@ -736,8 +698,6 @@ export class ChatTurnCoordinator {
         && (this.host.automationApprovalMode === "auto-approve" || this.host.approvalMode === "full-access")
         ? { requireDestructiveApproval: false }
         : {
-            // The active run reads this same set between continuations so an
-            // "Allow for chat" choice takes effect before the next tool call.
             trustedToolNames: forceDestructiveApproval
               ? new Set<string>()
               : this.host.sessionTrustedToolNames,
@@ -762,9 +722,6 @@ export class ChatTurnCoordinator {
         };
       }
 
-      // The typed message must be on screen before any network work begins.
-      // The durable commit still happens in beforeSend once the session is
-      // ready; this is presentation only, and a rejected run rolls it back.
       const optimisticHistory: readonly ChatMessage[] = historicalResubmit
         ? [
             ...this.host.transcript.snapshot().messages
@@ -819,8 +776,6 @@ export class ChatTurnCoordinator {
           if (!this.isCurrentSubmissionOperation(operation)) {
             throw new Error("This chat changed before the request was admitted.");
           }
-          // No sources means there is nothing to stage; context_ref is
-          // optional on the wire, so skip the staging round trip entirely.
           if (context.sources.length === 0) return undefined;
           const staged = await session.stageContext(
             admittedUserMessage.message_id,
@@ -880,8 +835,6 @@ export class ChatTurnCoordinator {
         && !userWasCommitted
       ) {
         this.restoreSubmissionDraft(operation);
-        // The optimistic bubble is withdrawn with the restored draft so the
-        // same words never sit in the transcript and the composer at once.
         await this.host.workspace?.setHistory(displayHistory);
         if (result.kind === "failed") {
           this.pendingRejectedRetry = {
@@ -901,21 +854,11 @@ export class ChatTurnCoordinator {
         userWasCommitted
         && (result.kind === "failed" || result.kind === "cancelled")
       ) {
-        // Terminal protocol truth has already been reconciled and published.
-        // Release the admission/composer owner before the best-effort history
-        // render below: Markdown postprocessors or disk-backed history can be
-        // slow, and must not make a finished response look active or prevent
-        // an immediate recovery turn. finishSubmissionOperation is
-        // identity-guarded and idempotent, so a later settlement/finally from
-        // this turn cannot clear a newer operation admitted in the meantime.
         this.finishSubmissionOperation(operation);
       }
       if (result.kind === "completed") {
         try {
           const cachedMessages = this.host.transcript.snapshot().messages as readonly ChatMessage[];
-          // A local save can fail while hosted execution still succeeds.
-          // Keep the submitted turn and its prefix on screen in that case;
-          // an empty or older cache must not replace the optimistic history.
           const userHistory = userWasCommitted ? this.host.historyForDisplay(cachedMessages, conversationId) : optimisticHistory;
           const completedMessage = result.message;
           const settlementMessages = !completedMessage || userHistory.some((message) =>
@@ -934,17 +877,10 @@ export class ChatTurnCoordinator {
           if (completedMessage) {
             await this.host.workspace?.settleCompletedRun(settlementMessages);
           }
-          // If no cacheable assistant could be derived, keep the bridge's
-          // completed live snapshot visible instead of replacing it with a
-          // transcript that only contains the user turn.
         } catch (error) {
           this.host.logAgentError(error, "completedRunSettlement");
         }
       } else if (userWasCommitted) {
-        // Failed and cancelled runs reconcile their finalized turn into the
-        // transcript too, so the committed history and the still-mounted live
-        // turn would otherwise repeat the same content. Settle the live turn
-        // down to what history cannot carry: the error and its Retry.
         try {
           await this.host.workspace?.settleUnfinishedRun(this.host.historyForDisplay());
         } catch (error) {
@@ -1007,7 +943,6 @@ export class ChatTurnCoordinator {
     this.host.applyTranscriptIdentity(snapshot);
     if (this.host.unsavedCompletedHistory?.originToken === expectedConversationOriginToken
       && this.host.unsavedCompletedHistory.conversationId !== conversationId) {
-      // A durably admitted fork intentionally replaces the outgoing branch.
       this.host.unsavedCompletedHistory = null;
       this.host.workspace?.setBanner(null);
     }
@@ -1107,8 +1042,6 @@ export class ChatTurnCoordinator {
     if (this.localReportIds().get(turnId) === reportId) {
       this.localReportIds().delete(turnId);
     }
-    // A receipt belongs to the failed turn's transcript, even if its retry
-    // outlives navigation. It must never adopt that identity into a new chat.
     if (this.host.closed || this.host.transcript !== transcript) return;
     this.host.applyTranscriptIdentity(snapshot);
   }
@@ -1220,9 +1153,6 @@ export class ChatTurnCoordinator {
     operation.preparedSubmission = submission;
     operation.includeContextFiles = item.includeContextFiles;
     this.syncQueue();
-    // Install the queued owner before settling the completed owner. There is
-    // never an observable idle gap in which a newer composer send can overtake
-    // the durable FIFO item while its removal is being persisted.
     this.activeSubmissionOperation = operation;
     this.host.workspace?.setRunPending(true, operation.turnId ?? undefined);
     this.host.recordUiLifecycle("queued_submission_promoted");

@@ -37,14 +37,6 @@ type RenderFillTextNodeCardOptions = Pick<
   | "registerEditorTeardown"
 >;
 
-/**
- * A text node whose text fills its box, the way a caption fills its box on
- * an image: the card is the box, typing happens on the card itself at the
- * size the text will have, and resizing the box resizes the type.
- *
- * The card's own width and height come from the shared card geometry; this
- * only fits the text to whatever box the card has. Returns its teardown.
- */
 export function renderFillTextNodeCard(options: RenderFillTextNodeCardOptions): () => void {
   const {
     nodeEl,
@@ -66,10 +58,8 @@ export function renderFillTextNodeCard(options: RenderFillTextNodeCardOptions): 
   let box = resolveStudioFillTextNodeSize(node);
   let surface: HTMLElement | null = null;
   let toolbar: StudioFillTextToolbar | null = null;
-  // Set once the card is being taken down: a field removed mid-edit is remounted, not left.
   let closed = false;
 
-  /** Fits the text to the card as it is laid out now, or to its stored box where nothing is laid out. */
   const fit = (): void => {
     if (!surface) {
       return;
@@ -115,7 +105,6 @@ export function renderFillTextNodeCard(options: RenderFillTextNodeCardOptions): 
       }
     });
     const stopEditing = (next: EventTarget | null): void => {
-      // Focus moving into the style bar (its colour picker) or back to the text is still this edit.
       if (closed || next === field || toolbar?.element.contains(next as Node | null)) {
         return;
       }
@@ -148,7 +137,6 @@ export function renderFillTextNodeCard(options: RenderFillTextNodeCardOptions): 
     });
     const snapshot = options.initialEditorSnapshot;
     if (snapshot) {
-      // Remounted mid-edit: put the caret back where it was.
       field.setSelectionRange(snapshot.selection.anchor, snapshot.selection.head);
       if (snapshot.focused) {
         field.focus({ preventScroll: true });
@@ -158,7 +146,6 @@ export function renderFillTextNodeCard(options: RenderFillTextNodeCardOptions): 
         if (!field.isConnected) {
           return;
         }
-        // Typing replaces what was there, as it does for a caption on an image.
         field.focus({ preventScroll: true });
         field.select();
       });
@@ -171,7 +158,6 @@ export function renderFillTextNodeCard(options: RenderFillTextNodeCardOptions): 
     });
     display.toggleClass("is-placeholder", !hasText);
     surface = display;
-    // The text is the card's drag surface and its way into editing.
     markStudioNodeCardInteractive(display);
     bindStudioTextNodeDisplayGestures({
       displayEl: display,
@@ -207,8 +193,6 @@ export function renderFillTextNodeCard(options: RenderFillTextNodeCardOptions): 
     }),
   });
 
-  // The box also changes from outside this card: undo, and resizing a
-  // selection of several cards. Whatever moved it, the text follows.
   const Observer = (getStudioOwnerWindow(nodeEl) as Window & { ResizeObserver?: typeof ResizeObserver })
     .ResizeObserver;
   const observer = typeof Observer === "function" ? new Observer(() => fit()) : null;

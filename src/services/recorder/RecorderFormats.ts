@@ -16,11 +16,6 @@ const STANDARD_PREFERRED_FORMATS: RecorderFormat[] = [
   { mimeType: "audio/wav", extension: "wav" },
 ];
 
-/**
- * Maps the MIME type reported by MediaRecorder to the file extension written
- * to the vault. A recorder may accept one set of constructor options and then
- * select a different native container, especially in mobile WebViews.
- */
 export const recorderFormatForMimeType = (
   mimeType: string | null | undefined,
   fallback: RecorderFormat = FALLBACK_FORMAT,

@@ -1,9 +1,3 @@
-/**
- * Plugin surface
- *
- * Every persistent view, modal, and transient panel mounts this contract.
- * It deliberately owns presentation adaptation, not feature layout.
- */
 
 .ss-surface {
   min-width: 0;
@@ -34,9 +28,6 @@
   box-shadow: var(--ss-ring);
 }
 
-/* :is() takes its argument's ID specificity, so the hidden and reduced-motion
- * contracts beat every class-based feature rule without an important flag. No
- * element carries the ID. */
 :is(.ss-surface, #ss-specificity-boost) [hidden] {
   display: none;
 }
@@ -76,7 +67,6 @@
   }
 }
 
-/* The lifecycle owner also covers unfocused windows and hidden Obsidian leaves. */
 :is(.ss-motion-paused, #ss-specificity-boost),
 :is(.ss-motion-paused, #ss-specificity-boost)::before,
 :is(.ss-motion-paused, #ss-specificity-boost)::after,

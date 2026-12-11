@@ -14,7 +14,6 @@ type MultipartProgress = (partNumber: number, state: "recovered" | "uploading" |
 type MultipartSource = Pick<FileSource, "sizeBytes" | "readSlice">;
 type MultipartPlan = Readonly<{ partSizeBytes: number; totalParts: number }>;
 
-/** Owns slice admission, replay, retry and durable part ordering for every media upload. */
 export async function uploadManagedParts(options: Readonly<{
   source: MultipartSource;
   plan: MultipartPlan;
@@ -83,7 +82,6 @@ export async function uploadManagedParts(options: Readonly<{
 
 type LedgerCapability = "transcription" | "document_processing";
 
-/** The upload phases a ledger record passes through before `upload_completed`. */
 export const MANAGED_UPLOAD_PHASES: readonly ManagedJobRecoveryRecord["phase"][] = [
   "content_ready", "create_dispatching", "created", "part_dispatching", "uploading", "complete_dispatching",
 ];
@@ -93,16 +91,9 @@ export type ManagedRecoveryUploadProgress =
   | Readonly<{ stage: "part"; partNumber: number; totalParts: number }>
   | Readonly<{ stage: "complete"; resumed: boolean }>;
 
-/**
- * Drives one ledger-backed upload from `content_ready` to `upload_completed`:
- * create, bounded parts and completion, each persisted before transport so an
- * interrupted upload resumes from its record. Source bytes are loaded only
- * while parts remain to send.
- */
 export async function completeManagedRecoveryUpload<Source extends MultipartSource>(options: Readonly<{
   record: ManagedJobRecoveryRecord;
   loadSource: () => Promise<Source>;
-  /** The create request for a record that has not dispatched one yet. */
   createRequest: (source: Source) => ManagedMultipartCreateRequest;
   jobs: Readonly<{
     create: (request: ManagedMultipartCreateRequest, operationId: string, signal: AbortSignal) => Promise<unknown>;
@@ -213,7 +204,6 @@ function cancelledMessage(capability: LedgerCapability): string {
     : "Document conversion was cancelled locally.";
 }
 
-/** Reads the job identity and part layout from a validated create response. */
 function readCreatedUpload(
   capability: LedgerCapability,
   value: unknown,
@@ -237,7 +227,6 @@ function readCreatedUpload(
   return { jobId, partSizeBytes: partSizeBytes as number, totalParts: totalParts as number };
 }
 
-/** Ledger-backed uploads retain their exact pending dispatch and revision on reconnect. */
 async function uploadManagedRecoveryParts(options: Readonly<{
   record: ManagedJobRecoveryRecord;
   source: MultipartSource;

@@ -1,7 +1,5 @@
 import { deriveConnectUserCode, formatConnectUserCode } from "../connectUserCode";
 
-// The same vectors as the website's tests/plugin-connect/connect-user-code.test.ts:
-// the page accepts a sign-in only when both sides derive the same code.
 describe("deriveConnectUserCode", () => {
   it.each([
     ["B".repeat(43), "G1JPJTC9"],

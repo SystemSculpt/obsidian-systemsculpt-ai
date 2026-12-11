@@ -66,11 +66,9 @@ describe("Codex images in chat", () => {
     expect(files.has(path)).toBe(true);
     expect(presentTurnMedia([part(saved)], "Added faded sepia tones.").media).toEqual([{ kind: "image", path, mimeType: "image/png", order: 0, ratio: 1 }]);
     expect(codexImageVaultPath(SAVED)).toBe(path);
-    // A saved chat writes the home folder as ~.
     expect(codexImageVaultPath("~/.codex/generated_images/thread/exec-1.png")).toBe(path);
     expect(nativeToolPresentation(part(saved))?.completedTitle).toBe("Generated image");
 
-    // Viewing the same file later reuses the vault copy and shows it when the reply links it.
     const view = { type: "imageView", id: "exec-2", path: `file://${SAVED}` };
     const viewed = await importer.present(update(view), view, "/vault");
     expect(files.size).toBe(2);

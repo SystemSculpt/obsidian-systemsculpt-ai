@@ -23,15 +23,8 @@ export type DesktopProcess = Readonly<{
 
 declare const process: DesktopProcess | undefined;
 
-/**
- * The one host seam for capabilities Obsidian only exposes on desktop.
- *
- * Node modules must never be imported by a feature module. Keeping every
- * literal Node `require` here makes the production bundle safe to evaluate in
- * Obsidian Mobile while preserving the desktop implementation on demand.
- */
 
-/** @internal Tests match this error class. */
+/** @internal */
 export class DesktopHostUnavailableError extends Error {
   constructor(capability: string) {
     super(`${capability} is available in Obsidian Desktop only.`);
@@ -39,7 +32,6 @@ export class DesktopHostUnavailableError extends Error {
   }
 }
 
-/** True only inside Obsidian's desktop Electron host with a Node runtime. */
 export function hasNodeRuntime(): boolean {
   return Platform.isDesktopApp &&
     typeof process !== "undefined" &&
@@ -70,7 +62,6 @@ function loadDesktopModule<T>(specifier: string, capability: string): T {
   return moduleLoader(specifier) as T;
 }
 
-/** Lazily loaded Node modules. Call only after the feature has entered a desktop path. */
 export const desktopHost = {
   async fs() {
     return loadDesktopModule<DesktopFs>("node:fs/promises", "Local filesystem access");
@@ -88,7 +79,6 @@ export const desktopHost = {
     return loadDesktopModule<DesktopChildProcess>("node:child_process", "CLI execution");
   },
 
-  /** This computer's network name, or "" where the host gives none (mobile, or a failed read). */
   hostname(): string {
     try {
       return loadDesktopModule<DesktopOs>("node:os", "Computer name").hostname();

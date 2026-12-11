@@ -91,8 +91,6 @@ it.each(["live", "restored", "adopted"].flatMap(origin =>
           { id: "single-answer", type: "content", timestamp: 3, data: "Reviewed the plan." },
         ] },
     ];
-    // Reproduce the CEO's screenshot: an ordinary completed Read followed by
-    // a separate, cancelled text-only turn must not duplicate the earlier tool.
     if (origin === "restored" && !cancelled) messages.push(
       { role: "user", message_id: "later-user", content: "Check the next steps." },
       { role: "assistant", message_id: "later-answer", content: "Stopped before the next step.", terminalOutcome: "cancelled" },
@@ -184,7 +182,6 @@ it.each(["current-user", null])("does not adopt an active turn %j during an ordi
     await renderer.renderActive(snapshot, presentAgentConversation(snapshot, true));
     const active = renderer.activeResponseElement;
     const tool = active!.querySelector('[data-part-key="tool:current-call"]');
-    // Restored exports can start with an assistant message and have no user turn ID.
     await renderer.renderHistory([{ role: "assistant", message_id: "old-assistant", content: "Earlier answer" }]);
     expect(renderer.activeResponseElement).toBe(active);
     expect(active!.parentElement).toBe(renderer.activeRoot);

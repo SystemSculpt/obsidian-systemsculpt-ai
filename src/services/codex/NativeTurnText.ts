@@ -2,7 +2,6 @@ type TextProjection = { mode: 'offsets' | 'snapshot'; snapshot: 'rolling' | 'joi
 type TextSink = (text: string, offset?: number) => void;
 const TEXT_LIMIT = 256_000;
 
-/** Turn-local presentation state; native transports still own execution and completion. */
 export class NativeTurnText {
   private completed = '';
   private completedLength = 0;
@@ -42,7 +41,6 @@ export class NativeTurnText {
     if (this.projection.mode === 'snapshot') this.emit(this.completed);
   }
 
-  /** Retracts a protocol-identified partial suffix without discarding genuine output. */
   retractPartial(length: number): void {
     this.partial = this.partial.slice(0, -length);
     this.partialCount -= length;

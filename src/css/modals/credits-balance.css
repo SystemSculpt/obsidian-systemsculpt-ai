@@ -1,7 +1,3 @@
-/**
- * Credits & usage modal — tabbed summary/usage panels.
- * Root: `.ss-credits-balance-modal.ss-modal--medium` (CreditsBalanceModal.ts).
- */
 
 .ss-credits-balance-modal {
   max-width: 540px;
@@ -15,7 +11,6 @@
   overflow-y: auto;
 }
 
-/* Tabs */
 .ss-credits-balance__tabs {
   display: flex;
   gap: var(--ss-space-1);
@@ -42,7 +37,6 @@
   display: flex;
 }
 
-/* Hero balance */
 .ss-credits-balance__hero {
   display: flex;
   align-items: center;
@@ -90,7 +84,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Meter */
 .ss-credits-balance__meter-label {
   font-size: var(--ss-text-sm);
   color: var(--ss-ink-muted);
@@ -112,7 +105,6 @@
   transition: width var(--ss-dur-slow) var(--ss-ease);
 }
 
-/* Stats */
 .ss-credits-balance__stats {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -140,7 +132,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Timeline */
 .ss-credits-balance__timeline {
   display: flex;
   flex-direction: column;
@@ -167,7 +158,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Hints + status */
 .ss-credits-balance__hint {
   font-size: var(--ss-text-sm);
   color: var(--ss-ink-muted);
@@ -194,7 +184,6 @@
   color: var(--ss-danger);
 }
 
-/* Usage panel */
 .ss-credits-usage__list {
   max-height: 340px;
   overflow-y: auto;

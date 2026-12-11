@@ -1,7 +1,3 @@
-/**
- * Context file selector — filter chips + file list inside the context modal.
- * TS: src/context-menu / FileContextManager.
- */
 
 .ss-context-description {
   margin: 0 var(--ss-space-5) var(--ss-space-2);

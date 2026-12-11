@@ -10,7 +10,6 @@ type Catalog = { models: CodexModel[]; permissions: string };
 type CatalogRead = { promise: Promise<Catalog>; controller: AbortController; consumers: number };
 const pending = new Map<string, CatalogRead>();
 const cached = new Map<string, { catalog: Catalog; at: number }>();
-/** Presentation cache only; native execution still resolves its own permissions. */
 export function readCodexCatalog(cwd: string, signal: AbortSignal, refresh = false): Promise<Catalog> {
   if (signal.aborted) return Promise.reject(new Error('Codex catalog request canceled.'));
   if (refresh) cached.delete(cwd);

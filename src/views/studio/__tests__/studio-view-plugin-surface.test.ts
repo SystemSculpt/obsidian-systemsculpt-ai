@@ -106,7 +106,6 @@ describe("SystemSculptStudioView Plugin surface", () => {
     expect(geometry.style.height).toBe("10000px");
     expect(geometry.style.transform).toBe("translate(240px, 120px) scale(0.75)");
     expect(context.clipboardAndDropController.bindViewport).toHaveBeenCalledWith(null);
-    // Activity is projected before the graph paints and applied once the DOM exists.
     expect(context.activity.project).toHaveBeenCalledTimes(1);
     expect(context.activity.apply).toHaveBeenCalledTimes(1);
     expect(context.renderGraphEditor.mock.invocationCallOrder[0]).toBeGreaterThan(context.activity.project.mock.invocationCallOrder[0]);

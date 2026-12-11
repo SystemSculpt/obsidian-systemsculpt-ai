@@ -14,12 +14,6 @@ export type StudioCanvasLabelBinding = {
   dispose: () => void;
 };
 
-/**
- * Canvas-space geometry, independent of scroll and zoom. Project/render changes
- * refresh the index once; pointer frames read cached sizes and update only the
- * objects they move. Card layout changes enter through their owner-window
- * ResizeObserver, not repeated offset reads during gestures.
- */
 export class StudioCanvasGeometry {
   private project: StudioProjectV1 | null = null;
   private nodes: StudioNodeInstance[] | null = null;
@@ -46,13 +40,11 @@ export class StudioCanvasGeometry {
     private readonly onGeometryChange?: (nodeId: string) => void
   ) {}
 
-  /** Changes to stationary geometry invalidate a gesture's alignment targets. */
   get revision(): number {
     this.ensureProject();
     return this.geometryRevision;
   }
 
-  /** Synchronize in-place external edits and current DOM layout at a render boundary. */
   refresh(): void {
     this.project = this.getCurrentProject();
     this.nodes = this.project?.graph.nodes ?? null;
@@ -79,7 +71,6 @@ export class StudioCanvasGeometry {
     this.geometryRevision++;
   }
 
-  /** Mutation drafts preserve node order; never return a live node for a draft write. */
   getNode(nodeId: string, project?: StudioProjectV1): StudioNodeInstance | null {
     this.ensureProject();
     if (!project || project === this.project) return this.nodeById.get(nodeId) ?? null;
@@ -88,7 +79,6 @@ export class StudioCanvasGeometry {
     return node?.id === nodeId ? node : project.graph.nodes.find(candidate => candidate.id === nodeId) ?? null;
   }
 
-  /** Remeasure only cards resized by a continuous geometry mutation. */
   refreshNodes(nodeIds: Iterable<string>): void {
     this.ensureProject();
     let changed = false;
@@ -105,7 +95,6 @@ export class StudioCanvasGeometry {
     return this.nodeSizes.get(nodeId) ?? null;
   }
 
-  /** A moved node updates its cached rect without remeasuring or scanning peers. */
   getNodeRect(nodeId: string): StudioGuideRect | null {
     this.ensureProject();
     return this.updateNodeRect(nodeId);
@@ -116,7 +105,6 @@ export class StudioCanvasGeometry {
     return this.nodeRects;
   }
 
-  /** External diagram edits can change in place without touching any node card. */
   refreshShapes(): string[] {
     const project = this.getCurrentProject();
     if (project !== this.project || project?.graph.nodes !== this.nodes ||
@@ -159,7 +147,6 @@ export class StudioCanvasGeometry {
     return this.shapeRects;
   }
 
-  /** Arrow labels share the geometry owner; pointer frames never measure peer labels. */
   registerArrowLabelElement(arrowId: string, element: HTMLElement, onResize?: () => void): StudioCanvasLabelBinding {
     this.arrowLabels.get(arrowId)?.observer?.disconnect();
     this.arrowLabelRects.delete(arrowId);
@@ -255,7 +242,6 @@ export class StudioCanvasGeometry {
     }).ResizeObserver;
     if (!Observer) return;
     const observer = new Observer(() => {
-      // A queued callback from a replaced card must not touch its successor.
       if (this.nodeElements.get(nodeId) !== element) return;
       this.ensureProject();
       if (!this.measureNode(nodeId)) return;

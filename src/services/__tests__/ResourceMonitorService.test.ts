@@ -475,7 +475,6 @@ describe("ResourceMonitorService", () => {
     mockPlugin.storage.appendToFile.mockClear();
     await service.flushPending();
 
-    // The file is the rewrite followed by later appends: each sample once.
     const fileAfterRewrite = [...rewritten, ...writtenLines(mockPlugin.storage.appendToFile).map((line) => line.note)];
     expect(fileAfterRewrite).toEqual(["recording-started", "over-cap", "during-append"]);
     expect((service as any).pendingWrites).toEqual([]);
@@ -694,30 +693,26 @@ describe("ResourceMonitorService", () => {
 
   describe("sample data collection", () => {
     it("includes heap information when available", async () => {
-      // Mock performance.memory for browsers that support it
       const originalPerformance = global.performance;
       (global as any).performance = {
         ...originalPerformance,
         memory: {
-          usedJSHeapSize: 50 * 1024 * 1024, // 50 MB
-          totalJSHeapSize: 100 * 1024 * 1024, // 100 MB
-          jsHeapSizeLimit: 200 * 1024 * 1024, // 200 MB
+          usedJSHeapSize: 50 * 1024 * 1024,
+          totalJSHeapSize: 100 * 1024 * 1024,
+          jsHeapSizeLimit: 200 * 1024 * 1024,
         },
       };
 
       const sample = await service.captureManualSample();
 
-      // Restore
       global.performance = originalPerformance;
 
-      // Sample should have been captured
       expect(sample).toBeDefined();
     });
 
     it("handles missing performance.memory gracefully", async () => {
       const sample = await service.captureManualSample();
 
-      // Should not throw and should return valid sample
       expect(sample).toBeDefined();
       expect(sample.timestamp).toBeDefined();
     });
@@ -747,7 +742,6 @@ describe("ResourceMonitorService", () => {
     it("sample may have optional fields", async () => {
       const sample = await service.captureManualSample();
 
-      // These are optional and may or may not be present
       expect(
         sample.heapUsedMB === undefined || typeof sample.heapUsedMB === "number"
       ).toBe(true);
@@ -875,7 +869,6 @@ describe("ResourceMonitorService", () => {
       const now = Date.now();
       (service as any).shouldAlert("memory", now);
 
-      // Memory cooldown is 60_000
       const result = (service as any).shouldAlert("memory", now + 60_001);
       expect(result).toBe(true);
     });

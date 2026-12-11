@@ -1,17 +1,6 @@
 import type { StudioGraphInteractionEngine } from "../StudioGraphInteractionEngine";
 
-/**
- * Node-card pointer policy — the single source of truth for which
- * elements inside a node card are interactive controls versus inert
- * card body (a drag surface).
- *
- * Native form controls, links, port pins, resize zones, and the
- * text-node display are interactive by construction. Composite chrome
- * (toolbars, floating panels) opts in declaratively with
- * markStudioNodeCardInteractive — never by growing this selector with
- * one-off class names.
- * @internal Tests assert against this value.
- */
+/** @internal */
 export const STUDIO_NODE_CARD_INTERACTIVE_ATTR = "data-studio-interactive";
 
 const STUDIO_NODE_CARD_INTERACTIVE_SELECTOR = [
@@ -26,11 +15,6 @@ const STUDIO_NODE_CARD_INTERACTIVE_SELECTOR = [
   ".ss-studio-text-node-display",
 ].join(", ");
 
-/**
- * Declares an element (and everything inside it) an interactive control
- * surface: pointer gestures on it belong to the control, never to card
- * dragging or card-level double-click actions.
- */
 export function markStudioNodeCardInteractive(el: HTMLElement): void {
   el.setAttribute(STUDIO_NODE_CARD_INTERACTIVE_ATTR, "");
 }
@@ -42,11 +26,6 @@ export function isStudioNodeCardInteractiveTarget(target: EventTarget | null): b
   );
 }
 
-/**
- * Card-body pointer contract: plain pointerdown on the card body drags
- * the node, modifier-pointerdown toggles selection, and anything the
- * policy above deems interactive is left alone entirely.
- */
 export function bindNodeCardPointerDown(options: {
   nodeEl: HTMLElement;
   nodeId: string;

@@ -93,7 +93,6 @@ describe("ChatView keyboard map (spec 6.1, composed R2/R4/R5 surfaces)", () => {
   it("Newline — Shift+Enter leaves native textarea editing alone and never submits", async () => {
     type(input, "Line one");
     expect(key(input, { key: "Enter", shiftKey: true }).defaultPrevented).toBe(false);
-    // jsdom does not perform the browser's default newline insertion.
     type(input, "Line one\nLine two");
     await settle();
     expect(onSubmit).not.toHaveBeenCalled();
@@ -129,7 +128,6 @@ describe("ChatView keyboard map (spec 6.1, composed R2/R4/R5 surfaces)", () => {
 
   it("Menus — an Escape consumed by the host menu cannot also stop the run", () => {
     workspace.composer.setRunning(true);
-    // Obsidian owns Menu's key scope. Model its consumed Escape, not Menu's implementation.
     const dismissMenu = (event: KeyboardEvent) => event.preventDefault();
     workspace.element.addEventListener("keydown", dismissMenu, { capture: true, once: true });
     expect(key(input, { key: "Escape" }).defaultPrevented).toBe(true);
@@ -194,7 +192,6 @@ describe("ChatView keyboard map (spec 6.1, composed R2/R4/R5 surfaces)", () => {
     key(card("one"), { key: "Enter", shiftKey: true, [modifier]: true });
     key(card("one"), { key: "Enter", shiftKey: true, [modifier]: true, repeat: true });
     await settle();
-    // This forwards the native/hosted session grant; it must not batch-answer other pending requests.
     expect(onApprove.mock.calls).toEqual([["one", true, true]]);
     expect(onSubmit).not.toHaveBeenCalled();
     expect(document.activeElement).toBe(primary("two"));
@@ -267,7 +264,6 @@ describe("ChatView keyboard map (spec 6.1, composed R2/R4/R5 surfaces)", () => {
     const menus = (Menu as unknown as { instances: Array<Menu & { select: (title: string) => void }> }).instances;
     menus.at(-1)!.select("Rename");
     const rename = query<HTMLInputElement>('[data-testid="history.row.rename"]');
-    // Let the row's native animation-frame focus restoration finish first.
     await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
     expect(document.activeElement).toBe(rename);
     expect(key(rename, { key: arrow, altKey: true }).defaultPrevented).toBe(true);
@@ -353,7 +349,6 @@ describe("ChatView keyboard map (spec 6.1, composed R2/R4/R5 surfaces)", () => {
     summary.focus();
     expect(key(summary, { key: name }).defaultPrevented).toBe(false);
     expect(document.activeElement).toBe(summary);
-    // jsdom has no default keyboard activation; click exercises the native disclosure.
     const wasOpen = details.open;
     summary.click();
     expect(details.open).toBe(!wasOpen);

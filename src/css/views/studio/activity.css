@@ -1,19 +1,5 @@
-/* ------------------------------------------------------------------ *
- * Studio activity — the one visual contract for "something is running".
- *
- * TS (src/views/studio/activity/**) writes `data-activity` on node cards,
- * cable groups, port pins, Codex run cards and workflow steps, plus
- * `--ss-activity-progress` / `data-activity-progress` for determinate bars
- * and a one-shot `data-activity-pulse` on real transitions. Every color and
- * motion for run state lives here; other Studio sheets do not style status.
- *
- * Loaded last among the Studio modules so a phase always wins over a
- * surface's resting look.
- * ------------------------------------------------------------------ */
 
-/* Phase → color, resolved once per element through --ss-activity-color. */
 .ss-studio-view {
-  /* Accent text (selected modes, links) keeps AA on Studio's cards and tints. */
   --ss-ink-accent: color-mix(in srgb, var(--text-accent) 75%, var(--text-normal));
   --ss-activity-color-idle: var(--ss-ink-muted);
   --ss-activity-color-queued: var(--ss-warning);
@@ -38,10 +24,6 @@
 .ss-studio-view [data-activity="failed"] { --ss-activity-color: var(--ss-activity-color-failed); }
 .ss-studio-view [data-activity="stopped"] { --ss-activity-color: var(--ss-activity-color-stopped); }
 
-/* ------------------------------------------------------------------ *
- * Node cards: breathing halo and progress bar (no stripes anywhere)
- * ------------------------------------------------------------------ */
-/* Only the decoration breathes; card content and hit targets stay still. */
 .ss-studio-node-card[data-activity]::after {
   content: "";
   position: absolute;
@@ -62,8 +44,6 @@
   border-color: var(--ss-danger-line);
 }
 
-/* Thin progress bar along the top edge. Determinate bars scale with the
- * runtime property; indeterminate bars sweep. */
 .ss-studio-node-card[data-activity]::before {
   content: "";
   position: absolute;
@@ -102,14 +82,10 @@
   transform: scaleX(var(--ss-activity-progress, 0));
 }
 
-/* Transition emphasis: a ring that expands and fades once. */
 .ss-studio-node-card[data-activity-pulse]::after {
   animation: ss-studio-activity-pulse-card var(--ss-activity-pulse-duration) var(--ss-ease-out) 1;
 }
 
-/* ------------------------------------------------------------------ *
- * Activity badge (status row)
- * ------------------------------------------------------------------ */
 .ss-studio-node-activity {
   display: flex;
   align-items: center;
@@ -140,7 +116,6 @@
   background-color: transparent;
 }
 
-/* Running: the dot becomes a spinner ring. */
 .ss-studio-node-activity[data-activity="active"] .ss-studio-node-activity-dot {
   background-color: transparent;
   border-color: color-mix(in srgb, var(--ss-activity-color) 25%, transparent);
@@ -152,9 +127,6 @@
   animation: ss-pulse 1.2s var(--ss-ease) infinite;
 }
 
-/* Status words are text: the phase color mixed toward ink keeps them well
- * past 4.5:1 on the card in both themes (60% read as dim blue on the dark
- * card); the dot carries the pure phase color. */
 .ss-studio-node-activity-label {
   flex-shrink: 0;
   color: color-mix(in srgb, var(--ss-activity-color) 45%, var(--ss-ink));
@@ -188,9 +160,6 @@
   flex-shrink: 0;
 }
 
-/* ------------------------------------------------------------------ *
- * Port pins: charged outputs, receiving inputs
- * ------------------------------------------------------------------ */
 .ss-studio-port-pin[data-activity="emitting"] {
   color: var(--ss-activity-color-active);
   border-color: var(--ss-activity-color-active);
@@ -210,11 +179,7 @@
   animation-delay: -0.55s;
 }
 
-/* ------------------------------------------------------------------ *
- * Cables: base line color, glow halo, static energy dashes
- * ------------------------------------------------------------------ */
 .ss-studio-edge-group {
-  /* Read inline by StudioEdgeRenderer for the base line and arrow. */
   --ss-studio-edge-stroke: var(--ss-studio-link-stroke);
   --ss-studio-edge-energy: color-mix(in srgb, var(--ss-ink-on-accent) 85%, var(--ss-activity-color-active));
 }
@@ -287,9 +252,6 @@
   animation: ss-studio-activity-pulse-edge var(--ss-activity-pulse-duration) var(--ss-ease-out) 1;
 }
 
-/* ------------------------------------------------------------------ *
- * Codex run cards and workflow plans share the same stripe colors
- * ------------------------------------------------------------------ */
 .ss-studio-run-card[data-activity]:not([data-activity="idle"]),
 .ss-studio-workflow-steps li[data-activity]:not([data-activity="idle"]) {
   border-color: color-mix(in srgb, var(--ss-activity-color) 45%, var(--ss-line));
@@ -299,9 +261,6 @@
   border-top-color: var(--ss-activity-color);
 }
 
-/* ------------------------------------------------------------------ *
- * Perf gating and reduced motion
- * ------------------------------------------------------------------ */
 .ss-studio-graph-viewport.is-interacting .ss-studio-edge-energy,
 .ss-studio-graph-viewport.is-scrolling .ss-studio-edge-energy,
 .ss-studio-graph-viewport.is-interacting .ss-studio-node-activity-dot,
@@ -318,8 +277,6 @@
   animation-play-state: paused;
 }
 
-/* foundation/surface.css shortens every animation under reduced motion; the
- * resting frames below stay legible without movement. */
 @media (prefers-reduced-motion: reduce) {
   .ss-studio-node-card[data-activity="active"]::before,
   .ss-studio-node-card[data-activity="waiting"]::before {

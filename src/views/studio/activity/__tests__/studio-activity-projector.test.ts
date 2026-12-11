@@ -95,7 +95,6 @@ describe("projectStudioActivity", () => {
 
     const done: StudioActivityAgentRun = { id: "done", nodeId: "n2", status: "completed", currentActivity: "Completed", updatedAt: "2026-09-13T00:00:01.000Z" };
     expect(project(presentation, [elsewhere, done], [], ["elsewhere"]).nodes.get("n2")?.phase).toBe("done");
-    // A live graph run outranks a stale native run.
     presentation.beginRun(["n2"]);
     presentation.applyEvent({ type: "run.started", runId: "r", at: AT });
     presentation.applyEvent({ type: "node.started", runId: "r", nodeId: "n2", at: AT });

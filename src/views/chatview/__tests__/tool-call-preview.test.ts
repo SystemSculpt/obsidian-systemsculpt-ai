@@ -348,7 +348,6 @@ describe("prepareOperationsPreview", () => {
       const result = prepareOperationsPreview(toolCall as any);
       expect(result?.type).toBe("trash");
       if (result?.type === "trash") {
-        // Empty strings are filtered, but "   " is truthy
         expect(result.items.length).toBeGreaterThanOrEqual(1);
       }
     });

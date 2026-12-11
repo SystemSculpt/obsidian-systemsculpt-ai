@@ -1,16 +1,8 @@
 import { TFile } from "obsidian";
 
-/**
- * Deterministic synthetic vault for search ranking and memory tests.
- *
- * Every read builds the note's text again from its seed, so nothing outside
- * the code under test keeps note text alive: a heap measurement then counts
- * only what the search index itself retains.
- */
 export interface GeneratedVault {
   files: TFile[];
   read(file: TFile): string;
-  /** A sample of words by frequency rank, for building queries. */
   lexicon: readonly string[];
 }
 
@@ -18,9 +10,7 @@ export interface GeneratedVaultOptions {
   notes: number;
   seed: number;
   now: number;
-  /** Median note length in characters. */
   medianChars: number;
-  /** Extra hand-written notes, merged into the generated ones. */
   extraNotes?: Record<string, { text: string; mtime: number }>;
 }
 
@@ -75,7 +65,6 @@ function buildLexicon(seed: number, size: number): string[] {
   return Array.from(words);
 }
 
-/** Zipf sampler over lexicon ranks (exponent 1.07, like natural text). */
 function buildZipfTable(size: number): Float64Array {
   const table = new Float64Array(size);
   let total = 0;
@@ -134,10 +123,8 @@ export function generateVault(options: GeneratedVaultOptions): GeneratedVault {
     if (index % 97 === 13) path = path.replace(/\.md$/u, ".canvas");
     usedPaths.add(path.toLowerCase());
     titles.push(title);
-    // Log-normal note lengths, with a long tail of very large notes.
     const gaussian = Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random());
     const targetChars = Math.min(400_000, Math.max(40, Math.round(options.medianChars * Math.exp(gaussian))));
-    // Most notes are old; some changed today, this week and this month.
     const ageRoll = random();
     const ageDays = ageRoll < 0.03 ? random() : ageRoll < 0.1 ? 1 + random() * 6 : ageRoll < 0.25 ? 7 + random() * 23 : 30 + random() * 900;
     specs.push({

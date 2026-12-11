@@ -12,8 +12,6 @@ import { composeStudioImageBoardAsset } from "../StudioImageBoardRenderer";
 import { StudioNodeRegistry } from "../StudioNodeRegistry";
 import type { StudioNodeExecutionContext, StudioJsonValue } from "../types";
 
-// Flattening needs a canvas, which this environment lacks. The real composer
-// runs unless a test supplies a result, so its fail-closed behaviour stays under test.
 jest.mock("../StudioImageBoardRenderer", () => {
   const actual = jest.requireActual("../StudioImageBoardRenderer");
   return { ...actual, composeStudioImageBoardAsset: jest.fn(actual.composeStudioImageBoardAsset) };
@@ -589,7 +587,6 @@ describe("Studio built-in text/media node execution", () => {
       kind: "studio.media_ingest",
       config: {
         sourcePath: "Assets/source.svg",
-        // A board saved by the first editor: it is migrated on the way in.
         captionBoard: {
           version: 1,
           labels: [
@@ -687,7 +684,6 @@ describe("Studio built-in text/media node execution", () => {
     const freshAsset = { ...previewAsset, hash: "fresh-hash", path: "Studio/Test.systemsculpt-assets/assets/sha256/01/fresh.png" };
     jest.mocked(composeStudioImageBoardAsset).mockClear();
     jest.mocked(composeStudioImageBoardAsset).mockResolvedValueOnce(freshAsset);
-    // The picture on record was made before the blur was on the board, as an undo leaves it.
     const unblurred = createEmptyStudioImageBoard();
     const blurred = { ...unblurred, layers: [...unblurred.layers, createStudioImageBoardLayer({ kind: "redact", id: "hide" })] };
     const context = createContext({
@@ -746,11 +742,9 @@ describe("Studio built-in text/media node execution", () => {
       readAssetMock: jest.fn(async () => captionBoardBaseSvgBytes()),
     });
 
-    // No canvas here: the node must fail rather than hand on anything recoverable.
     await expect(definition!.execute(context)).rejects.toThrow(/unavailable/i);
 
     expect(context.services.readVaultBinary).toHaveBeenCalledWith("Assets/source.svg");
-    // The source may be staged, but no misleading edited artifact is published.
     expect(storeAssetMock).toHaveBeenCalledTimes(1);
     expect(storeAssetMock).toHaveBeenCalledWith(expect.any(ArrayBuffer), "image/svg+xml");
   });

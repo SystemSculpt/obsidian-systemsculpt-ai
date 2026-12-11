@@ -8,7 +8,6 @@ import { SystemSculptStudioView } from "../SystemSculptStudioView";
 
 const PATH = "Studio/Typing.systemsculpt";
 
-/** A Studio view over a session with the default autosave delays; `saved` lists each written text. */
 async function fixture() {
   const app = new App();
   app.scope = new Scope();
@@ -50,14 +49,12 @@ async function fixture() {
   document.body.appendChild(view.containerEl);
   await view.onOpen();
   await view.setState({ file: PATH }, {} as any);
-  /** Keystrokes 200 ms apart, as the card's text editor reports them. */
   const type = async (text: string) => {
     for (let length = 1; length <= text.length; length++) {
       session.mutate("node.config", draft => { draft.graph.nodes[0].config.value = text.slice(0, length); }, { mode: "continuous" });
       await jest.advanceTimersByTimeAsync(200);
     }
   };
-  /** Lets an immediate save finish without reaching the 1.5 s pause. */
   const settle = async () => { await jest.advanceTimersByTimeAsync(0); await session.waitForInFlightSave(); };
   return { view, leaf, app, session, saved, emit, type, settle };
 }

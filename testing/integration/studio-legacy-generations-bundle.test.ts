@@ -1,9 +1,4 @@
 /** @jest-environment jsdom */
-/**
- * The compiled plugin's one-time check for Studio history from before 6.10
- * (#354): a normal startup in such a vault shows one notice with the space it
- * frees, and Delete removes only the folders of projects that open now.
- */
 import path from "node:path";
 import { existsSync, readFileSync } from "node:fs";
 
@@ -52,7 +47,6 @@ function memoryAdapter(files: Map<string, Bytes>) {
   };
 }
 
-/** Each generation held its own full copy of the project's media. */
 function addGenerations(files: Map<string, Bytes>, projectId: string, count: number): void {
   const media = new Uint8Array(1_000_000).fill(5);
   for (let revision = 0; revision < count; revision++) {
@@ -85,7 +79,6 @@ describe("built bundle legacy Studio history check", () => {
     document.body.innerHTML = "";
   });
 
-  /** Start the compiled plugin in a vault from before 6.10, through layout-ready. */
   async function startInLegacyVault() {
     idleWindow.requestIdleCallback = (callback) => window.setTimeout(callback, 0);
     const files = new Map<string, Bytes>([
@@ -99,10 +92,8 @@ describe("built bundle legacy Studio history check", () => {
     const manifest = JSON.parse(readFileSync(MANIFEST_PATH, "utf8"));
     const notices: HTMLElement[] = [];
     const layoutReady: Array<() => void | Promise<void>> = [];
-    // One module registry: the cleanup module loads lazily, after jest.isolateModules would have returned.
     // eslint-disable-next-line @typescript-eslint/no-var-requires
     const host = require("obsidian");
-    // Obsidian's notice: the message sits in noticeEl, and clicking the notice hides it.
     host.Notice = class {
       noticeEl: HTMLElement;
       constructor(message: string | DocumentFragment) {
@@ -128,7 +119,6 @@ describe("built bundle legacy Studio history check", () => {
     });
     const plugin = new PluginClass(app, manifest);
 
-    // The startup identity line is expected; any other console output fails under strict console.
     jest.spyOn(console, "debug").mockImplementation(() => undefined);
     plugin.load();
     await until(() => layoutReady.length > 0 && plugin.criticalInitializationPromise, "layout-ready registration");
@@ -142,7 +132,6 @@ describe("built bundle legacy Studio history check", () => {
   it("asks once at startup and deletes only the folders of projects that open", async () => {
     const { files, before, notices, plugin, confirm } = await startInLegacyVault();
     const offer = confirm.closest(".notice")!;
-    // Four generations of Alpha, about 1 MB each; the failing project and the orphan are not counted.
     expect(offer.querySelector(".systemsculpt-notice-message")?.textContent).toBe(
       "SystemSculpt Studio no longer uses the project history saved before version 6.10. Delete it to free 4 MB? Your projects stay as they are.",
     );

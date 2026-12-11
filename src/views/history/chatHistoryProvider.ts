@@ -23,11 +23,6 @@ function asTimestamp(value: unknown): number {
   return numeric;
 }
 
-/**
- * Chat history entries come from cached frontmatter and file stats. Each
- * entry keeps only identifiers; message text is read on demand by full-text
- * search.
- */
 export function createChatHistoryProvider(plugin: SystemSculptPlugin): SystemSculptHistoryProvider {
   return {
     id: "chat-history",

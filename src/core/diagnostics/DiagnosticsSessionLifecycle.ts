@@ -60,7 +60,7 @@ function warnDiagnostics(message: string): void {
   try {
     console.warn(`[SystemSculpt][Diagnostics] ${message}`);
   } catch {
-    // Diagnostics cleanup must never create a new failure path.
+    // empty
   }
 }
 
@@ -69,15 +69,6 @@ export function sanitizePublicDiagnosticsVersion(value: unknown): string {
   return /^\d{1,4}(?:\.\d{1,4}){1,3}$/u.test(value) ? value : "unknown";
 }
 
-/**
- * Owns the diagnostics session around the automatic `-latest` files.
- *
- * Every launch archives the previous session's files (rename only) and prunes
- * archives, so diagnostics stay bounded even while recording is off. Session
- * records are written only while diagnostics recording is on (#337). The
- * session identity is fixed at construction; the archive itself runs off the
- * load path, before the first diagnostics write at the latest (#343).
- */
 export class DiagnosticsSessionLifecycle {
   readonly logFileName = "systemsculpt-latest.log";
   readonly metricsFileName = "resource-metrics-latest.ndjson";
@@ -97,12 +88,10 @@ export class DiagnosticsSessionLifecycle {
     return this.activeSessionId;
   }
 
-  /** Prepares one session. Concurrent callers share archiving and cleanup. */
   start(): Promise<void> {
     return this.startup ??= this.prepare();
   }
 
-  /** Writes this session's header and metadata once, when diagnostics recording is on. */
   recordSession(): Promise<void> {
     return this.sessionRecord ??= this.writeSessionRecord();
   }
@@ -126,7 +115,6 @@ export class DiagnosticsSessionLifecycle {
     void cleanup.catch(() => undefined);
   }
 
-  /** Archives a previous session's file. Nothing is created: writers append on demand. */
   private async rotate(latestName: string, archiveName: string): Promise<void> {
     if (!this.admissionOpen) return;
     const { adapter, storage } = this.options;

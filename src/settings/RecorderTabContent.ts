@@ -250,8 +250,6 @@ function renderMicrophoneSetting(
       ? await renderScope.catalog.refreshWithLabelPermission()
       : await renderScope.catalog.refresh();
     if (!renderScope.isCurrent() || result.status === "cancelled") return;
-    // A user can change the dropdown while enumeration or permission is in
-    // flight. Read after the await so that choice wins over the stale load.
     const savedMicrophoneId = getCurrentHostPreferredMicrophoneId(ownerWindow, vaultIdentity);
     if (result.status === "unavailable") {
       if (savedMicrophoneId) addOption(savedMicrophoneId, "Saved microphone (unavailable)");

@@ -1,12 +1,3 @@
-/**
- * EmbeddingsPortableIndex - the restore/snapshot decision logic that ties the
- * IndexedDB store to the vault-relative snapshot files.
- *
- * Kept dependency-light (small interfaces, no IndexedDB/Obsidian imports) so the
- * decisions — "restore only into an empty store", "rewrite only the shards that
- * changed", "never keep a snapshot that resurrects removed notes" — are
- * unit-testable with fakes and the EmbeddingsManager wiring stays a thin call.
- */
 
 import type { EmbeddingRootRecord, EmbeddingVector } from "../types";
 import { LOCAL_EMPTY_EMBEDDING_NAMESPACE } from "../LocalEmptyEmbeddingMarker";
@@ -26,27 +17,20 @@ import {
 export interface PortableIndexStore {
   countVectors(): Promise<number>;
   importVectors(vectors: EmbeddingVector[]): Promise<{ imported: number }>;
-  /** Paths that have a root record. */
   getDistinctPaths(): string[];
-  /** Every root record (metadata only), used to describe what each shard should hold. */
   listRoots(): Iterable<EmbeddingRootRecord>;
-  /** Every record for the given notes, read transiently. */
   readPaths(paths: readonly string[]): Promise<EmbeddingVector[]>;
-  /** Paths changed since the last call (`all` for sweeps that do not name paths). */
   takePortableChanges(): { all: boolean; paths: string[] };
   readState<T>(key: string): Promise<T | null>;
   writeState<T>(key: string, value: T): Promise<void>;
 }
 
 export interface PortableIndexFile {
-  /** `index.json`: a format-4 manifest, an older release's whole index, or null. */
   read(): Promise<Record<string, unknown> | null>;
   write(manifest: PortableIndexManifest): Promise<void>;
-  /** Byte size of `index.json`, or null when it is missing. */
   size(): Promise<number | null>;
   listShards(): Promise<Set<number>>;
   readShard(shard: number): Promise<ArrayBuffer | null>;
-  /** Size and modification time of one shard file, or null when it is missing. */
   shardStat(shard: number): Promise<{ size: number; mtime: number | null } | null>;
   writeShard(shard: number, bytes: ArrayBuffer): Promise<void>;
   removeShard(shard: number): Promise<void>;
@@ -59,17 +43,12 @@ export interface PortableCheckpointStatus {
   lastWrittenAt: number | null;
 }
 
-/** Ordinary changes (new vectors) wait for a quiet period, bounded by maxWait. */
 const DEFAULT_QUIET_MS = 30_000;
 const DEFAULT_MAX_WAIT_MS = 5 * 60_000;
-/** Removals are expedited so deleted or excluded notes leave the snapshot soon. */
 const DEFAULT_DESTRUCTIVE_QUIET_MS = 1_000;
 const DEFAULT_DESTRUCTIVE_MAX_WAIT_MS = 10_000;
-/** Consecutive failed writes back off up to this long between retries. */
 const MAX_RETRY_DELAY_MS = 5 * 60_000;
-/** A format-4 manifest is tiny; anything larger is an older release's whole index. */
 const MAX_MANIFEST_BYTES = 64 * 1024;
-/** What this device last wrote to each shard file, so reconciliation can compare contents. */
 const SHARD_RECORDS_STATE_KEY = "semantic-portable-shards-v1";
 
 export interface PortableCheckpointTiming {
@@ -80,13 +59,9 @@ export interface PortableCheckpointTiming {
 }
 
 interface ShardRecord {
-  /** Byte size of the file this device wrote (or restored from). */
   size: number;
-  /** Signature of the notes the file holds; see shardSignatures. */
   signature: string;
-  /** The content checksum in that file's prefix. */
   checksum: number | null;
-  /** The file's modification time when last verified; a change prompts a checksum check. */
   mtime: number | null;
 }
 
@@ -104,11 +79,6 @@ function isRootRecord(record: Pick<EmbeddingRootRecord, "id" | "chunkId">): bool
   return record.id.endsWith("#0");
 }
 
-/**
- * Identify which notes and which embeddings a shard holds: every root's path,
- * generation, creation time and chunk count. A re-embed changes the creation
- * time; an mtime-only touch of unchanged bytes does not, and needs no write.
- */
 function shardSignatures(roots: Iterable<EmbeddingRootRecord>): Map<number, string> {
   const entries = new Map<number, string[]>();
   for (const root of roots) {
@@ -144,15 +114,6 @@ async function readShardRecords(store: PortableIndexStore): Promise<ShardRecords
     : { version: 1, shards: {} };
 }
 
-/**
- * Coalesces snapshot writes and writes only the shards whose notes changed.
- * Edits wait for a long quiet period; removals use a short one so bursts (a
- * folder of deletes, a rename storm) still become one write. A failed write
- * after a removal deletes the affected shards: a missing shard only costs a
- * re-embed on restore, while a stale one would resurrect removed notes. A
- * shard that could be neither rewritten nor deleted stays pending and is
- * retried, with backoff, until it is.
- */
 export class PortableCheckpointCoordinator {
   private timer: number | null = null;
   private firstDirtyAt: number | null = null;
@@ -163,9 +124,7 @@ export class PortableCheckpointCoordinator {
   private writeChain: Promise<void> = Promise.resolve();
   private lastWrittenAt: number | null = null;
   private consecutiveFailures = 0;
-  /** Shards that still need writing, beyond the store's pending changes. */
   private readonly pendingShards = new Set<number>();
-  /** The manifest this session last wrote; null forces one write per session. */
   private writtenManifest: string | null = null;
   private readonly timing: Required<PortableCheckpointTiming>;
 
@@ -173,9 +132,7 @@ export class PortableCheckpointCoordinator {
     private readonly deps: {
       store: PortableIndexStore;
       file: PortableIndexFile;
-      /** The searchable generation recorded in the manifest. */
       committedNamespace?: () => string | null;
-      /** Receives background write failures; the local index stays authoritative. */
       onError?: (error: unknown, destructive: boolean) => void;
     },
     timing: PortableCheckpointTiming = {},
@@ -194,7 +151,6 @@ export class PortableCheckpointCoordinator {
     this.schedule();
   }
 
-  /** A removal happened: write soon, and drop the affected shards if that write fails. */
   markDestructive(): void {
     this.revision += 1;
     this.destructiveRevision = this.revision;
@@ -203,14 +159,6 @@ export class PortableCheckpointCoordinator {
     this.schedule();
   }
 
-  /**
-   * Bring the files on disk in line with the store without rewriting shards
-   * that already match. A missing or older-release `index.json` schedules
-   * every shard (the one-time migration). Otherwise a shard is rewritten when
-   * the notes it should hold differ from what this device last wrote there,
-   * when it is missing, when it exists with no notes left, or when its file is
-   * no longer the file this device wrote (another writer, a partial sync).
-   */
   async reconcileFormat(): Promise<void> {
     const { store, file } = this.deps;
     const expected = shardSignatures(store.listRoots());
@@ -244,12 +192,6 @@ export class PortableCheckpointCoordinator {
     this.markChanged();
   }
 
-  /**
-   * Is the shard file still the one this device wrote? A stat answers when
-   * size and modification time are unchanged. When only the time moved (a
-   * sync tool re-downloading, or a same-size replacement), the checksum the
-   * writer stored in the file's prefix settles it without hashing the file.
-   */
   private async verifyShardFile(shard: number, record: ShardRecord): Promise<"same" | "touched" | "replaced"> {
     const stat = await this.deps.file.shardStat(shard);
     if (!stat || stat.size !== record.size) return "replaced";
@@ -295,8 +237,6 @@ export class PortableCheckpointCoordinator {
       this.consecutiveFailures = 0;
     } catch (error) {
       this.consecutiveFailures += 1;
-      // Failed shards were deleted instead; nothing stale is left to retry.
-      // A shard that could not even be deleted keeps the change pending.
       if (destructive && this.pendingShards.size === 0) {
         this.writtenRevision = Math.max(this.writtenRevision, targetRevision);
       }
@@ -320,10 +260,6 @@ export class PortableCheckpointCoordinator {
     this.cancelTimer();
   }
 
-  /**
-   * One shard at a time: read that shard's notes, encode, replace the file,
-   * release. Peak memory is one shard, never the whole index as one string.
-   */
   private async writeChangedShards(destructive: boolean): Promise<void> {
     const { store, file } = this.deps;
     const changes = store.takePortableChanges();
@@ -338,7 +274,6 @@ export class PortableCheckpointCoordinator {
       else pathsByShard.set(shard, [path]);
     }
     if (pathsByShard.size === 0) {
-      // Nothing left to snapshot; an empty snapshot would only shadow a restore.
       await file.remove?.();
       this.pendingShards.clear();
       this.writtenManifest = null;
@@ -375,14 +310,12 @@ export class PortableCheckpointCoordinator {
       }
     } catch (error) {
       if (destructive) {
-        // Never leave shards holding records that were just removed. A shard
-        // that cannot be deleted either stays pending for the next attempt.
         for (const shard of [...this.pendingShards]) {
           try {
             await file.removeShard(shard);
             delete records.shards[String(shard)];
             this.pendingShards.delete(shard);
-          } catch { /* retried by the next flush */ }
+          } catch { /* empty */ }
         }
       }
       throw error;
@@ -430,7 +363,6 @@ export interface RestoreResult {
 interface PortableSnapshot {
   committedNamespace: string | null;
   vectors: EmbeddingVector[];
-  /** What each readable shard file held when it was read. */
   shards: Map<number, ShardRecord>;
 }
 
@@ -438,7 +370,6 @@ function noteKey(vector: EmbeddingVector): string {
   return `${vector.metadata.namespace}\u0000${vector.path}`;
 }
 
-/** A note's root, which dates its embedding: source mtime, then embedding time. */
 function newerNote(left: EmbeddingVector[], right: EmbeddingVector[]): EmbeddingVector[] {
   const leftRoot = left.find((vector) => vector.chunkId === 0);
   const rightRoot = right.find((vector) => vector.chunkId === 0);
@@ -449,12 +380,6 @@ function newerNote(left: EmbeddingVector[], right: EmbeddingVector[]): Embedding
   return (rightRoot.metadata.createdAt || 0) > (leftRoot.metadata.createdAt || 0) ? right : left;
 }
 
-/**
- * Combine the sharded snapshot with an older release's single-file index when
- * both are present (a device on an older release rewrote index.json after
- * the shards were written, or the shards synced first). Each note keeps its
- * newer embedding; the shards win ties.
- */
 function mergeNewestPerNote(sharded: EmbeddingVector[], legacy: EmbeddingVector[]): EmbeddingVector[] {
   if (legacy.length === 0) return sharded;
   if (sharded.length === 0) return legacy;
@@ -476,14 +401,7 @@ function mergeNewestPerNote(sharded: EmbeddingVector[], legacy: EmbeddingVector[
   return [...merged.values()].flat();
 }
 
-/**
- * Read whatever snapshot the vault folder holds: the format-4 manifest and its
- * shards, an older release's single-file index, or both. Shards are read
- * whenever they exist, even when `index.json` is missing, unparseable, not
- * yet synced, or an older release's file. A corrupt or partially synced shard
- * is skipped; its notes are re-embedded.
- * @internal Unit-tested directly.
- */
+/** @internal */
 export async function readPortableSnapshot(file: PortableIndexFile): Promise<PortableSnapshot | null> {
   const index = await file.read();
   const manifest = parsePortableManifest(index);
@@ -505,7 +423,7 @@ export async function readPortableSnapshot(file: PortableIndexFile): Promise<Por
         mtime: (await file.shardStat(shard))?.mtime ?? null,
       });
     } catch {
-      // A shard that fails validation is treated as absent.
+      // empty
     }
   }
   return {
@@ -515,16 +433,6 @@ export async function readPortableSnapshot(file: PortableIndexFile): Promise<Por
   };
 }
 
-/**
- * Restore the index from the vault snapshot, but only when the local store is
- * empty (a fresh device / wiped IndexedDB). A populated store always wins so we
- * never clobber newer local vectors with a stale snapshot — mirroring the
- * existing legacy-DB import guard.
- *
- * `isRestorable` filters notes against this vault: a note that no longer
- * exists, or that the current exclusions hide, is never restored, whatever
- * the snapshot still holds.
- */
 export async function restoreEmbeddingsIndexIfEmpty(deps: {
   store: PortableIndexStore;
   file: PortableIndexFile;
@@ -547,8 +455,6 @@ export async function restoreEmbeddingsIndexIfEmpty(deps: {
     : snapshot.vectors;
   const vectors = retainRestorableGenerations(present, snapshot.committedNamespace);
   const { imported } = await store.importVectors(vectors);
-  // Record what each shard file held, so reconciliation rewrites exactly the
-  // shards that still carry notes this restore left out.
   const shards: Record<string, ShardRecord> = {};
   for (const [shard, record] of snapshot.shards) shards[String(shard)] = record;
   await store.writeState<ShardRecords>(SHARD_RECORDS_STATE_KEY, { version: 1, shards });
@@ -558,14 +464,7 @@ export async function restoreEmbeddingsIndexIfEmpty(deps: {
   return { restored: false, imported: 0, reason: "empty-snapshot" };
 }
 
-/**
- * Keep at most two managed generations from a snapshot: the committed one
- * (named by the snapshot, else the one with the most complete roots) and the
- * most recently written one, which is the generation an interrupted rebuild
- * was moving to. Older snapshots carried every generation a vault ever used
- * (#324); restoring them would only resurrect vectors nothing can query.
- * @internal Unit-tested directly.
- */
+/** @internal */
 export function retainRestorableGenerations(
   vectors: EmbeddingVector[],
   committedNamespace?: string | null,

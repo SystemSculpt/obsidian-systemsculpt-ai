@@ -18,7 +18,6 @@ export type StudioImageBoardToolbarState = {
   selected: StudioImageBoardLayer | null;
   hasCrop: boolean;
   hasBase: boolean;
-  /** False until the node image has loaded; drawing tools wait for it. */
   ready: boolean;
   busy: "copy" | "done" | null;
 };
@@ -52,7 +51,6 @@ const TOOLS: Array<{ tool: StudioImageBoardTool; icon: string; label: string; ke
   { tool: "crop", icon: "crop", label: "Crop", key: "C" },
 ];
 
-/** The single-key shortcut of each tool, lower case, exactly as its button names it. */
 export const STUDIO_IMAGE_BOARD_TOOL_KEYS: Readonly<Record<string, StudioImageBoardTool>> = Object.fromEntries(
   TOOLS.map(({ tool, key }) => [key.toLowerCase(), tool])
 );
@@ -114,10 +112,6 @@ const WEIGHTS: Array<{ id: string; label: string; strokeWidth: number }> = [
   { id: "bold", label: "Bold", strokeWidth: 0.016 },
 ];
 
-/**
- * The editor's controls. The top row is always the same tools; the second row
- * shows only what applies to the current tool or selected layer.
- */
 export class StudioImageBoardToolbar {
   readonly element: HTMLElement;
   private readonly contextEl: HTMLElement;
@@ -131,7 +125,6 @@ export class StudioImageBoardToolbar {
       attr: { role: "toolbar", "aria-label": "Image editor" },
     });
     markStudioNodeCardInteractive(this.element);
-    // Pressing a control must not take focus from text being typed on the image.
     this.element.addEventListener("mousedown", (event) => {
       if (!(event.target as HTMLElement | null)?.closest("input")) {
         event.preventDefault();
@@ -409,7 +402,6 @@ export class StudioImageBoardToolbar {
       type: "color",
       attr: { "data-testid": "studio.image.color.custom", "aria-label": "Custom color" },
     });
-    // A drag through the picker is one step to undo, not one for every shade it passes.
     let picking = false;
     custom.addEventListener("input", () => {
       this.actions.patchSelected({ color: custom.value }, { mode: "continuous", captureHistory: !picking });
@@ -420,7 +412,6 @@ export class StudioImageBoardToolbar {
     });
     this.contextUpdaters.push((state) => {
       const color = currentColor(state);
-      // Leave the native picker alone while it is open and driving the value.
       if (color && custom.ownerDocument.activeElement !== custom) {
         custom.value = color;
       }
@@ -428,7 +419,6 @@ export class StudioImageBoardToolbar {
   }
 }
 
-/** The context row is rebuilt only when what it offers changes, never per keystroke or drag. */
 function contextKeyFor(state: StudioImageBoardToolbarState): string {
   if (TOOL_HINTS[state.tool]) {
     return `tool:${state.tool}:${state.hasCrop}`;

@@ -1,13 +1,4 @@
-/**
- * SystemSculpt Feedback
- *
- * Notice fragments rendered through Obsidian's Notice API.
- */
 
-/* ------------------------------------------------------------------ *
- * Notices (Obsidian Notice API content — showActionNotice in
- * src/core/ui/notifications.ts builds these fragment parts)
- * ------------------------------------------------------------------ */
 .systemsculpt-notice-message {
   font-size: var(--ss-text-sm);
 }
@@ -16,7 +7,6 @@
   margin-top: var(--ss-space-2);
 }
 
-/* Notices sit outside .ss-surface; keep the primary action's text contrast. */
 .systemsculpt-notice-action.mod-cta {
   background-color: var(--ss-accent-fill);
   color: var(--ss-ink-on-accent);

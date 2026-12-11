@@ -19,11 +19,6 @@ import {
 
 const MAX_PREVIEW_SIDE = 1600;
 
-/**
- * Paints an edited board straight onto the card when it has no flattened
- * image yet, e.g. after an undo. The card then always shows the board's real
- * state rather than a stale or unedited picture.
- */
 export function mountStudioImageBoardPreview(
   parent: HTMLElement,
   options: StudioImageBoardAssetIo & {
@@ -61,14 +56,12 @@ export function mountStudioImageBoardPreview(
   })()
     .catch(() => {
       if (!disposed) {
-        // Made by the card, so it belongs to the window the card is in.
         canvas.replaceWith(
           parent.createDiv({ cls: "ss-studio-source-empty", text: "This edited image is not available on this device yet." })
         );
       }
     })
     .finally(() => {
-      // The pixels are on the canvas now; the decoded sources are not needed.
       base?.close();
       images.dispose();
     });

@@ -1,9 +1,9 @@
 import { emitLogToConsole, type LogConsoleLevel } from "./logConsole";
 
-/** @internal Tests type their fixtures with this. */
+/** @internal */
 export type ErrorLevel = LogConsoleLevel;
 
-/** @internal Tests type their fixtures with this. */
+/** @internal */
 export interface ErrorContext {
   source?: string;
   method?: string;
@@ -19,7 +19,6 @@ const LEVEL_ORDER: Record<ErrorLevel, number> = {
   debug: 3
 };
 
-/** Console-only compatibility logging; PluginLogger owns persisted diagnostics. */
 class ErrorLogger {
   private static instance: ErrorLogger;
   private debugMode = false;

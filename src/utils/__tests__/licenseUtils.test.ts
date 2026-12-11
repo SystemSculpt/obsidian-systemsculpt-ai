@@ -4,7 +4,6 @@
 import { checkPremiumUserStatus, isDeviceToken } from "../licenseUtils";
 import { SystemSculptSettings } from "../../types";
 
-// Create a minimal settings object for testing
 const createMockSettings = (overrides: Partial<SystemSculptSettings> = {}): SystemSculptSettings => ({
   licenseValid: false,
   displayName: "",

@@ -25,7 +25,6 @@ type SavedChatActionsOptions = Readonly<{
   openChats: (chatId: string) => readonly OpenSavedChat[];
 }>;
 
-/** Coordinates durable history changes with every open or retained native chat. */
 export class SavedChatActions {
   constructor(private readonly options: SavedChatActionsOptions) {}
 
@@ -39,7 +38,6 @@ export class SavedChatActions {
     });
   }
 
-  /** Rename only the durable title; stale open copies must never rewrite the transcript. */
   async rename(row: Pick<ChatHistoryRow, "chatId" | "chatPath" | "title">, title: string): Promise<void> {
     const { plugin, storage, openChats } = this.options;
     const normalized = normalizeChatTitle(title) || row.title;
@@ -50,7 +48,6 @@ export class SavedChatActions {
       retained?.setTitle(normalized);
       for (const { view } of open) await view.setTitle(normalized, false);
       await retained?.idle();
-      // A write already in flight may still carry the previous title.
       await Promise.all(open.map(({ transcript }) => transcript.idle()));
       await storage.renameChat(row.chatPath, row.chatId, normalized);
     } catch {
@@ -72,8 +69,6 @@ export class SavedChatActions {
     if (!confirmed) return false;
     try {
       const open = openChats(row.chatId);
-      // Explicit deletion cancels even a native run with no view attached and
-      // drains its final write before the note is moved to trash.
       await nativeChatSessions(plugin).delete(row.chatId);
       await Promise.all(open.map(({ reset }) => reset()));
       await Promise.all(open.map(({ transcript }) => transcript.idle()));

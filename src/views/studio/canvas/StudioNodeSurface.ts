@@ -1,23 +1,9 @@
 import type { StudioNodeInstance } from "../../../studio/types";
 
-/**
- * What a card shows. Content is the node: every kind gets exactly one primary
- * surface and no tabs.
- *
- * - media: the image or video is the card (media_ingest with loadable media).
- * - text: chromeless Markdown that edits in place (studio.text).
- * - code: the source is the content — script, JSON, values, processes,
- *   commands. Edited through the highlighted source editor.
- * - form: typed config fields ordered by importance, with the result (text,
- *   media, or a compact output line) beneath them.
- * - panel: a renderer-owned surface (boards, buttons, workflows) whose
- *   definition is reachable through one Source toggle in the header.
- */
 type StudioNodeSurfaceKind = "media" | "text" | "code" | "form" | "panel";
 
 export type StudioNodeSurface = Readonly<{
   kind: StudioNodeSurfaceKind;
-  /** Whether the header offers a Source toggle for the definition. */
   sourceToggle: boolean;
 }>;
 

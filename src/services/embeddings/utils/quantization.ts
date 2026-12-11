@@ -1,15 +1,6 @@
-/**
- * Symmetric int8 quantization with one scale per vector.
- *
- * value ≈ code × scale, with scale = max|value| / 127. For unit-length
- * embeddings this keeps cosine error around 1e-3 at a quarter of Float32's
- * size and half of fp16's, which is why both the portable snapshot and the
- * in-memory search matrix use it.
- */
 
 const INT8_LIMIT = 127;
 
-/** Quantize `vector` into `codes` starting at `offset`; returns the scale. */
 export function quantizeInt8Into(vector: Float32Array, codes: Int8Array, offset: number): number {
   let max = 0;
   for (let index = 0; index < vector.length; index += 1) {
@@ -29,10 +20,6 @@ export function quantizeInt8Into(vector: Float32Array, codes: Int8Array, offset:
   return scale;
 }
 
-/**
- * Rebuild a unit-length vector from its codes. Returns null for a zero or
- * non-finite vector, which cannot be a valid embedding.
- */
 export function dequantizeInt8(codes: Int8Array, offset: number, dimensions: number, scale: number): Float32Array | null {
   if (!(scale > 0) || !Number.isFinite(scale)) return null;
   const vector = new Float32Array(dimensions);

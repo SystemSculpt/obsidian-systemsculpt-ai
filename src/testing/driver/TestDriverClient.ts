@@ -39,15 +39,6 @@ function waitForActionOrAbort<T>(task: Promise<T>, signal: AbortSignal): Promise
   });
 }
 
-/**
- * SystemSculptTestDriver/v1 client.
- *
- * Present only in non-release builds (see the __SS_TEST_DRIVER__ build flag).
- * The external `npm run e2e` CLI hosts a localhost WebSocket server and writes
- * a token handshake file into this plugin's config directory; this client
- * polls for it and dials out. The plugin never listens on a socket, and every
- * action is a synthesized user interaction on the real DOM.
- */
 export class TestDriverClient {
   private readonly diagnostics = new DriverDiagnostics();
   private pollTimer: number | null = null;
@@ -130,8 +121,6 @@ export class TestDriverClient {
     this.socket = socket;
     this.connectedServerId = handshake.serverId;
     this.cancelledActionIds.set(socket, new Set());
-    // Observational waits can be abandoned safely. A replacement must remain
-    // behind any unresolved DOM mutator so stale work cannot overlap it.
     if (this.pendingNonDetachableActions === 0) {
       this.actionChain = Promise.resolve();
     }
@@ -176,7 +165,7 @@ export class TestDriverClient {
       try {
         socket.close(1000, "driver stopped");
       } catch {
-        // The socket may already be closed.
+        // empty
       }
     }
   }
@@ -204,8 +193,6 @@ export class TestDriverClient {
         if (!detachable) this.pendingNonDetachableActions -= 1;
       }
     });
-    // A transport send race must not poison the queue for a later action or
-    // replacement connection. Action failures are result messages already.
     this.actionChain = queued.catch(() => undefined);
   }
 

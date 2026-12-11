@@ -195,9 +195,6 @@ describe("SystemSculptSearchEngine semantic mode", () => {
     });
 
     it("ranks a weak word match that meaning also finds above notes found by meaning alone", async () => {
-      // Vale Studio, query "older passengers who don't like apps": the meaning
-      // pass scores Timetable page ideas a little higher, but only Commuter
-      // interviews also matches the words.
       const app = new App();
       const files = [
         new TFile({ path: "Research/Commuter interviews.md", stat: { mtime: NOW - 5_000 } }),

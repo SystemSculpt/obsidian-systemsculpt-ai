@@ -1,7 +1,3 @@
-/**
- * Agent workspace reasoning, tool rows, and streaming behavior.
- */
-/* Reasoning is a tool-like row. Its summary and details start closed. */
 .systemsculpt-agent-part.is-reasoning {
   min-width: 0;
   color: var(--ss-ink-muted);
@@ -145,7 +141,6 @@
   animation: ss-pulse 0.9s var(--ss-ease) infinite;
 }
 
-/* Text a tool or approval already follows is not where the agent is typing. */
 .systemsculpt-agent-part.is-text.is-streaming:not(:last-child)::after {
   content: none;
 }

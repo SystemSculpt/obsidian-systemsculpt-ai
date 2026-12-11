@@ -43,7 +43,6 @@ async function isEmptyFile(app: App, file: TFile, useCache = false): Promise<boo
   if (file.stat.size === 0) return true;
   if (file.stat.size >= 1024 || !["md", "txt", "markdown"].includes(file.extension.toLowerCase())) return false;
   try {
-    // Frontmatter is authored content too; only whitespace is empty.
     const content = await (useCache ? app.vault.cachedRead(file) : app.vault.read(file));
     return !content.trim();
   } catch {
@@ -51,7 +50,6 @@ async function isEmptyFile(app: App, file: TFile, useCache = false): Promise<boo
   }
 }
 
-/** Captures exactly the items offered for review, including their original identity. */
 export async function scanVaultCleanup(
   app: App,
   settings: Pick<SystemSculptSettings, "chatsDirectory" | "extractionsDirectory" | "recordingsDirectory">,
@@ -83,7 +81,6 @@ export async function scanVaultCleanup(
   return plan;
 }
 
-/** Applies the reviewed snapshot; later arrivals, edits, moves and replacements survive. */
 export async function applyVaultCleanup(
   app: App,
   group: VaultCleanupGroup,
@@ -97,7 +94,6 @@ export async function applyVaultCleanup(
     if (entry.file instanceof TFolder) {
       if (entry.file.children.length > 0) continue;
     } else if (group.kind === "empty") {
-      // Revalidate against disk, not the review scan's potentially stale read cache.
       if (!await isEmptyFile(app, entry.file) || !unchanged(entry)) continue;
     } else if (!withinDirectory(entry.path, group.directory)) {
       continue;

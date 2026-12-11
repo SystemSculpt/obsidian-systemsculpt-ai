@@ -17,10 +17,6 @@ export function splitToolName(fullName: string): ToolNameParts {
   };
 }
 
-/**
- * A tool an agent reached through another tool server (Claude Code names it
- * `mcp__<server>__<tool>`), as people read it: the tool, with its server beside it.
- */
 export function bridgedToolName(name: string): { server: string; tool: string } | null {
   const match = /^mcp__(.+?)__(.+)$/u.exec(name);
   return match ? { server: match[1].replace(/[_-]+/gu, " "), tool: match[2].replace(/[_-]+/gu, " ") } : null;
@@ -30,7 +26,6 @@ export type ToolApprovalPolicy = {
   trustedToolNames?: Set<string>;
   requireDestructiveApproval?: boolean;
   autoApproveAllowlist?: string[];
-  /** Routine vault edits are automatic; moving and trashing still need a yes. */
   mode?: "auto" | "ask" | "full-access";
 };
 
@@ -43,10 +38,6 @@ const MUTATING_TOOLS = new Set<FirstPartyToolName>([
   "trash",
 ]);
 
-/**
- * SystemSculpt tools that write vault files or spend credits. They ask like
- * write does (only in Ask); they stay out of the vault mutation journal.
- */
 const SYSTEMSCULPT_CHANGING_TOOLS = new Set<FirstPartyToolName>([
   "generate_image",
   "generate_video",
@@ -55,7 +46,6 @@ const SYSTEMSCULPT_CHANGING_TOOLS = new Set<FirstPartyToolName>([
   "studio_run_workflow",
 ]);
 
-/** Whether a SystemSculpt tool changes files or spends credits, so Ask modes ask first. */
 export function isChangingSystemSculptTool(name: string): boolean {
   return SYSTEMSCULPT_CHANGING_TOOLS.has(normalizeFirstPartyToolName(name) as FirstPartyToolName);
 }
@@ -101,7 +91,6 @@ export function requiresUserApproval(
   return !isToolAllowlisted(canonicalName, policy.autoApproveAllowlist ?? []);
 }
 
-/** Extract the primary vault path from canonical first-party tool arguments. */
 export function extractPrimaryPathArg(
   toolName: string,
   args: Record<string, unknown>,

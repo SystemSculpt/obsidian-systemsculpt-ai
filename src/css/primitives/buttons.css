@@ -1,14 +1,3 @@
-/**
- * SystemSculpt Buttons
- *
- * The one button system. Three variants (default, primary, danger),
- * two sizes, one state grammar:
- *   hover  → surface tint + stronger hairline
- *   active → gentle press (scale), deeper tint
- *   focus  → token ring
- *   busy   → spinner replaces label
- *   selected (.is-selected) → accent tint, accent hairline
- */
 
 .ss-surface .ss-button {
   display: inline-flex;
@@ -51,7 +40,6 @@
   pointer-events: none;
 }
 
-/* Icon inside a button */
 .ss-surface .ss-button__icon {
   display: inline-flex;
   align-items: center;
@@ -63,9 +51,6 @@
   height: var(--ss-icon-size);
 }
 
-/* ------------------------------------------------------------------ *
- * Variants
- * ------------------------------------------------------------------ */
 .ss-surface .ss-button--primary,
 .ss-surface .ss-button.mod-cta {
   background-color: var(--ss-accent-fill);
@@ -113,9 +98,6 @@
   color: var(--ss-ink-on-accent);
 }
 
-/* ------------------------------------------------------------------ *
- * Sizes
- * ------------------------------------------------------------------ */
 .ss-surface .ss-button--small {
   min-height: var(--ss-control-height-sm);
   padding: 0 var(--ss-space-3);
@@ -128,11 +110,6 @@
   height: var(--ss-icon-size-sm);
 }
 
-/* ------------------------------------------------------------------ *
- * States
- * ------------------------------------------------------------------ */
-/* Accent ink alone sat near 4.5:1 on the dark tint; mixed toward ink the
- * label reads clearly in both themes while fill and border mark the choice. */
 .ss-surface .ss-button.is-selected {
   background-color: var(--ss-accent-tint-strong);
   border-color: var(--ss-line-accent);

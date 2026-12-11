@@ -104,7 +104,6 @@ const flushPromises = async () => {
   await new Promise((resolve) => setTimeout(resolve, 0));
 };
 
-/** Closes whichever instance is open, as the host would on navigation. */
 const closeOpenModal = (): void => {
   (UpgradePlanModal as unknown as { current: UpgradePlanModal | null }).current?.close();
 };
@@ -145,7 +144,6 @@ function createPlugin(settings: Record<string, unknown> = {}) {
   } as any;
 }
 
-/** Captures external opens: the no-Electron path clicks a synthetic anchor. */
 function spyOnAnchorClicks() {
   const hrefs: string[] = [];
   const spy = jest
@@ -369,7 +367,6 @@ describe("UpgradePlanModal", () => {
     await flushPromises();
     expect(plugin.begin).toHaveBeenCalledWith("sign-up", expect.anything());
     expect(modal.modalEl.textContent).toContain("Create your free account.");
-    // A second press while the handoff is open reuses it.
     expect(UpgradePlanModal.openConnect(plugin, "sign-in")).toBe(modal);
   });
 
@@ -470,7 +467,6 @@ describe("UpgradePlanModal", () => {
     expect(modal.modalEl.textContent).toContain("You're in");
     expect(modal.modalEl.textContent).toContain("500 credits ready.");
     expect(modal.modalEl.textContent).not.toContain("Signed in as");
-    // One tight block: the check leads the title and no empty body band remains.
     expect(modal["headerEl"].querySelector(".ss-modal__title-container > .ss-upgrade-plan__title-icon + .ss-modal__title"))
       .not.toBeNull();
     expect(modal.contentEl.childElementCount).toBe(0);
@@ -555,7 +551,6 @@ describe("UpgradePlanModal", () => {
     expect(modal.modalEl.querySelector("[data-testid='upgrade-plan.code']")).not.toBeNull();
     expect(plugin.begin).toHaveBeenCalledTimes(1);
 
-    // Leaving the still-open sign-in backgrounds it, as leaving the handoff does.
     UpgradePlanModal.showConnectOutcome({ kind: "error", reason: "network" });
     modal.onClose();
     expect(plugin.pollInBackground).toHaveBeenCalledTimes(1);

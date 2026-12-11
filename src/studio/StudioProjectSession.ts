@@ -53,10 +53,7 @@ export type StudioProjectSessionExternalUpdateResult = {
 export type StudioProjectSessionMutateOptions = {
   mode?: StudioProjectSessionAutosaveMode;
   notifyListeners?: boolean;
-  /** Identifies the initiating editor without suppressing other subscribers. */
   origin?: symbol;
-  /** Observe the accepted transition before its live identity is patched.
-   * Async observers see the final rebased delta, never the pre-await canvas. */
   onCommit?: (before: StudioProjectV1, after: StudioProjectV1) => void;
 };
 
@@ -92,8 +89,6 @@ type StudioProjectSessionOptions = {
 };
 
 const DEFAULT_DISCRETE_DELAY_MS = 40;
-/** Typing saves once it pauses: every save is a disk write and a sync upload.
- * The view saves at once when focus, the window or the leaf is left. */
 const DEFAULT_CONTINUOUS_DELAY_MS = 1500;
 
 type StudioProjectSessionMutator = (project: StudioProjectV1) => boolean | void;
@@ -260,7 +255,6 @@ export class StudioProjectSession {
     let reconciled = reconcileStudioProject(before, draft, this.project);
     if (reconciled.conflicts.length > 0) {
       if (!await this.preserveConflict(draft, reconciled.conflicts) || this.disposed || this.readOnlyReason) return false;
-      // Rebase again after yielding: a newer editor transaction still takes precedence.
       reconciled = reconcileStudioProject(before, draft, this.project);
     }
     options?.onCommit?.(this.project, reconciled.project);
@@ -301,8 +295,6 @@ export class StudioProjectSession {
     }
   }
 
-  /** History is a new local edit against the accepted disk version, not a reload.
-   * Restoring a deleted entity this way is an explicit Undo, which clears its tombstone. */
   applyHistorySnapshot(project: StudioProjectV1): boolean {
     if (this.disposed || this.readOnlyReason) return false;
     updateStudioProjectIdentity(this.project, project);
@@ -314,12 +306,9 @@ export class StudioProjectSession {
   async reconcileExternalProject(project: StudioProjectV1, rawText: string | null): Promise<void> {
     if (this.disposed) return;
     const beforeRecovery = this.getProjectSnapshot();
-    // Three-way: what this session last accepted, its own edits, and the file.
     let reconciled = reconcileStudioProject(this.baseProject, beforeRecovery, project);
     if (reconciled.conflicts.length > 0) {
       if (!await this.preserveConflict(beforeRecovery, reconciled.conflicts) || this.disposed) return;
-      // Only the intent that arrived after reconciliation takes precedence;
-      // the already-conflicting edit remains preserved in the recovery copy.
       reconciled = reconcileStudioProject(beforeRecovery, this.project, reconciled.project, { preferLocalConflicts: true });
     }
     this.baseProject = cloneStudioProjectSnapshot(project);
@@ -444,8 +433,6 @@ export class StudioProjectSession {
     }
     if (this.readOnlyReason) return;
     const mode = options?.mode || "discrete";
-    // A new edit is an explicit retry signal. A failed save pauses automatic
-    // retry churn, but it must never make later user work permanently inert.
     this.saveFailurePaused = false;
     this.dirtyRevision += 1;
 
@@ -461,8 +448,6 @@ export class StudioProjectSession {
 
     if (this.saveTimer !== null) {
       if (this.saveTimerMode === "continuous") {
-        // Coalesce an uninterrupted gesture into one authored transaction.
-        // Pointer-up supplies a discrete edit; typing settles after its pause.
         this.clearSaveTimer();
         this.startSaveTimer(mode);
       }
@@ -506,8 +491,6 @@ export class StudioProjectSession {
     if (this.disposed) {
       return;
     }
-    // A failed close retains the session and its pending edits. There is no
-    // alternate authored document to fall back to.
     await this.flushPendingSaveWork({ force: true });
     if (this.hasPendingLocalSaveWork()) throw new Error("Studio still has unsaved edits. Retry saving before closing.");
     this.disposed = true;
@@ -515,11 +498,6 @@ export class StudioProjectSession {
     this.listeners.clear();
   }
 
-  /**
-   * Keep the losing side of a same-field conflict before another value is
-   * adopted: the session keeps a recovery snapshot that the view offers as
-   * an Undo step. False once disposed.
-   */
   private async preserveConflict(project: StudioProjectV1, fields: string[]): Promise<boolean> {
     if (this.disposed) return false;
     this.conflictRecovery = { revision: (this.conflictRecovery?.revision || 0) + 1, project: cloneStudioProjectSnapshot(project), fields: [...fields] };
@@ -531,7 +509,7 @@ export class StudioProjectSession {
       try {
         listener(change);
       } catch {
-        // Session listeners must never break the persistence pipeline.
+        // empty
       }
     }
   }
@@ -601,9 +579,6 @@ export class StudioProjectSession {
         }, baseToPersist);
         const persistedProject = result?.project || snapshotToPersist;
         if (result?.conflicts.length) this.conflictRecovery = { revision: (this.conflictRecovery?.revision || 0) + 1, project: snapshotToPersist, fields: result.conflicts };
-        // An edit made while I/O was pending belongs to the next save. Rebase
-        // only that new intent onto the committed result; never replace it with
-        // the earlier snapshot or replay already accepted edits.
         const rebased = serializeStudioProjectSnapshot(this.project) === serializeStudioProjectSnapshot(snapshotToPersist)
           ? persistedProject
           : reconcileStudioProject(snapshotToPersist, this.project, persistedProject, { preferLocalConflicts: true }).project;

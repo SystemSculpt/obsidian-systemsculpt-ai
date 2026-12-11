@@ -16,7 +16,6 @@ type BindTextSetting = (
   options?: { commitOn?: "debounce" | "blur"; errorMessage?: string },
 ) => () => void;
 
-/** Bind independent edits to this render; retain drafts across queued saves and replacement controls. */
 export function beginTextSettings(containerEl: HTMLElement, tabInstance: RenderOwner): BindTextSetting {
   activeRenders.get(containerEl)?.();
   let drafts = pendingDrafts.get(tabInstance);
@@ -64,7 +63,6 @@ export function beginTextSettings(containerEl: HTMLElement, tabInstance: RenderO
           drafts.delete(key);
         }
       } catch {
-        // An older failure must not invalidate a newer submission, even for the same value.
         if (draft.latestAttempt !== attempt) return;
         draft.latestAttempt = undefined;
         draft.lastSubmittedValue = undefined;
@@ -98,7 +96,6 @@ export function beginTextSettings(containerEl: HTMLElement, tabInstance: RenderO
       inputEl.removeEventListener("blur", flush);
     });
 
-    // Folder selection changes the value without an input event and commits immediately.
     return flush;
   };
 }

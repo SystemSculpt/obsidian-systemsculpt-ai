@@ -11,7 +11,6 @@ jest.mock("obsidian", () => {
 
 const mockedNotice = Notice as unknown as jest.Mock;
 
-// Mock utils
 jest.mock("../../utils", () => ({
   validatePath: jest.fn((path, _allowedPaths) => {
     if (path === "blocked/dir" || path === "blocked/file.md") return false;
@@ -48,7 +47,6 @@ jest.mock("../../utils", () => ({
   portableVaultPathNotice: jest.requireActual("../../utils").portableVaultPathNotice,
 }));
 
-// Mock constants
 jest.mock("../../constants", () => ({
   FILESYSTEM_LIMITS: {
     MAX_OPERATIONS: 10,
@@ -75,7 +73,6 @@ describe("DirectoryOperations", () => {
       },
     };
 
-    // Setup default mocks
     (app.vault.createFolder as jest.Mock).mockResolvedValue(undefined);
     (app.vault.getAbstractFileByPath as jest.Mock).mockReturnValue(null);
     (app.vault.getRoot as jest.Mock).mockReturnValue(
@@ -449,7 +446,6 @@ describe("DirectoryOperations", () => {
         recursive: true,
       } as any);
 
-      // Should have both files and the subdir
       expect(result.results[0].files?.length).toBeGreaterThanOrEqual(2);
       expect(result.results[0].summary).toContain("recursive");
     });

@@ -1,15 +1,4 @@
-/**
- * @jest-environment jsdom
- *
- * Built-bundle load smoke (issue #215). Loads the compiled `main.js` — the
- * exact artifact Obsidian ships — against the enriched host mock and proves
- * the plugin class loads, constructs, and survives onload with its core
- * surface registered. This is the artifact-level guard the unit suite cannot
- * provide: it catches broken externals, top-level require failures, and
- * onload regressions in bundled dependency code.
- *
- * Run `npm run build` first (npm run test:integration does this for you).
- */
+/** @jest-environment jsdom */
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
@@ -48,13 +37,9 @@ describe("built bundle (main.js)", () => {
 
     await plugin.onload();
 
-    // onload schedules command/service registration in the critical and
-    // deferred lifecycle phases without awaiting them — wait for both so the
-    // assertions below see the fully initialized surface.
     await plugin.criticalInitializationPromise;
     await plugin.deferredInitializationPromise;
 
-    // Settings migration ran: loadData returned null, so defaults applied.
     expect(plugin.settings).toBeDefined();
     expect(typeof plugin.settings).toBe("object");
     expect(plugin.settings.schemaVersion).toBe(18);
@@ -73,15 +58,12 @@ describe("built bundle (main.js)", () => {
     expect(plugin.settings).not.toHaveProperty("selectedModelId");
     expect(plugin.settings).not.toHaveProperty("serverUrl");
 
-    // Core surface registered through the mock host.
     expect(plugin._commands.length).toBeGreaterThan(0);
     expect(plugin._settingTabs.length).toBeGreaterThan(0);
 
     const commandIds = plugin._commands.map((command: { id: string }) => command.id);
     expect(new Set(commandIds).size).toBe(commandIds.length);
 
-    // A blank vault needs no account, hosted AI, microphone UI or transcription
-    // service. Recovery admits a recorder only for pending settings or disk fragments.
     expect(plugin.recorderService).toBeNull();
     expect(plugin.accountConnectService).toBeNull();
     expect(plugin._aiService).toBeUndefined();
@@ -248,16 +230,12 @@ describe("built bundle (main.js)", () => {
     };
     visit(source);
 
-    // Electron's renderer treats native import() as a URL fetch. Desktop code
-    // must load Node modules through the plugin's lazy desktopHost seam.
     expect(dynamicNodeImports).toEqual([]);
   });
 
   it("does not ship the retired generic HTTP MCP runtime", () => {
     const code = readFileSync(BUNDLE_PATH, "utf8");
 
-    // "tools/list" and "tools/call" stay: Claude Code's in-process SystemSculpt
-    // tool bridge answers them over its stdio control channel, not over HTTP.
     expect(code).not.toContain("HTTPAdapter");
     expect(code).not.toContain("Invalid HTTP server configuration");
   });

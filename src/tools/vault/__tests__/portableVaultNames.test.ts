@@ -29,7 +29,6 @@ function vaultWith(paths: { files?: string[]; folders?: string[] }): App {
   return app;
 }
 
-/** What the model receives after the managed tool-result boundary. */
 function outbound(tool: string, data: unknown): any {
   return safeOutboundVaultToolResult(normalizeLocalToolOutcome(data, tool));
 }
@@ -91,7 +90,6 @@ describe("agent file tools create names that work on every device", () => {
     expect(app.vault.modify).not.toHaveBeenCalled();
     expect(app.vault.process).not.toHaveBeenCalled();
 
-    // An unrelated folder with the portable name is not merged into either.
     const nested = await ops.writeFile({ path: "Plans: Q1/draft.md", content: "x" });
     expect(nested.path).toBe("Plans Q1 1/draft.md");
   });

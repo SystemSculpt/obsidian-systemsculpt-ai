@@ -16,15 +16,8 @@ function sourceIdentity(fingerprint: `sha256:${string}`): string {
   return `chat-pdf:${fingerprint.slice("sha256:".length)}`;
 }
 
-/**
- * Direct-byte PDF adapter for Chat. The source never becomes a vault file;
- * only the existing managed document job and recovery ledger see it. The
- * ledger keys each conversion by the PDF's bytes, so preparing the same bytes
- * again, after a failure, Stop, or reload, continues the retained conversion.
- */
 export class ManagedChatDocumentAttachmentProcessor implements ChatDocumentAttachmentProcessor {
   private readonly managed: ManagedDocumentProcessingAdapter;
-  /** Attempts still running, so a discard lands after their ledger writes. */
   private readonly running = new Map<string, Promise<unknown>>();
 
   public constructor(_app: App, plugin: SystemSculptPlugin) {
@@ -32,7 +25,6 @@ export class ManagedChatDocumentAttachmentProcessor implements ChatDocumentAttac
     this.managed = new ManagedDocumentProcessingAdapter({
       admission: graph.admission,
       jobs: new ManagedJobClient(graph.transport).documents,
-      // The plugin's one recovery ledger, shared with every other managed job.
       recovery: graph.recovery,
       createOperationId: createChatDocumentOperationId,
     });
@@ -90,10 +82,6 @@ export class ManagedChatDocumentAttachmentProcessor implements ChatDocumentAttac
     });
   }
 
-  /**
-   * The text is the operation's whole local effect, so an operation another
-   * chat retired meanwhile, by giving up the same PDF, is settled for this one.
-   */
   private async settledElsewhere(operationId: string, error: unknown, signal?: AbortSignal): Promise<void> {
     if (signal?.aborted || !await this.managed.isRetired(operationId).catch(() => false)) throw error;
   }

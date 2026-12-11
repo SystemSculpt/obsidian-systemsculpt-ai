@@ -73,7 +73,6 @@ describe("R3 conversation semantics", () => {
       const buttons = parent.querySelectorAll(".systemsculpt-agent-message-actions button").length;
       expect(buttons).toBeGreaterThan(0);
       expect(icons()).toBe(deferred ? 0 : buttons);
-      // Every action keeps its accessible name before its icon is drawn.
       for (const button of parent.querySelectorAll(".systemsculpt-agent-message-actions button")) {
         expect(button.getAttribute("aria-label")).toBeTruthy();
       }
@@ -196,7 +195,6 @@ describe("R3 conversation semantics", () => {
       .filter((line) => !line.hidden);
     const row = parent.querySelector<HTMLElement>(".systemsculpt-agent-part.is-tool")!;
     const tail = parent.querySelector<HTMLElement>(".systemsculpt-agent-tail-status")!;
-    // One line for the step: its own row, with the timer standing in for the "…".
     expect(lines()).toEqual([row]);
     expect(tail.hidden).toBe(true);
     expect(row.querySelector('[data-testid="chat.tool.label"]')!.textContent).toBe(`${running}…`);
@@ -207,7 +205,6 @@ describe("R3 conversation semantics", () => {
     jest.advanceTimersByTime(1_000);
     expect(elapsed.textContent).toBe("· 3s");
 
-    // Done: the same row settles and the timer moves on to the next activity.
     await render(renderer, { ...snapshot([{ ...step, state: "succeeded" },
       { kind: "text", id: "reply", messageId: "answer", order: 1, state: "streaming", markdown: "Your starter" }]), elapsedMs: 3_000 });
     expect(parent.querySelector(".systemsculpt-agent-part.is-tool")).toBe(row);
@@ -228,7 +225,6 @@ describe("R3 conversation semantics", () => {
     await render(renderer, snapshot([thought, reading]));
     const row = parent.querySelector<HTMLElement>(".systemsculpt-agent-part.is-tool")!;
     const tail = parent.querySelector<HTMLElement>(".systemsculpt-agent-tail-status")!;
-    // The step sits in the group's body, on screen; it carries the timer and the tail steps aside.
     expect(row.parentElement?.matches('[data-testid="chat.activity.body"]')).toBe(true);
     expect(row.closest("[hidden]")).toBeNull();
     expect(row.querySelector('[data-testid="chat.tool.elapsed"]')?.textContent).toBe("· 2s");

@@ -26,7 +26,6 @@ function createNode(kind: string, config: StudioNodeInstance["config"] = {}): St
 }
 
 function definitionFields(kind: string): StudioNodeDefinition["configSchema"]["fields"] {
-  // Mirror the real media-ingest schema so the source picker renders.
   if (kind === "studio.media_ingest") {
     return [
       {
@@ -309,7 +308,6 @@ describe("content-aware Studio cards", () => {
     const nodeEl = renderNodeCard({ kind: "studio.script", config: { source: "export default () => ({ result: 1 });" }, nodeRunState: { ...IDLE_NODE_RUN_STATE, status: "succeeded", outputs: { result: { ok: true } } } });
     expect(nodeEl.querySelector('.ss-studio-source-code')?.textContent).toContain('export default');
     expect(nodeEl.querySelector('.ss-studio-node-output-preview')?.textContent).toContain('ok');
-    // Settled work speaks through the content; the badge stays quiet.
     const activity = nodeEl.querySelector<HTMLElement>('.ss-studio-node-activity');
     expect(activity?.hidden).toBe(true);
     expect(activity?.dataset.activity).toBe('done');
@@ -324,7 +322,6 @@ describe("content-aware Studio cards", () => {
   });
   it("highlights syntax and treats markup in source as literal text", async () => {
     const nodeEl = renderNodeCard({kind:"studio.script", config:{source:'export default () => ({result:"<img src=x onerror=alert(1)>"});'}});
-    // The language packs load on first use, so wait for the highlighted repaint whichever test ran first.
     await loadStudioSourceLanguages();
     await Promise.resolve();
     expect(nodeEl.querySelector('.tok-keyword')).not.toBeNull();

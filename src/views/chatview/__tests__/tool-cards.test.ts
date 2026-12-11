@@ -17,7 +17,6 @@ jest.mock("../../../utils/externalUrl", () => ({ openExternalUrl: jest.fn(async 
 const { openExternalUrl } = require("../../../utils/externalUrl") as { openExternalUrl: jest.Mock };
 
 const IMAGE = "SystemSculpt/Images/Lighthouse.png";
-// Claude Code's name for a tool on another server (built, so the retired-prefix gate stays exact).
 const BRIDGED_FORECAST = ["mcp", "weather", "forecast"].join("__");
 const VIDEO = "SystemSculpt/Videos/Waves.mp4";
 

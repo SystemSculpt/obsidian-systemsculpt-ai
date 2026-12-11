@@ -27,11 +27,6 @@ function createSizedNodeElement(width: number, height: number): HTMLElement {
   return el;
 }
 
-/**
- * Two 200x150 nodes. node_1 starts at (40, 50) and drags right by 100 with a
- * 3px vertical misalignment against node_2 at (600, 47): well inside the 5px
- * snapping radius.
- */
 function createProject(): {
   graph: { nodes: Array<{ id: string; position: { x: number; y: number }; kind: string; config: Record<string, unknown> }> };
 } {
@@ -90,7 +85,6 @@ describe("StudioGraphSelectionController alignment snapping", () => {
     controller.registerNodeElement("node_1", node1El);
     controller.registerNodeElement("node_2", createSizedNodeElement(200, 150));
 
-    // Raw drop would be (140, 50); node_2's top edge at y=47 is 3px away.
     dragNode(controller, node1El, { clientX: 200, clientY: 120 });
 
     expect(project.graph.nodes[0].position).toEqual({ x: 140, y: 47 });
@@ -122,7 +116,7 @@ describe("StudioGraphSelectionController alignment snapping", () => {
 
   it("does not snap when the misalignment is outside the snap radius", () => {
     const project = createProject();
-    project.graph.nodes[1].position = { x: 600, y: 30 }; // 20px off — too far.
+    project.graph.nodes[1].position = { x: 600, y: 30 };
     const controller = new StudioGraphSelectionController(createHost(project));
     const node1El = createSizedNodeElement(200, 150);
     controller.registerNodeElement("node_1", node1El);

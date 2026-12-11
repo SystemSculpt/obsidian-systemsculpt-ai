@@ -1,7 +1,5 @@
 const DEVELOPMENT_ROOT = "SystemSculpt/Development Tests";
 
-// The final content part must be the durable marker text itself. A failed
-// response may append its terminal error card after that text.
 export const LATEST_DURABLE_ASSISTANT_TEXT =
   "chat:.systemsculpt-agent-history"
   + " > .systemsculpt-agent-turn.is-assistant:last-child"

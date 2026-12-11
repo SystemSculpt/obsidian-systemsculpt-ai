@@ -17,11 +17,6 @@ export interface TranscriptionTask {
   cancel(): void;
 }
 
-/**
- * Plugin-owned registry for active transcription work. Each task receives its
- * own coordinator, so unrelated recorder, context, and workflow jobs never
- * cancel one another.
- */
 export class TranscriptionService {
   private static instance: TranscriptionService | null = null;
   private readonly active = new Set<TranscriptionCoordinator>();

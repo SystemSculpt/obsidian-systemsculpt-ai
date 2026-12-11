@@ -637,7 +637,7 @@ export const datasetNode: StudioNodeDefinition = {
         }
       }
     } catch {
-      // No cache file yet or unreadable cache; run a fresh query.
+      // empty
     }
 
     if (context.signal.aborted) {

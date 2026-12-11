@@ -8,35 +8,20 @@ import { PLAN_REQUIRED_MESSAGE } from "../../utils/errors";
 import { PAYMENT_FIX_LEAD, PAYMENT_FIX_LINK, isStarterBalance, needsPaymentFix, starterOfferLead } from "../../utils/licenseUtils";
 import type { ChatApprovalMode } from "./storage/ChatPersistenceTypes";
 
-/**
- * Presentation of the chat chrome: the run line, its backend, mode and model
- * menus, and the empty states. Everything here is a pure function of one
- * state snapshot that the view assembles from settings, detection, the
- * account and the open chat, so each state can be checked without a DOM.
- */
 
 export type AgentChromeAccount =
-  /** No SystemSculpt account on this device. */
   | "signed-out"
-  /** Signed in with no plan and no credits left. */
   | "no-plan"
-  /** Hosted credits are available, or not known yet. */
   | "signed-in"
-  /** An active paid plan; hosted stays the default and local agents go unmentioned. */
   | "paid";
 
 export type AgentChromeState = Readonly<{
   backend: TextExecutionBackend;
-  /** On-machine agents can run here (desktop). */
   localAgents: boolean;
-  /** How the run line names this computer. */
   host: "Mac" | "computer";
-  /** First-open detection is still deciding the backend of an empty chat. */
   detecting: boolean;
   detection: LocalAgentDetection | null;
-  /** The backend was chosen by the person, not by detection. */
   chosen: boolean;
-  /** The saved default for new chats is a local agent, shown on mobile. */
   prefersLocalAgent: boolean;
   account: AgentChromeAccount;
   credits: CreditsBalanceSnapshot | null;
@@ -48,16 +33,12 @@ export type AgentChromeState = Readonly<{
     effort: string;
     serviceTier: string;
     autoUnavailable: boolean;
-    /** Null until the installed Codex has listed its models. */
     models: readonly CodexModel[] | null;
   }>;
   hasMessages: boolean;
   running: boolean;
-  /** The note open in the editor, for the starters. */
   activeNote: Readonly<{ name: string; link: string }> | null;
-  /** Set on the empty chat that a backend switch just started. */
   switchedFrom: Readonly<{ chatId: string }> | null;
-  /** Agents that ran chats in this vault, listed even when not installed. */
   usedInVault: ReadonlySet<LocalAgentId>;
 }>;
 
@@ -97,7 +78,6 @@ const MODE_APPLIES_NEXT = "Applies from your next message.";
 const SWITCH_STARTS_NEW_CHAT = "Switching starts a new chat. This one stays in your history.";
 const DETECTING_AGENTS = "Finding Claude Code or Codex…";
 const EMPTY_TITLE = "AI chat for your Obsidian vault";
-/** T-36 free-start copy, read by the Nov 6 experiment: do not edit. */
 const FREE_START_OFFER = "500 free credits. No card needed.";
 
 const EFFORT_LABELS: Readonly<Record<string, string>> = {
@@ -127,7 +107,6 @@ function formatCredits(value: number): string {
   }
 }
 
-/** Which account the hosted chrome speaks to. */
 export function chromeAccount(
   settings: Readonly<{ licenseKey?: string; userEmail?: string; subscriptionStatus?: string }>,
   credits: CreditsBalanceSnapshot | null,
@@ -137,7 +116,6 @@ export function chromeAccount(
     credits?.includedCreditsEntitled === true
     || settings.subscriptionStatus === "active"
     || settings.subscriptionStatus === "lifetime"
-    // A failed renewal still holds its plan: it fixes its card, never re-buys (T-5348).
     || (credits !== null && needsPaymentFix(credits))
   ) return "paid";
   if (credits?.includedCreditsEntitled === false && credits.totalRemaining <= 0) return "no-plan";
@@ -148,11 +126,9 @@ function otherAgent(agent: LocalAgentId): LocalAgentId {
   return agent === "claude" ? "codex" : "claude";
 }
 
-/** The mode the run line shows, including the Auto-unavailable fallbacks. */
 export function presentMode(state: AgentChromeState): Readonly<{
   value: string;
   label: string;
-  /** Shown after the label when the line is wide enough. */
   wideSuffix?: string;
   description: string;
   icon: string;
@@ -184,13 +160,10 @@ export function presentMode(state: AgentChromeState): Readonly<{
 export type RunLineSegment = Readonly<{
   key: "backend" | "mode" | "detail";
   icon?: string;
-  /** Shown at every width. */
   label: string;
-  /** Appended only when the line is at least 380 px wide. */
   wideSuffix?: string;
   ariaLabel: string;
   tone?: "warning" | "danger";
-  /** Opens a menu; otherwise `action` runs. */
   menu: boolean;
   action?: "credits" | "sign-in" | "see-plans" | "monthly" | "update-card";
 }>;
@@ -214,11 +187,9 @@ function hostedDetail(state: AgentChromeState): RunLineSegment {
       : { ...base, label: "Credits", ariaLabel: "Open credits", action: "credits" };
   }
   if (credits.totalRemaining <= 0) {
-    // A failed renewal fixes its card in the billing portal (T-5348).
     if (needsPaymentFix(credits)) {
       return { ...base, label: "Out of credits", ariaLabel: "Out of credits. Payment failed: update your card", tone: "danger", action: "update-card" };
     }
-    // A spent starter account goes straight to the $9 Monthly checkout (T-5302).
     return isStarterBalance(credits)
       ? { ...base, label: "Out of credits", ariaLabel: "Out of credits. Get Monthly for $9", tone: "danger", action: "monthly" }
       : { ...base, label: "Out of credits", ariaLabel: "Out of credits. Open credits", tone: "danger", action: "credits" };
@@ -245,10 +216,8 @@ function modelDetail(state: AgentChromeState): RunLineSegment | null {
   }
   if (state.backend === "codex") {
     const effort = effortLabel(state.codex.effort);
-    // The installed Codex's own name for the model, as its menu shows it.
     const model = state.codex.model
       ? state.codex.models?.find((candidate) => candidate.model === state.codex.model)?.name ?? state.codex.model
-      // The run line names the default model itself; the menu says it is Codex's default.
       : state.codex.models?.find((candidate) => candidate.isDefault)?.name ?? codexDefaultLabel(state.codex.models);
     return {
       key: "detail",
@@ -282,7 +251,6 @@ export function presentRunLine(state: AgentChromeState): RunLinePresentation {
       {
         key: "mode",
         ...(mode.tone ? { icon: "shield-alert", tone: mode.tone } : {}),
-        // A narrow line keeps the fallback visible as an icon; the words are in the label.
         ...(mode.fallback ? { icon: "circle-alert" } : {}),
         label: mode.label,
         ...(mode.wideSuffix ? { wideSuffix: mode.wideSuffix } : {}),
@@ -392,7 +360,6 @@ export function modeMenu(state: AgentChromeState): readonly ChromeMenuEntry[] {
   return entries;
 }
 
-/** Model menu ids: `model:<id>`, `effort:<id>` and `tier:<id>`. */
 export function modelMenu(state: AgentChromeState): readonly ChromeMenuEntry[] {
   const entries: ChromeMenuEntry[] = [];
   if (state.backend === "claude") {
@@ -445,7 +412,7 @@ export function modelMenu(state: AgentChromeState): readonly ChromeMenuEntry[] {
 
 export type ChromeStarter = Readonly<{ id: "summarize" | "related" | "checklist"; label: string; prompt: string }>;
 
-/** @internal Unit-tested directly. */
+/** @internal */
 export function starters(activeNote: AgentChromeState["activeNote"]): readonly ChromeStarter[] {
   if (!activeNote) {
     return [
@@ -470,23 +437,16 @@ export type EmptyStateNote = Readonly<{
 
 type EmptyStateHint = Readonly<{
   id: "local-hint" | "claude-signed-out" | "codex-signed-out";
-  /** Text before and after the inline Detect again action; `backticks` mark commands. */
   before: string;
   after: string;
 }>;
 
 export type ProCapability = "media" | "search" | "studio";
 
-/**
- * What a subscription adds, under the starters (T-5585). "offer" names each
- * capability in one line with one Subscribe tap; "try" gives a subscriber one
- * tap into each. Own-AI chat stays free either way.
- */
 export type EmptyStatePro = Readonly<{
   kind: "offer" | "try";
   title: string;
   rows: readonly Readonly<{ id: ProCapability; label: string; icon: string }>[];
-  /** The Subscribe link; null where the composer already offers Pro. */
   subscribe: string | null;
 }>;
 
@@ -506,7 +466,6 @@ const PRO_ICONS: Readonly<Record<ProCapability, string>> = {
   studio: "workflow",
 };
 
-/** One line each; a subscriber taps the same line to try it. */
 const PRO_ROWS: Readonly<Record<ProCapability, string>> = {
   media: "Image and video generation in chat",
   search: "Smart search across your vault",
@@ -515,20 +474,11 @@ const PRO_ROWS: Readonly<Record<ProCapability, string>> = {
 
 const PRO_SUBSCRIBE = "Get Pro for $9/month";
 
-/**
- * What the image, video, search and Studio tools can do for this account:
- * "subscribed"; "trial", a free starter whose credits can still try them;
- * "free", nothing to spend; or null while it is not known (a key whose
- * balance has not loaded, an older server that omits the plan, or a failed
- * renewal, which the payment line handles). The tools admit any valid key
- * with credits, so a starter really can try them (no entitlement change).
- */
 function proStanding(state: AgentChromeState): "subscribed" | "trial" | "free" | null {
   const credits = state.credits;
   if (!credits) return state.account === "signed-out" || state.account === "no-plan" ? "free" : null;
   if (needsPaymentFix(credits)) return null;
   if (credits.usageClass === "master_auth" || credits.includedCreditsEntitled === true) return "subscribed";
-  // Like the composer's offer: only a reported null status proves there is no plan.
   if (!isStarterBalance(credits) || credits.subscriptionStatus !== null) return null;
   return starterOfferLead(credits) === "Out of credits." ? "free" : "trial";
 }
@@ -543,7 +493,6 @@ function presentPro(state: AgentChromeState): EmptyStatePro | null {
     kind: standing === "trial" ? "try" : "offer",
     title: standing === "trial" ? "Try with your free credits" : "With SystemSculpt Pro",
     rows,
-    // Hosted Chat already shows "Get Pro for $9/month" above the composer (T-5452).
     subscribe: presentCreditsOffer(state) ? null : PRO_SUBSCRIBE,
   };
 }
@@ -623,8 +572,6 @@ export function presentEmptyState(state: AgentChromeState): EmptyStatePresentati
     };
   }
   if (starterOfferLead(state.credits) === "Out of credits.") {
-    // Starter credits are spent: the $9 Monthly link above the composer is the next step (T-5302).
-    // Any valid key validates as "active", so the account alone can read "paid" here.
     return { ...empty, lead: "Your free credits are used.", notes, starters: [] };
   }
   if (state.account === "no-plan") {
@@ -645,12 +592,9 @@ export function presentEmptyState(state: AgentChromeState): EmptyStatePresentati
   };
 }
 
-/** One short Pro offer whenever a verified free starter uses hosted Chat (T-5452). */
 export function presentCreditsOffer(state: AgentChromeState): Readonly<{ lead: string; link: string }> | null {
   if (isLocalAgentId(state.backend) || state.account === "signed-out") return null;
-  // A failed renewal: the line fixes the card, never offers a second plan (T-5348).
   if (needsPaymentFix(state.credits)) return { lead: PAYMENT_FIX_LEAD, link: PAYMENT_FIX_LINK };
-  // An old server omitting subscription status cannot verify there is no billable plan.
   return isStarterBalance(state.credits) && state.credits?.subscriptionStatus === null
     ? { lead: "", link: "Get Pro for $9/month" } : null;
 }

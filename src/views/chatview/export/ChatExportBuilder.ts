@@ -44,9 +44,6 @@ export class ChatExportBuilder {
     return sections.filter(Boolean).join('\n\n') + '\n';
   }
 
-  // ────────────────────────────────────────────────────────────────────────────
-  // Front matter
-  // ────────────────────────────────────────────────────────────────────────────
 
   private renderFrontMatter(options: ChatExportOptions): string {
     const lines: string[] = ['---'];
@@ -78,9 +75,6 @@ export class ChatExportBuilder {
     return value.replace(/"/g, '\\"');
   }
 
-  // ────────────────────────────────────────────────────────────────────────────
-  // Summary
-  // ────────────────────────────────────────────────────────────────────────────
 
   private renderSummary(): string | null {
     const summary = this.context.summary;
@@ -127,9 +121,6 @@ export class ChatExportBuilder {
     return value.charAt(0).toUpperCase() + value.slice(1);
   }
 
-  // ────────────────────────────────────────────────────────────────────────────
-  // Pinned files
-  // ────────────────────────────────────────────────────────────────────────────
 
   private renderContextFiles(options: ChatExportOptions): string | null {
     const files = this.context.contextFiles || [];
@@ -159,9 +150,6 @@ export class ChatExportBuilder {
     return lines.join('\n').replace(/\n{3,}/g, '\n\n');
   }
 
-  // ────────────────────────────────────────────────────────────────────────────
-  // Conversation
-  // ────────────────────────────────────────────────────────────────────────────
 
   private renderConversation(options: ChatExportOptions): string | null {
     const messages = this.context.messages || [];

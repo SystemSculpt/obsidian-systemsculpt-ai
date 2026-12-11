@@ -1,12 +1,10 @@
 import type SystemSculptPlugin from "../../../main";
 
-/** Retired catalog IDs remain inert in saved preferences. */
 export function readMediaModelFavorites(plugin: SystemSculptPlugin): string[] {
   const stored = plugin.settings.favoriteVideoModels;
   return Array.isArray(stored) ? stored.filter((id): id is string => typeof id === "string") : [];
 }
 
-/** Toggles one model and resolves to its new favorite state. */
 export async function toggleMediaModelFavorite(plugin: SystemSculptPlugin, modelId: string): Promise<boolean> {
   const current = readMediaModelFavorites(plugin);
   const nextState = !current.includes(modelId);

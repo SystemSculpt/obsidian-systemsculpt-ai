@@ -26,19 +26,11 @@ import type { ToolCall } from "../../../types/toolCalls";
 import { isAbsoluteNativePath, nativePathPrefixRewriter, nativeToolPath } from "../../../utils/nativeToolPath";
 
 const FRAMED_PAYLOAD_FORMAT = "base64-json-v1";
-/** Literal markers in message text are escaped, never treated as structure. */
 const RESERVED_MARKERS = [
   "<!-- SYSTEMSCULPT-",
   "<!-- REASONING",
   "<!-- TOOL-CALLS",
 ] as const;
-/**
- * Reasoning is stored inside an HTML comment, and `-->` or `--!>` would close
- * it early. The writer inserts one backslash after the `--` of every
- * `--`, backslashes, optional `!`, `>` run, and this attribute tells the
- * reader to remove it. Messages without the attribute store reasoning
- * verbatim, so older notes read exactly as before.
- */
 const REASONING_ESCAPE_ATTRIBUTE = "reasoning-escape";
 const REASONING_ESCAPE_VERSION = "v1";
 const REASONING_CLOSER_RUN = /--(\\*)(!?)>/gu;
@@ -75,18 +67,7 @@ type AttachmentMetadataParseResult =
   | Readonly<{ state: "valid"; metadata: ChatAttachmentMetadata[] }>
   | Readonly<{ state: "invalid" }>;
 
-/**
- * ChatMarkdownSerializer – central place for converting between in-memory
- * ChatMessage[] objects and the markdown representation used on disk.
- *
- * 2025-06-11: initial extraction from ChatStorageService.  Only implements
- * `serializeMessages()` for now; parsing will be added in a later PR.
- */
 export class ChatMarkdownSerializer {
-  /**
-   * Convert an array of chat messages into the markdown body that lives below
-   * the YAML front-matter.  (Front-matter itself is *not* produced here.)
-   */
   public static serializeMessages(messages: readonly ChatMessage[]): string {
     const unsupported = messages.find((message) => message.role !== "user" && message.role !== "assistant");
     if (unsupported) {
@@ -97,11 +78,7 @@ export class ChatMarkdownSerializer {
       .join("\n\n");
   }
 
-  // ────────────────────────────────────────────────────────────────────────────
-  //  READ-SIDE – parseMarkdown()
-  // ────────────────────────────────────────────────────────────────────────────
 
-  /** Parse markdown of a chat file and return metadata + messages. */
   public static parseMarkdown(content: string): ParsedChatMarkdown | null {
     const envelope = splitChatFrontmatter(content);
     if (!envelope) return null;
@@ -110,7 +87,6 @@ export class ChatMarkdownSerializer {
     const metadata = this.parseMetadataRecord(parsedFrontmatter);
     if (!metadata) return null;
 
-    // Prefer modern sequential format
     const sequential = this.parseSequentialFormat(envelope.body);
     if (!sequential.success) return null;
     if (sequential.messages.length === 0 && !hasChatIdentityMetadata(parsedFrontmatter)) {
@@ -120,11 +96,6 @@ export class ChatMarkdownSerializer {
     return { metadata, messages: sequential.messages };
   }
 
-  /**
-   * The messages as a saved chat would read them back: what loading the note
-   * returns after they are written. The reader assigns its own part ids and
-   * part timestamps. Null when the messages cannot be saved.
-   */
   public static readBack(messages: readonly ChatMessage[]): ChatMessage[] | null {
     try {
       const parsed = this.parseSequentialFormat(this.serializeMessages(messages));
@@ -134,7 +105,6 @@ export class ChatMarkdownSerializer {
     }
   }
 
-  // ───────────────────────── Internal parsing helpers ─────────────────────────
 
   private static parseSequentialFormat(content: string): { success: boolean; messages: ChatMessage[] } {
     const messages: ChatMessage[] = [];
@@ -188,8 +158,6 @@ export class ChatMarkdownSerializer {
         | { type: "content"; data: MultiPartContent[]; start: number; end: number }
         | { type: "stored_multipart"; start: number; end: number }
       > = [];
-      // Keep the original offsets until every structural span is checked.
-      // Stripping legacy metadata first hides a block nested inside reasoning.
       if (storedMultipart.state === "valid") {
         extractedBlocks.push({ type: "stored_multipart", start: storedMultipart.start, end: storedMultipart.end });
       }
@@ -259,9 +227,6 @@ export class ChatMarkdownSerializer {
       }
       if (RESERVED_MARKERS.some((marker) => body.slice(checkedThrough).includes(marker))) return { success: false, messages: [] };
 
-      // Legacy metadata holds the whole message's content, and its prose is
-      // only the display of it. The stored content stands once, where the
-      // note first shows it, so reasoning and tools around it keep their order.
       const storedContent = storedMultipart.content;
       let storedContentPlaced = false;
       const placeStoredContent = () => {
@@ -277,7 +242,6 @@ export class ChatMarkdownSerializer {
         if (normalizedChunk.length === 0) {
           return;
         }
-        // Blank lines between blocks are layout, not the display of the content.
         if (storedContent) {
           if (normalizedChunk.trim()) placeStoredContent();
         } else parts.push({ id: `content-${ts}`, type: "content", data: restoreMarkers(normalizedChunk), timestamp: ts++ });
@@ -310,9 +274,6 @@ export class ChatMarkdownSerializer {
       }
 
       if (cursor < body.length) {
-        // With no blocks the chunk still begins with the newline the writer
-        // puts after the START marker. Keeping it prepended one newline to
-        // the message on every load and save.
         pushContentChunk(body.slice(cursor), {
           trimLeadingBoundary: true,
           trimTrailingBoundary: true,
@@ -329,7 +290,6 @@ export class ChatMarkdownSerializer {
       const reconstructed: ChatMessage = parts.length > 0
         ? this.reconstructMessageFromParts(role, message_id, parts)
         : { role, message_id, content: "" as const };
-      // Metadata alone stays the plain multipart message it was written as.
       const restored = storedMultipart.state === "valid" && extractedBlocks.length === 1
         ? { ...reconstructed, messageParts: undefined }
         : reconstructed;
@@ -352,7 +312,6 @@ export class ChatMarkdownSerializer {
       else if (part.type === "reasoning") reasoning += String(part.data ?? "");
       else if (part.type === "tool_call") tool_calls.push(part.data);
     }
-    // Attached images and files keep the message multipart; text alone is one string.
     const content = contents.some((data) => Array.isArray(data))
       ? contents.flatMap((data): MultiPartContent[] => typeof data !== "string"
         ? data
@@ -440,7 +399,6 @@ export class ChatMarkdownSerializer {
     }
   }
 
-  /** Restore bounded presentation metadata without making it part of message content. */
   private static withAdditiveMetadata(
     message: ChatMessage,
     attributes: string,
@@ -463,7 +421,7 @@ export class ChatMarkdownSerializer {
       let terminalFailureMessage: unknown;
       if (encodedFailureMessage !== undefined) {
         try { terminalFailureMessage = this.decodeBase64Json(encodedFailureMessage); }
-        catch { /* Invalid additive metadata does not invalidate the transcript. */ }
+        catch { /* empty */ }
       }
       const failedReceipt = normalizeFailedTerminalReceipt({
         terminalOutcome,
@@ -656,7 +614,6 @@ export class ChatMarkdownSerializer {
     return normalized;
   }
 
-  // ───────────────────────── Front-matter helpers ─────────────────────────
 
   public static parseMetadata(content: string): ChatMetadata | null {
     const envelope = splitChatFrontmatter(content);
@@ -721,9 +678,6 @@ export class ChatMarkdownSerializer {
       .filter(Boolean))];
   }
 
-  // ────────────────────────────────────────────────────────────────────────────
-  // Helpers
-  // ────────────────────────────────────────────────────────────────────────────
 
   private static messageToMarkdown(msg: ChatMessage): string {
     let messageBody = "";
@@ -745,19 +699,15 @@ export class ChatMarkdownSerializer {
     const storeText = (text: string) => escapesMarkers ? this.escapeMarkers(text) : text;
 
     if (orderedParts && orderedParts.length > 0) {
-      // New format – iterate through parts in order.
       orderedParts.forEach((part: MessagePart) => {
         switch (part.type) {
           case "content":
             if (Array.isArray(part.data)) {
-              // Only attachment data is encoded; the accompanying prose stays Markdown.
               messageBody += `\n<!-- SYSTEMSCULPT-PART-CONTENT base64="${this.encodeStoredMultipart(part.data)}" -->\n${storeText(this.multipartDisplay(part.data))}\n<!-- SYSTEMSCULPT-PART-CONTENT-END -->\n`;
             } else messageBody += storeText(part.data);
             break;
           case "reasoning":
             if (typeof part.data === "string") {
-              // Preserve reasoning without trimming or normalization. The
-              // only change is the reversible comment-closer escape.
               const text = storeText(part.data);
               const escaped = this.escapeReasoning(text);
               if (escaped !== text) escapesReasoning = true;
@@ -765,11 +715,7 @@ export class ChatMarkdownSerializer {
             }
             break;
           case "tool_call": {
-            // Also escape < so quoted message markers stay inert in JSON.
             const toolCallArray = [this.portableToolCall(part.data)];
-            // `>` only occurs inside JSON strings, where \u003e is the same
-            // character, so the comment can never be closed early. Compact
-            // JSON: readers parse it the same, and it is a third smaller.
             const toolCallJson = JSON.stringify(toolCallArray)
               .replace(/</gu, "\\u003c").replace(/>/gu, "\\u003e");
             messageBody += `\n<!-- TOOL-CALLS\n${toolCallJson}\n-->\n`;
@@ -778,7 +724,6 @@ export class ChatMarkdownSerializer {
         }
       });
     } else {
-      // User messages and simple assistant messages do not need ordered parts.
       let contentString = "";
       if (typeof msg.content === "string") {
         contentString = storeText(msg.content);
@@ -801,8 +746,6 @@ export class ChatMarkdownSerializer {
     if (hasToolCalls) attributes += " has-tool-calls=\"true\"";
     if (hasReasoning) attributes += " has-reasoning=\"true\"";
     if (isStreaming) attributes += " streaming=\"true\"";
-    // Additive attribute: older parsers ignore unknown attributes, so a note
-    // written with this marker still loads everywhere.
     if (msg.terminalOutcome === "cancelled") {
       attributes += " terminal-outcome=\"cancelled\"";
     } else {
@@ -844,7 +787,6 @@ export class ChatMarkdownSerializer {
     return `${messageStart}\n${messageBody}\n<!-- SYSTEMSCULPT-MESSAGE-END -->`;
   }
 
-  /** Native roots are live presentation context, not portable transcript data. */
   private static portableToolCall(tool: ToolCall): ToolCall {
     if (!tool.native) return tool;
     const { workingDirectory, vaultRoot = workingDirectory, vaultRootAlias, homeDirectory } = tool.native;
@@ -856,14 +798,7 @@ export class ChatMarkdownSerializer {
     delete native.homeDirectory;
     delete native.permissionSuggestions;
 
-    // Structured path arguments become relative to the saved working
-    // directory; paths outside the vault never become vault links. Native text
-    // (commands, results, errors, request descriptions) keeps its wording, with
-    // the vault's absolute prefix spelled from that directory and the home
-    // folder as ~. The live tool record and native session stay unchanged, and
-    // replayed history leaves tool results out.
     const savedSegments = savedCwd.split("/").filter((segment) => segment && segment !== ".");
-    // The working directory and each ancestor up to the vault root, under every root spelling.
     const relativeDirectories = savedCwd === ".." ? [] : [vaultRoot, vaultRootAlias]
       .filter((root): root is string => !!root && isAbsoluteNativePath(root))
       .flatMap((root) => Array.from({ length: savedSegments.length + 1 }, (_, up): [string, string] => [
@@ -893,7 +828,7 @@ export class ChatMarkdownSerializer {
     let request = tool.request;
     if (request?.function?.arguments) {
       let input: unknown;
-      try { input = JSON.parse(request.function.arguments); } catch { /* In-flight, incomplete arguments stay text. */ }
+      try { input = JSON.parse(request.function.arguments); } catch { /* empty */ }
       const argumentsText = input === undefined ? portableText(request.function.arguments) : JSON.stringify(portableInput(input));
       request = { ...request, function: { ...request.function, arguments: argumentsText } };
     }
@@ -901,7 +836,6 @@ export class ChatMarkdownSerializer {
     return { ...tool, native, ...(request ? { request } : {}), ...(tool.result ? { result: portableInput(tool.result) as ToolCall["result"] } : {}) };
   }
 
-  /** Escape & first so literal entities also survive a save/load exactly. */
   private static escapeMarkers(text: string): string {
     return text.replace(/&/gu, "&amp;").replace(/\r/gu, "&#13;").replace(/<!-- (?:SYSTEMSCULPT-|REASONING|TOOL-CALLS)/gu,
       (marker) => `&lt;${marker.slice(1)}`);
@@ -926,7 +860,6 @@ export class ChatMarkdownSerializer {
     );
   }
 
-  /** Unknown or repeated escape declarations fail closed. */
   private static textEscape(attributes: string, attribute: string): "verbatim" | "escaped" | "invalid" {
     const declarations = [...attributes.matchAll(
       new RegExp(`(?:^|\\s)${attribute}="([^"]*)"(?=\\s|$)`, "gu"),
@@ -969,4 +902,3 @@ export class ChatMarkdownSerializer {
   }
 }
 
-// ───────────────────────── Local interfaces ─────────────────────────

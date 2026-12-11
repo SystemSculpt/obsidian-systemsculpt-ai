@@ -24,23 +24,18 @@ export class ResumeChatService {
     this.plugin = plugin;
     this.app = plugin.app;
     this.schedulerWindow = window;
-    // SettingsManager replaces plugin.settings on every save, so the chats
-    // folder is resolved on each use instead of captured here.
     this.chatStorage = new ChatStorageService(
       this.app,
       () => resolveChatsDirectory(this.plugin.settings),
       plugin,
     );
 
-    // ResumeChatService initialized - silent success
 
-    // Register workspace events for handling markdown views
     this.registerWorkspaceEvents();
     this.scheduleInitialRefresh();
   }
 
   private registerWorkspaceEvents() {
-    // Handle active leaf changes
     this.plugin.registerEvent(
       this.app.workspace.on('active-leaf-change', (leaf) => {
         if (leaf) {
@@ -49,19 +44,16 @@ export class ResumeChatService {
       })
     );
 
-    // Also listen for direct file-open events which can fire without a leaf switch.
     this.plugin.registerEvent(
       this.app.workspace.on('file-open', () => {
         this.scheduleFileOpenRefresh();
       })
     );
 
-    // Handle layout changes
     this.plugin.registerEvent(
       this.app.workspace.on('layout-change', this.debouncedRefreshAllLeaves())
     );
 
-    // Handle file changes
     this.plugin.registerEvent(
       this.app.metadataCache.on('changed', (file) => {
         if (this.isChatHistoryFile(file)) {
@@ -86,7 +78,6 @@ export class ResumeChatService {
   private debouncedRefreshAllLeaves() {
     return () => {
       if (this.disposed || this.layoutRefreshHandle !== null) return;
-      // Defer and coalesce repeated layout-change bursts
       this.layoutRefreshHandle = this.schedulerWindow.setTimeout(() => {
         this.layoutRefreshHandle = null;
         if (this.disposed) return;
@@ -132,7 +123,6 @@ export class ResumeChatService {
       return;
     }
 
-    // Extract chat ID from the file
     const chatId = this.extractChatId(file);
     if (!chatId) {
       this.removeResumeAction(view);
@@ -158,29 +148,22 @@ export class ResumeChatService {
   }
 
   public isChatHistoryFile(file: TFile): boolean {
-    // Check if file is in the chats directory
     if (!isPathInKnownChatsDirectory(file.path, this.plugin.settings)) return false;
 
-    // Check if it's a markdown file
     if (!file.path.endsWith('.md')) return false;
 
-    // Check metadata to confirm it's a chat file
     const cache = this.app.metadataCache.getCache(file.path);
     if (!cache?.frontmatter) return false;
 
-    // Check for expected chat metadata fields. Old chat files may not carry a
-    // persisted model anymore, so identity + timestamps are the stable contract.
     return hasChatIdentityMetadata(cache.frontmatter);
   }
 
   public extractChatId(file: TFile): string | null {
-    // First try to get ID from metadata
     const cache = this.app.metadataCache.getCache(file.path);
     if (cache?.frontmatter?.id) {
       return cache.frontmatter.id;
     }
 
-    // Fallback: extract from filename (remove .md extension)
     const filename = file.basename;
     return filename || null;
   }

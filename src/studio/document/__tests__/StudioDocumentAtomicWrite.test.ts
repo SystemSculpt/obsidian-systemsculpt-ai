@@ -12,7 +12,6 @@ const mockPath = desktopHost.path as jest.Mock;
 
 type FakeDesktop = {
   files: Map<string, string>;
-  /** Modification times in milliseconds, with the sub-millisecond part APFS, ext4 and NTFS keep. */
   mtimes: Map<string, number>;
   opened: string[];
   renamed: Array<[string, string]>;

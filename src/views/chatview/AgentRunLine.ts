@@ -14,12 +14,10 @@ import {
 export type AgentRunLineOptions = Readonly<{
   onSelectBackend: (id: string) => void;
   onSelectMode: (value: string) => void;
-  /** `model:<id>`, `effort:<id>` or `tier:<id>`. */
   onModelChange: (id: string) => void;
   onDetectAgain: () => void;
   onOpenSettings: () => void;
   onAction: (action: NonNullable<RunLineSegment["action"]>) => void;
-  /** Called before the model menu opens so a slow catalog can start loading. */
   onModelMenuOpen?: () => void;
 }>;
 
@@ -31,12 +29,6 @@ const SEGMENTS: Readonly<Record<MenuKind, Readonly<{ testId: string }>>> = {
   detail: { testId: "chat.run.detail" },
 };
 
-/**
- * The one status line under the composer: which backend answers and where it
- * runs, the mode it runs in, and the model or the hosted credits. Every
- * segment opens an Obsidian menu in one click; the line is a toolbar, so it
- * takes one Tab stop and arrow keys move between its segments.
- */
 export class AgentRunLine extends Component {
   public readonly element: HTMLElement;
   private state: AgentChromeState | null = null;
@@ -98,8 +90,6 @@ export class AgentRunLine extends Component {
     }
     if (this.openMenuKind) {
       this.segment(this.openMenuKind)?.setAttribute("aria-expanded", "true");
-      // The Codex catalog loads when its menu first opens; show the models
-      // as soon as they arrive instead of leaving "Loading" on screen.
       if (this.openMenuLoading && state.backend === "codex" && state.codex.models !== null) {
         this.showMenu(this.openMenuKind);
       } else if (this.openMenuKind === "backend" && detectionChanged) {
@@ -107,7 +97,6 @@ export class AgentRunLine extends Component {
         if (entries.length !== this.openBackendItems.size || entries.some(entry => !this.openBackendItems.has(entry.id))) {
           this.showMenu("backend");
         } else {
-          // Keep the menu and its focused item alive while sign-in resolves.
           for (const entry of entries) this.updateMenuItem(this.openBackendItems.get(entry.id)!, "backend", entry);
         }
       }
@@ -158,8 +147,6 @@ export class AgentRunLine extends Component {
       const chevron = button.createSpan({ cls: "systemsculpt-agent-run-chevron", attr: { "aria-hidden": "true" } });
       setIcon(chevron, "chevron-down");
     }
-    // Segments are rebuilt on every render; a component-registered listener
-    // would keep each replaced button alive until the view closes.
     button.addEventListener("click", () => {
       this.setRovingFocus(button);
       if (segment.menu) this.showMenu(segment.key);
@@ -179,8 +166,6 @@ export class AgentRunLine extends Component {
       : kind === "mode"
         ? modeMenu(state)
         : modelMenu(state);
-    // Items carry a muted second line, which only Obsidian's DOM menu renders;
-    // a native macOS menu would flatten title and description into one string.
     const menu = new Menu().setUseNativeMenu(false);
     const ownerDocument = opener.ownerDocument;
     const releaseEscape = containMenuEscape(menu, ownerDocument);
@@ -192,16 +177,12 @@ export class AgentRunLine extends Component {
       this.openMenuKind = null;
       this.openBackendItems.clear();
       this.segment(kind)?.setAttribute("aria-expanded", "false");
-      // Rule 6.2 (7): menus return focus to the element that opened them.
-      // Obsidian refocuses its active leaf after hiding, so this runs after it.
       returnFocusAfterMenu(this.element, () => this.segment(kind));
     });
     this.openMenu = menu;
     this.openMenuKind = kind;
     this.openMenuLoading = kind === "detail" && state.backend === "codex" && state.codex.models === null;
     opener.setAttribute("aria-expanded", "true");
-    // Every run-line menu opens from the line's leading edge, so in a sidebar
-    // its descriptions stay over the chat instead of spilling over the note.
     const rect = opener.getBoundingClientRect();
     const lineLeft = this.element.getBoundingClientRect().left;
     menu.showAtPosition({ x: Math.min(rect.left, lineLeft), y: rect.top, overlap: true, left: false }, ownerDocument);
@@ -218,7 +199,6 @@ export class AgentRunLine extends Component {
     }
     menu.addItem((item) => {
       if (entry.kind === "label") {
-        // Long labels ("Switching starts a new chat…") wrap with the descriptions.
         item.setTitle(createFragment((fragment) => {
           fragment.createSpan({ cls: "systemsculpt-agent-menu-label", text: entry.title });
         })).setIsLabel(true);
@@ -231,13 +211,10 @@ export class AgentRunLine extends Component {
   }
 
   private updateMenuItem(item: MenuItem, kind: MenuKind, entry: Extract<ChromeMenuEntry, { kind: "item" }>): void {
-    // Obsidian's menu lives in the main window's realm and adopts its nodes
-    // into a pop-out, so the title is built there too.
     const title = createFragment((fragment) => {
       fragment.createSpan({
         cls: "systemsculpt-agent-menu-title",
         text: entry.title,
-        // A stable handle for live UI checks: `${menu}.${item}`.
         attr: { "data-menu-item": `${kind}.${entry.id}` },
       });
       if (entry.description) {
@@ -281,7 +258,6 @@ export class AgentRunLine extends Component {
     if (next === -1) return;
     event.preventDefault();
     if (next === -2) {
-      // Arrow up or down opens the focused segment's menu, as a menu button does.
       this.segments[index].click();
       return;
     }

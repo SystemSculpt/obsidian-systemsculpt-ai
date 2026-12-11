@@ -482,7 +482,6 @@ describe("TranscriptionCoordinator", () => {
       const loaded = await source.load();
       expect(loaded.sizeBytes).toBe(file.stat.size);
       expect(loaded).not.toHaveProperty("bytes");
-      // Admission and source construction do not eagerly hash or read the file.
       expect(readSlice).not.toHaveBeenCalled();
       return { kind: "transcript", operationId: "transcription-op-1", text: "managed transcript" };
     });

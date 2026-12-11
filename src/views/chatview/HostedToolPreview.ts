@@ -31,8 +31,6 @@ function count(value: unknown): number | undefined {
 
 function safeVaultPath(value: string): string | null {
   const raw = value.trim().replace(/\\/gu, "/");
-  // Normalization strips absolute roots; never turn an external path into a
-  // vault link. Literal vault filenames are not URI-decoded or link-parsed.
   if (!raw || isAbsoluteFilesystemPath(raw) || raw.startsWith("~/")
     || /^[a-z][a-z\d+.-]*:/iu.test(raw) || raw.includes("\u0000")
     || raw.split("/").some(segment => segment === "." || segment === "..")) return null;
@@ -88,14 +86,11 @@ function renderContent(host: HTMLElement, content: string): void {
   }
 }
 
-/** Muted supporting line: what the preview can and cannot show. */
 function caption(host: HTMLElement, value: string): HTMLElement {
   return host.createEl("p", { cls: "ss-tool-caption", text: value });
 }
 
-/** A secondary fact beside a path: " · Folder", " · Moved". */
 function note(row: HTMLElement, value: string, tone?: "warning"): void {
-  // The separator stays with its note, never stranded at a line end.
   row.createSpan({ cls: `ss-tool-path-note${tone ? ` is-${tone}` : ""}`, text: ` ·\u00a0${value}` });
 }
 
@@ -127,7 +122,6 @@ function renderContext(app: App, host: HTMLElement, input: RecordValue, output: 
   if (text(output.summary)) caption(host, output.summary as string);
 }
 
-/** A vault tool this version has no card for: its input in words, its text result if any. */
 function renderUnknown(app: App, host: HTMLElement, input: RecordValue, output: unknown): void {
   renderFields(app, host, inputFields(input));
   const result = toolOutputText(output);
@@ -170,7 +164,6 @@ function renderDirectory(app: App, host: HTMLElement, input: RecordValue, output
     });
     const total = count(result.totalItems);
     const offset = count(result.offset) ?? 0;
-    // Counts say only what the list itself can't: an empty folder or a part of a longer one.
     if (total === 0 && !entries.length) caption(section, "This folder is empty.");
     else if (total !== undefined && (total !== entries.length || offset)) caption(section, `${entries.length} returned of ${total} items${offset ? ` · Starting at item ${offset + 1}` : ""}.`);
     if (count(result.nextOffset) !== undefined) caption(section, "More items are available in another tool result.");
@@ -180,12 +173,9 @@ function renderDirectory(app: App, host: HTMLElement, input: RecordValue, output
 function renderSearch(app: App, host: HTMLElement, output: RecordValue, options: HostedToolPreviewOptions, snippets: boolean): void {
   const results = records(output.results);
   const matches = snippets ? strings(output.snippets) : [];
-  // SearchOperations emits `${path}:${line}  ${context}`. Only associate a
-  // snippet with a path present in the recorded result, never a guessed path.
   const paths = results.flatMap(result => text(result.path) ?? []).sort((a, b) => b.length - a.length);
   const snippetPath = (snippet: string): string | undefined => paths.find(candidate => snippet.startsWith(`${candidate}:`)
     && /^\d+ {2}/u.test(snippet.slice(candidate.length + 1)));
-  // A file shown with its matching lines is not listed a second time on its own.
   const matched = new Set(matches.flatMap(snippet => snippetPath(snippet) ?? []));
   const unmatched = results.filter(result => !matched.has(text(result.path) ?? ""));
   if (unmatched.length) renderList(host, unmatched, (row, result) => renderPath(app, row, result.path, options));
@@ -214,7 +204,6 @@ function renderSearch(app: App, host: HTMLElement, output: RecordValue, options:
 
 function renderEdit(app: App, host: HTMLElement, input: RecordValue, output: RecordValue, options: HostedToolPreviewOptions, multiple: boolean): void {
   const files = multiple ? records(input.files) : [input];
-  // The disclaimer describes a preview, so it shows only when there is one.
   const literal = (edit: RecordValue) => typeof edit.oldText === "string" && typeof edit.newText === "string";
   if (files.some(file => records(file.edits).some(literal))) caption(host, "Requested text changes only. Original file line numbers are unavailable.");
   const results = multiple ? records(output.results) : [output];
@@ -268,12 +257,10 @@ function renderMutationList(app: App, host: HTMLElement, input: RecordValue, out
     const status = success ? name === "trash" ? "In trash" : name === "move" ? "Moved" : "Folder ready"
       : hasResults && item.success === false ? "Failed" : "Requested";
     note(row, status, hasResults && item.success === false ? "warning" : undefined);
-    // A row's own reason stays on its row; the card-level notice says what it means.
     for (const value of [item.error, item.notice]) if (text(value)) row.createDiv({ cls: "ss-tool-caption", text: value as string });
   });
 }
 
-/** Readable known vault payloads only; raw Details and approval previews stay with the caller. */
 export function renderHostedToolPreview(
   app: App,
   host: HTMLElement,
@@ -281,8 +268,6 @@ export function renderHostedToolPreview(
   _component?: Component,
   options: HostedToolPreviewOptions = {},
 ): boolean {
-  // Public hosted web-search results contain a count/query only. Source URLs
-  // belong to the separate source-url message projection, not tool evidence.
   if (part.native || part.location !== "vault") return false;
   const { canonicalName: name } = splitToolName(part.name);
   const input = record(part.input);

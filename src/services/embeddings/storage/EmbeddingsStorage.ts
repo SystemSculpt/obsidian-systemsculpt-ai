@@ -1,11 +1,3 @@
-/**
- * EmbeddingsStorage - Efficient IndexedDB storage layer
- * 
- * Features:
- * - Optimized batch operations
- * - In-memory caching for fast lookups
- * - Concurrent read/write safety
- */
 
 import type { EmbeddingRootRecord, EmbeddingVector } from '../types';
 import { buildVectorId } from "../utils/vectorId";
@@ -21,22 +13,12 @@ import { toError } from "../../../utils/errors";
 import { normalizeVaultRelativePath } from "../../../utils/vaultPathUtils";
 
 const DB_NAME_PREFIX = "SystemSculptEmbeddings";
-/** A search matrix nobody has queried for this long is released. */
 const SEARCH_MATRIX_IDLE_MS = 5 * 60_000;
 const SEARCH_MATRIX_PAGE_SIZE = 512;
-/**
- * 6.14.0 and earlier never close their connection, so after an in-app update
- * the unloaded instance keeps version 11 open and a higher version would wait
- * behind it until Obsidian restarts. Raise this (to 12, deleting the unused
- * by_mtime and by_contentHash indexes that existing databases still carry)
- * only in a release after one that ships the closing in initialize() and close().
- * Anyone updating straight from 6.14.0 then gets the restart message, not a hang.
- */
 const DB_VERSION = 11;
 const STORE_NAME = 'embeddings';
 const STATE_STORE_NAME = "semantic_state";
 
-/** Another connection keeps an older schema open, so this open cannot upgrade it. */
 export class EmbeddingsStorageBlockedError extends Error {
   constructor() {
     super("Restart Obsidian to finish updating the semantic index.");
@@ -54,34 +36,18 @@ export class EmbeddingsStorage {
   }
 
   private db: IDBDatabase | null = null;
-  /** Root records without their vectors: every reader needs only metadata. */
   private cache: Map<string, EmbeddingRootRecord> = new Map();
   private initialized = false;
-  /** Closed for good: the plugin unloaded. */
   private closed = false;
-  /**
-   * An open still waiting behind another connection. A second open would queue
-   * behind it without its own blocked event, so callers get the error instead.
-   */
   private blockedOpen = false;
-  // Root records only: enough for synchronous freshness and path statistics.
   private pathsSet: Set<string> = new Set();
-  /**
-   * Paths whose records changed since the portable snapshot last took them.
-   * `all` covers bulk removals that do not enumerate paths.
-   */
   private portableChanges = { all: false, paths: new Set<string>() };
-  /** Lazily built per-generation search matrices, patched by every mutation. */
   private readonly searchMatrices = new Map<string, SearchMatrixEntry>();
   private searchMatrixReleaseTimer: number | null = null;
-  /** Bumps whenever stored records change in a way search results can see. */
   private revision = 0;
 
   constructor(private readonly dbName: string) {}
 
-  /**
-   * Fast count of vectors stored in the DB (does not require loading into memory).
-   */
   public async countVectors(): Promise<number> {
     if (!this.db) throw new Error("Database not initialized");
     return await new Promise<number>((resolve, reject) => {
@@ -111,7 +77,6 @@ export class EmbeddingsStorage {
     this.cache.set(vector.id, root);
   }
 
-  /** Changes whenever stored records change in a way search results can see. */
   getRevision(): number {
     return this.revision;
   }
@@ -124,7 +89,6 @@ export class EmbeddingsStorage {
     for (const path of paths) if (path) this.portableChanges.paths.add(path);
   }
 
-  /** Hand the accumulated snapshot changes to the portable index writer. */
   takePortableChanges(): { all: boolean; paths: string[] } {
     const taken = { all: this.portableChanges.all, paths: [...this.portableChanges.paths] };
     this.portableChanges = { all: false, paths: new Set() };
@@ -140,9 +104,6 @@ export class EmbeddingsStorage {
     }
   }
 
-  /**
-   * Initialize the database
-   */
   async initialize(): Promise<void> {
     if (this.initialized) return;
     if (this.closed) throw new Error("Embeddings storage is closed.");
@@ -160,9 +121,6 @@ export class EmbeddingsStorage {
         this.blockedOpen = false;
         fail(toError(request.error, "IndexedDB request failed."));
       };
-      // Fired only while another connection refuses to close for an upgrade
-      // (a build without the versionchange handler below). It can hold out
-      // until Obsidian restarts, so fail now and let the index status say so.
       request.onblocked = () => {
         this.blockedOpen = true;
         fail(new EmbeddingsStorageBlockedError());
@@ -175,9 +133,7 @@ export class EmbeddingsStorage {
           fail(new Error("Embeddings storage is closed."));
           return;
         }
-        // Step aside when a newer build (after an in-app update) upgrades or deletes the database.
         db.onversionchange = () => this.closeConnection();
-        // After a blocked failure this is the late open: the next initialize() finds it ready.
         this.db = db;
         this.initialized = true;
         settled = true;
@@ -195,7 +151,6 @@ export class EmbeddingsStorage {
         if (db.objectStoreNames.contains(STORE_NAME)) {
           const existing = transaction.objectStore(STORE_NAME);
           if (existing.keyPath !== "id") {
-            // Pre-first-party indexes are intentionally discarded and rebuilt.
             db.deleteObjectStore(STORE_NAME);
             store = db.createObjectStore(STORE_NAME, { keyPath: "id" });
           } else {
@@ -209,13 +164,10 @@ export class EmbeddingsStorage {
         if (!store.indexNames.contains("by_namespace")) {
           store.createIndex("by_namespace", "metadata.namespace", { unique: false });
         }
-        // New databases skip the unused by_mtime and by_contentHash indexes;
-        // existing ones keep them until a later version deletes them (see DB_VERSION).
       };
     });
   }
 
-  /** Load only root records needed for synchronous readiness checks. */
   async loadEmbeddings(): Promise<void> {
     if (!this.db) throw new Error('Database not initialized');
 
@@ -224,9 +176,6 @@ export class EmbeddingsStorage {
       const store = transaction.objectStore(STORE_NAME);
       this.cache.clear();
       this.pathsSet.clear();
-      // v11 already encodes the chunk ordinal in the primary key. Walking
-      // keys avoids deserializing every chunk's Float32Array without a schema
-      // upgrade (older installed plugins keep their v11 connection open).
       const request = store.openKeyCursor();
       request.onsuccess = () => {
         const cursor = request.result;
@@ -251,9 +200,6 @@ export class EmbeddingsStorage {
     });
   }
 
-  /**
-   * Store embeddings in batch using a single IndexedDB transaction
-   */
   async storeVectors(vectors: EmbeddingVector[]): Promise<void> {
     await this.putVectors(vectors, true);
   }
@@ -287,7 +233,6 @@ export class EmbeddingsStorage {
           }
         }
         if (trackPortable) this.notePortableChange(vectors.map((vector) => vector.path));
-        // Arbitrary batches (restore, repairs) may hold partial notes; rebuild on demand.
         this.patchSearchMatrices({ kind: "reset" });
         resolve();
       };
@@ -297,11 +242,6 @@ export class EmbeddingsStorage {
     });
   }
 
-  /**
-   * Atomically replace every chunk for one path in one managed namespace.
-   * Readers observe either the previous complete set or the next complete set,
-   * never a mixture of separately committed chunks.
-   */
   async publishPath(
     path: string,
     namespace: string,
@@ -360,11 +300,6 @@ export class EmbeddingsStorage {
     });
   }
 
-  /**
-   * Stamp an unchanged note's records in one generation with its current
-   * revision, leaving vectors untouched. Resolves false when that generation
-   * no longer has a root for the path.
-   */
   async touchPath(
     path: string,
     namespace: string,
@@ -397,7 +332,6 @@ export class EmbeddingsStorage {
     });
   }
 
-  /** Atomically replace all generations for one path, used for empty markers. */
   async replacePath(path: string, vectors: EmbeddingVector[]): Promise<void> {
     if (!this.db) return;
     if (
@@ -436,9 +370,6 @@ export class EmbeddingsStorage {
     });
   }
 
-  /**
-   * Get all vectors for a specific file path using the by_path index
-   */
   async getVectorsByPath(path: string): Promise<EmbeddingVector[]> {
     if (!this.db) return [];
     return new Promise((resolve, reject) => {
@@ -461,17 +392,14 @@ export class EmbeddingsStorage {
     });
   }
 
-  /** Every cached root record (metadata only). */
   listRoots(): IterableIterator<EmbeddingRootRecord> {
     return this.cache.values();
   }
 
-  /** A cached root record's metadata; roots never carry their vector here. */
   getVectorSync(id: string): EmbeddingRootRecord | null {
     return this.cache.get(id) || null;
   }
 
-  /** Infer the most complete validated managed namespace from cached root records. */
   public peekCurrentManagedNamespace(): string | null {
     if (this.cache.size === 0) return null;
 
@@ -564,12 +492,6 @@ export class EmbeddingsStorage {
     return best?.namespace ?? null;
   }
 
-  /**
-   * The managed namespace whose complete roots were written most recently. A
-   * server generation bump writes every new root into the new namespace, so
-   * this is the in-progress generation even while it covers fewer notes than
-   * the committed one.
-   */
   public peekLatestManagedNamespace(): string | null {
     let latest: { namespace: string; createdAt: number } | null = null;
     for (const vector of this.cache.values()) {
@@ -589,7 +511,6 @@ export class EmbeddingsStorage {
     return latest?.namespace ?? null;
   }
 
-  /** Every namespace represented by a cached root, managed or not. */
   public listRootNamespaces(): string[] {
     const namespaces = new Set<string>();
     for (const vector of this.cache.values()) {
@@ -599,7 +520,6 @@ export class EmbeddingsStorage {
     return [...namespaces].sort();
   }
 
-  /** All managed namespaces represented by complete or partial cached roots. */
   public listManagedRootNamespaces(): string[] {
     const namespaces = new Set<string>();
     for (const vector of this.cache.values()) {
@@ -615,7 +535,6 @@ export class EmbeddingsStorage {
     return [...namespaces].sort();
   }
 
-  /** Read all records transiently (one-time migrations only). */
   async getAllVectors(): Promise<EmbeddingVector[]> {
     if (!this.db) return [];
     return await new Promise<EmbeddingVector[]>((resolve, reject) => {
@@ -626,17 +545,12 @@ export class EmbeddingsStorage {
     });
   }
 
-  /**
-   * Import already-validated snapshot records into the store. They came from
-   * the snapshot, so they are not changes the snapshot needs to rewrite.
-   */
   async importVectors(vectors: EmbeddingVector[]): Promise<{ imported: number }> {
     if (vectors.length === 0) return { imported: 0 };
     await this.putVectors(vectors, false);
     return { imported: vectors.length };
   }
 
-  /** Every record for the given notes, read transiently in one transaction. */
   async readPaths(paths: readonly string[]): Promise<EmbeddingVector[]> {
     if (!this.db || paths.length === 0) return [];
     return new Promise<EmbeddingVector[]>((resolve, reject) => {
@@ -655,7 +569,6 @@ export class EmbeddingsStorage {
     });
   }
 
-  /** Records by id, read transiently in one transaction; missing ids are skipped. */
   async readRecords(ids: readonly string[]): Promise<EmbeddingVector[]> {
     if (!this.db || ids.length === 0) return [];
     return new Promise<EmbeddingVector[]>((resolve, reject) => {
@@ -674,11 +587,6 @@ export class EmbeddingsStorage {
     });
   }
 
-  /**
-   * The packed search matrix for one generation, built on first use from one
-   * paged read of that generation and then kept current by every mutation.
-   * Released after a few idle minutes. Resolves null when the store is closed.
-   */
   async getSearchMatrix(namespace: string): Promise<SemanticMatrix | null> {
     const dimensions = parseManagedNamespace(namespace)?.dimensions;
     if (!this.db || !dimensions) return null;
@@ -696,7 +604,6 @@ export class EmbeddingsStorage {
     return building.building;
   }
 
-  /** Free every search matrix now (unload, or when search is not in use). */
   releaseSearchMatrices(): void {
     for (const entry of this.searchMatrices.values()) entry.invalidated = true;
     this.searchMatrices.clear();
@@ -716,11 +623,6 @@ export class EmbeddingsStorage {
     }, SEARCH_MATRIX_IDLE_MS);
   }
 
-  /**
-   * Page through the generation by primary key (every record id starts with
-   * its namespace). Mutations that land while pages are read are replayed by
-   * re-reading the notes they touched; a bulk sweep restarts the build.
-   */
   private async buildSearchMatrix(
     namespace: string,
     dimensions: number,
@@ -780,7 +682,6 @@ export class EmbeddingsStorage {
     });
   }
 
-  /** Apply one committed mutation to every search matrix. */
   private patchSearchMatrices(event: SearchMatrixPatch): void {
     this.revision += 1;
     for (const [namespace, entry] of this.searchMatrices) {
@@ -791,7 +692,6 @@ export class EmbeddingsStorage {
         continue;
       }
       if (!matrix) {
-        // Still building: replay single-note changes afterwards, restart on sweeps.
         if (event.kind === "publish" || event.kind === "replace" || event.kind === "remove") {
           entry.pendingPaths.add(event.path);
         } else if (event.kind === "rename") {
@@ -831,9 +731,6 @@ export class EmbeddingsStorage {
     }
   }
 
-  /**
-   * Clear all embeddings
-   */
   async clear(): Promise<void> {
     if (!this.db) return;
 
@@ -854,7 +751,6 @@ export class EmbeddingsStorage {
     });
   }
 
-  /** Close for good on plugin unload. An open still pending closes as soon as it succeeds. */
   close(): void {
     this.closed = true;
     this.closeConnection();
@@ -867,9 +763,6 @@ export class EmbeddingsStorage {
     this.releaseSearchMatrices();
   }
 
-  /**
-   * Get a snapshot of all distinct file paths represented in the store
-   */
   getDistinctPaths(): string[] {
     return Array.from(this.pathsSet);
   }
@@ -904,9 +797,6 @@ export class EmbeddingsStorage {
     });
   }
 
-  /**
-   * Remove specific vector ids from storage.
-   */
   async removeIds(ids: Iterable<string>): Promise<void> {
     if (!this.db) return;
     const toRemove = Array.from(ids).filter((id): id is string => typeof id === 'string' && id.length > 0);
@@ -932,10 +822,6 @@ export class EmbeddingsStorage {
     });
   }
 
-  /**
-   * Remove all vectors associated with a given file path. Resolves the number
-   * of records removed, so callers can tell a real change from a no-op.
-   */
   async removeByPath(path: string): Promise<number> {
     if (!this.db) return 0;
     return new Promise<number>((resolve, reject) => {
@@ -966,7 +852,6 @@ export class EmbeddingsStorage {
     });
   }
 
-  /** Move a note's records to its new path. Resolves the number of records moved. */
   async renameByPath(oldPath: string, newPath: string, newTitle?: string): Promise<number> {
     if (!this.db) return 0;
     if (!oldPath || !newPath || oldPath === newPath) return 0;
@@ -1014,11 +899,6 @@ export class EmbeddingsStorage {
     });
   }
 
-  /**
-   * Rename all vectors under a directory prefix without re-embedding.
-   * Uses an indexed cursor to avoid loading the entire store into memory.
-   * Resolves the number of records visited.
-   */
   async renameByDirectory(oldDir: string, newDir: string): Promise<number> {
     if (!this.db) return 0;
     const oldPrefix = this.normalizeDirPrefix(oldDir);
@@ -1056,10 +936,6 @@ export class EmbeddingsStorage {
         const chunkId = typeof value.chunkId === "number"
           ? value.chunkId
           : this.parseChunkIdFromId(value.id);
-        // Delete through the owning store. Some Chromium/Obsidian IndexedDB
-        // implementations throw from IDBCursor.delete() while an index cursor
-        // is advancing, which escapes the event callback as an unhandled
-        // exception and aborts the whole vault operation.
         store.delete(cursor.primaryKey);
         visited += 1;
         touchedPaths.add(value.path);
@@ -1082,21 +958,15 @@ export class EmbeddingsStorage {
     });
   }
 
-  /**
-   * Remove all vectors under a directory prefix (e.g., when folder is deleted).
-   * Streams keys via the path index to avoid full-store scans.
-   */
   async removeByDirectory(dir: string): Promise<number> {
     const prefix = this.normalizeDirPrefix(dir);
     return prefix ? this.removeIndexedPrefix("by_path", prefix) : 0;
   }
 
-  /** Remove every vector in the current managed generation family. */
   async removeCurrentManagedGeneration(): Promise<void> {
     await this.removeIndexedPrefix("by_namespace", MANAGED_EMBEDDING_FAMILY_PREFIX);
   }
 
-  /** Distinct namespaces in the store, including chunks whose root is gone. */
   async listStoredNamespaces(): Promise<string[]> {
     if (!this.db) return [];
     return new Promise<string[]>((resolve, reject) => {
@@ -1115,12 +985,6 @@ export class EmbeddingsStorage {
     });
   }
 
-  /**
-   * Delete every namespace except the given managed generations and local
-   * empty markers: superseded generations and pre-managed provider namespaces
-   * can never be queried again. `keepManaged === null` keeps every managed
-   * generation and only drops non-managed namespaces.
-   */
   async retainNamespaces(keepManaged: ReadonlySet<string> | null): Promise<number> {
     const doomed = (await this.listStoredNamespaces()).filter((namespace) => (
       namespace !== LOCAL_EMPTY_EMBEDDING_NAMESPACE
@@ -1140,7 +1004,6 @@ export class EmbeddingsStorage {
     return this.removeIndexedRange(indexName, IDBKeyRange.bound(prefix, `${prefix}\uffff`), prefix);
   }
 
-  /** Stream indexed keys and publish root-cache removals only after commit. */
   private async removeIndexedRange(
     indexName: "by_path" | "by_namespace",
     range: IDBKeyRange,
@@ -1156,7 +1019,6 @@ export class EmbeddingsStorage {
       tx.oncomplete = () => {
         for (const id of deletedRootIds) this.cache.delete(id);
         this.refreshPathsCache();
-        // The path index names each removed note; a namespace sweep does not.
         if (removed > 0) {
           this.notePortableChange(indexName === "by_path" ? removedPaths : "all");
           this.patchSearchMatrices(indexName === "by_path" && prefix !== null
@@ -1182,10 +1044,6 @@ export class EmbeddingsStorage {
     });
   }
 
-  /**
-   * Validate cached roots without loading the full index into memory. A broken
-   * root invalidates the note and schedules a complete regeneration.
-   */
   async purgeCorruptedVectors(): Promise<{
     removedCount: number;
     correctedCount: number;
@@ -1201,7 +1059,6 @@ export class EmbeddingsStorage {
     const removedPaths = new Set<string>();
     const correctedPaths = new Set<string>();
 
-    // The root cache holds metadata only; read the roots' vectors in pages.
     const rootIds = [...this.cache.keys()];
     const PAGE = 500;
     for (let start = 0; start < rootIds.length; start += PAGE) {
@@ -1319,9 +1176,7 @@ export class EmbeddingsStorage {
 interface SearchMatrixEntry {
   matrix: SemanticMatrix | null;
   building: Promise<SemanticMatrix | null> | null;
-  /** Notes changed while the matrix was being built; re-read afterwards. */
   pendingPaths: Set<string>;
-  /** A sweep landed mid-build (or the entry was dropped): start over. */
   invalidated: boolean;
   lastUsedAt: number;
 }

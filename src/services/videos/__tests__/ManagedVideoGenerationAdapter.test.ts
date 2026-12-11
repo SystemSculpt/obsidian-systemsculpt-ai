@@ -418,9 +418,6 @@ describe("resuming a managed video job after a restart", () => {
   function resumeHarness(stored: ManagedJobRecoveryRecord | null) {
     const create = jest.fn();
     const downloadOutput = jest.fn(async () => delivered());
-    // The real store rejects a second reconciliation outright, so the mock does
-    // too: a resume that reaches this on an already-reconciled record is the
-    // defect, not a harmless extra call.
     const applyReconciliation = jest.fn(async () => {
       if (stored && stored.phase !== "processing") throw new Error("Record is not reconcilable.");
       return record("result_ready", 9, JOB_ID);
@@ -499,9 +496,6 @@ describe("resuming a managed video job after a restart", () => {
   it.each(["created", "result_ready", "local_commit_pending"] as const)(
     "rejoins a %s job whose outputs the vault closed before saving",
     async (phase) => {
-      // The server already finished and the record already carries its terminal
-      // status; only the local save is missing. Reconciling again is illegal, so
-      // this used to throw on every reload and strand the Studio placeholder.
       const { adapter, downloadOutput, applyReconciliation } = resumeHarness(record(phase, 6, JOB_ID));
 
       const result = await adapter.resume("studio-video-run-node");

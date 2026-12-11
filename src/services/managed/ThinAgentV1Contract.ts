@@ -14,11 +14,6 @@ export const THIN_AGENT_MESSAGES_PATH =
   "/api/plugin/agent/connect/get-messages" as const;
 export const THIN_AGENT_TURN_PATH =
   "/api/plugin/agent/turn" as const;
-/**
- * Additive per-connection negotiation: a turn request lists the optional
- * server event kinds this client can render. Servers that predate the header
- * ignore it and stream the unchanged snapshot-only protocol.
- */
 export const THIN_AGENT_ACCEPT_EVENTS_HEADER =
   "x-systemsculpt-agent-accept-events" as const;
 export const THIN_AGENT_LIVE_DELTA_EVENT_KIND = "assistant_delta" as const;
@@ -45,12 +40,11 @@ export function isThinAgentCommandKind(
 
 export const THIN_AGENT_CAPABILITIES = Object.freeze([
   Object.freeze({ id: "obsidian.vault" as const, version: 1 as const }),
-  /** generate_image, generate_video and the studio_* tools; see tools/systemsculpt. */
   Object.freeze({ id: "systemsculpt.tools" as const, version: 1 as const }),
 ]);
 const CAPABILITY_IDS: ReadonlySet<string> = new Set(THIN_AGENT_CAPABILITIES.map(capability => capability.id));
 
-/** @internal Tests assert against this value. */
+/** @internal */
 export const THIN_AGENT_DATA_PART_TYPES = Object.freeze([
   "data-systemsculpt-run-terminal",
   "data-systemsculpt-client-tool-request",
@@ -99,18 +93,10 @@ export type ThinAgentContextSource =
   | Readonly<{ kind: "image"; path: string; data_url: string }>
   | Readonly<{ kind: "document_ref"; path: string; document_id: string }>;
 
-/**
- * Sizes taken while the context sources were read. Staging re-checks them
- * against the limits negotiated at bootstrap without encoding text or
- * scanning base64 again.
- */
 type ThinAgentContextMeasurement = Readonly<{
-  /** UTF-8 bytes of the largest text block's content. */
   largestTextBlockBytes: number;
-  /** UTF-8 bytes of every text block's path and content. */
   totalTextBytes: number;
   imageCount: number;
-  /** Decoded bytes of the largest image. */
   largestImageBytes: number;
   totalImageBytes: number;
   imageMimeTypes: readonly string[];
@@ -121,7 +107,6 @@ export type MeasuredThinAgentContext = Readonly<{
   measurement: ThinAgentContextMeasurement;
 }>;
 
-/** True when already-measured context fits `limits`; nothing is re-read. */
 export function isThinAgentContextWithinLimits(
   context: MeasuredThinAgentContext,
   limits: ThinAgentInputLimits,
@@ -219,7 +204,7 @@ type ThinAgentContractErrorCode =
   | "invalid_bootstrap"
   | "invalid_context";
 
-/** @internal Tests match this error class. */
+/** @internal */
 export class ThinAgentContractError extends Error {
   constructor(
     public readonly code: ThinAgentContractErrorCode,
@@ -348,10 +333,6 @@ function parseClientToolInput(value: unknown): ParsedJsonValue {
     }
 
     const prototype = Object.getPrototypeOf(candidate);
-    // Obsidian pop-out windows and hardened protocol clones can supply an
-    // ordinary record whose Object.prototype belongs to another realm. A
-    // plain-object prototype still terminates at null; a class instance does
-    // not, so keep rejecting stateful/exotic inputs without realm identity.
     if (prototype !== null && Object.getPrototypeOf(prototype) !== null) {
       return { ok: false };
     }
@@ -411,7 +392,6 @@ type MeasuredContextSource = Readonly<{
   imageBytes: number;
 }>;
 
-/** Validates one source and measures it in the same pass. */
 function parseContextSource(
   value: unknown,
   limits: ThinAgentInputLimits,
@@ -470,7 +450,7 @@ function parseContextSource(
   return null;
 }
 
-/** @internal Server-parity check in tests; the client builds these requests and never parses them. */
+/** @internal */
 export function parseThinAgentContextRequest(
   value: unknown,
   limits: ThinAgentInputLimits,
@@ -558,7 +538,7 @@ function parseCapabilityList(value: unknown): readonly ThinAgentCapability[] {
     left.id.localeCompare(right.id) || left.version - right.version));
 }
 
-/** @internal Unit-tested directly. */
+/** @internal */
 export function parseThinAgentCapabilityManifest(
   value: unknown,
 ): ThinAgentCapabilityManifest {
@@ -833,7 +813,6 @@ function parseClientToolRequest(
     || typeof data.target.id !== "string"
     || !CAPABILITY_IDS.has(data.target.id)
     || data.target.version !== 1
-    // Each tool belongs to one capability.
     || (data.target.id === "systemsculpt.tools") !== Boolean(systemSculptToolName(data.tool_name))) {
     return { kind: "invalid", type };
   }
@@ -855,12 +834,6 @@ function parseClientToolRequest(
   });
 }
 
-/**
- * Parse only SystemSculpt application data parts. Unknown data part types and
- * unknown fields on known parts are ignored so server additions do not strand
- * a released client. Invalid payloads for a known type are surfaced without
- * interpreting partial data.
- */
 export function parseThinAgentDataPart(value: unknown): ThinAgentParsedDataPart {
   if (!isRecord(value) || typeof value.type !== "string"
     || !value.type.startsWith("data-")) return null;

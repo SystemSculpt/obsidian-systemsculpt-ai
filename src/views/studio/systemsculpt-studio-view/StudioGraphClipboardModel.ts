@@ -11,11 +11,6 @@ import type {
 
 export const STUDIO_GRAPH_CLIPBOARD_SCHEMA = "systemsculpt.studio.clipboard.v1" as const;
 
-/**
- * One clipboard for the whole canvas. Nodes and shapes are different data, but
- * copy, cut, and paste are one user action, so a payload carries both halves
- * and either half may be empty.
- */
 export type StudioGraphClipboardPayload = {
   schema: typeof STUDIO_GRAPH_CLIPBOARD_SCHEMA;
   createdAt: string;
@@ -90,7 +85,6 @@ export function buildGraphClipboardPayload(options: {
     .filter((shape): shape is StudioShapeInstance => Boolean(shape))
     .map((shape) => JSON.parse(JSON.stringify(shape)) as StudioShapeInstance);
 
-  // An arrow travels only when both endpoint items travel.
   const selectedItemIds = new Set([...selectedNodeIdSet, ...selectedShapeIdSet]);
   const arrows = diagram.arrows
     .filter(
@@ -121,7 +115,6 @@ export function buildGraphClipboardPayload(options: {
       );
       const outputForNodeId = group.outputForNodeId && selectedNodeIdSet.has(group.outputForNodeId)
         ? group.outputForNodeId : undefined;
-      // Owned containers also preserve a single output when its producer travels.
       if (groupNodeIds.length + groupShapeIds.length < (outputForNodeId ? 1 : 2)) {
         return null;
       }

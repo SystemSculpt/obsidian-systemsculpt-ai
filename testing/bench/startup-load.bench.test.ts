@@ -1,20 +1,4 @@
-/**
- * @jest-environment jsdom
- *
- * Plugin startup micro-benchmark. Not part of the check gates; run manually to
- * compare what loading the production bundle costs before/after a change:
- *
- *   npm run build
- *   node scripts/jest.mjs --debug-console --config jest.integration.config.cjs \
- *     --roots '<rootDir>/testing' --runTestsByPath testing/bench/startup-load.bench.test.ts
- *
- * V8 reuses a script it has already compiled in the same isolate, so each Jest
- * process measures exactly one cold load: repeat the command for a sample and
- * compare medians, alternating builds. Jest leaves only the checkout's own
- * main.js untransformed, so copy the build under test there for each run.
- * Reports wall-clock milliseconds as JSON on stdout: evaluating main.js, the
- * onload call Obsidian awaits, and the critical and deferred phases after it.
- */
+/** @jest-environment jsdom */
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { performance } from "node:perf_hooks";

@@ -39,7 +39,6 @@ type ManagedVideoFrameInput = Readonly<{
 }>;
 
 type ManagedVideoGenerationPayload = Readonly<{
-  /** Server catalog model ID. Required: video generation has no server default. */
   model: string;
   prompt: string;
   frameImages?: readonly ManagedVideoFrameInput[];
@@ -49,7 +48,6 @@ type ManagedVideoGenerationPayload = Readonly<{
   generateAudio?: boolean;
 }>;
 
-/** Progress the server chooses to publish while a job runs. */
 export type ManagedVideoGenerationProgress = Readonly<{
   status: string;
   typicalDurationMs?: number;
@@ -132,12 +130,9 @@ type VideoRecovery = Pick<
 >;
 
 export type ManagedVideoGenerationDependencies = Readonly<{
-  /** hosted_videos discovery probe (fail-open tri-state). */
   availability: (signal?: AbortSignal) => Promise<{ canOpen: boolean; authoritative: boolean }>;
-  /** admission-v1 license validation; video generation has no frozen-catalog lease. */
   admission: (signal?: AbortSignal) => Promise<{ outcome: string }>;
   jobs: VideoJobs;
-  /** Frame stills upload through the managed image input prepare endpoint. */
   prepareFrames: FramePrepare;
   recovery: VideoRecovery;
   createRequestId?: () => string;
@@ -203,19 +198,10 @@ async function probeVideoOutputMetadata(output: ManagedDeliveredVideoOutputBytes
   }
 }
 
-/** Phases where the server holds work this vault has not yet saved locally. */
 function isResumablePhase(phase: ManagedJobRecoveryRecord["phase"]): boolean {
   return phase === "created" || phase === "processing" || phase === "result_ready" || phase === "local_commit_pending";
 }
 
-/**
- * A media record only accepts the server's terminal status while the job is
- * still in flight; every later phase already recorded it and the store refuses
- * a second one. Resume deliberately rejoins those later phases — a job whose
- * result was ready before the vault closed still needs its bytes saved — so
- * the re-download has to skip the reconciliation rather than die on it and
- * strand the placeholder on every reload.
- */
 function isReconcilable(phase: ManagedJobRecoveryRecord["phase"]): boolean {
   return phase === "processing";
 }
@@ -386,11 +372,6 @@ export class ManagedVideoGenerationAdapter {
     return this.pollAndDownload(record, signal, operation.onProgress);
   }
 
-  /**
-   * Rejoin a clip this vault already commissioned. The recovery record holds
-   * the server job ID, so quitting Obsidian mid-render costs nothing: the same
-   * job is awaited and saved on the next load.
-   */
   async resume(
     operationId: string,
     signal?: AbortSignal,
@@ -495,7 +476,7 @@ export class ManagedVideoGenerationAdapter {
             status: status.job.status,
             ...(status.typical_duration_ms === undefined ? {} : { typicalDurationMs: status.typical_duration_ms }),
           });
-        } catch { /* progress display must never break the job */ }
+        } catch { /* empty */ }
         if (status.job.status === "queued" || status.job.status === "processing") continue;
         if (status.job.status !== "succeeded" || status.outputs.length < 1) {
           throw new Error("Managed video generation completed without verified outputs.");
@@ -511,8 +492,6 @@ export class ManagedVideoGenerationAdapter {
         const outputs: ManagedDeliveredVideoOutputBytes[] = [];
         for (const metadata of status.outputs) {
           throwIfAborted(signal);
-          // A failed transfer only repeats retrieval of this verified output;
-          // the completed server job must never be commissioned again.
           for await (const output of observeManagedJob<ManagedDeliveredVideoOutputBytes>({
             read: () => this.dependencies.jobs.downloadOutput(jobId, metadata.index, metadata, signal),
             signal,

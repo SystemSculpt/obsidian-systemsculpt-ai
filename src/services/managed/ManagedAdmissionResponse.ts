@@ -26,11 +26,6 @@ function hasExactKeys(record: Record<string, unknown>, expected: readonly string
   return actual.length === wanted.length && actual.every((key, index) => key === wanted[index]);
 }
 
-/**
- * Decode the negotiated admission-v1 envelope conservatively. Any response
- * that is incomplete, contradictory, or contains credential material is an
- * availability failure, never evidence that a paid license is invalid.
- */
 export function decodeManagedAdmissionResponse(
   status: number,
   value: unknown,
@@ -93,20 +88,12 @@ export function decodeManagedAdmissionResponse(
   return { outcome: outcome as ManagedServerOutcome };
 }
 
-/** Why a device token stopped working, named by a refused license read (TRL-507). */
 export type DeviceTokenRejection = "device_revoked" | "device_invalid";
 
 export const ERROR_CODE_HEADER = "x-systemsculpt-error-code";
 
-/** The refusals that carry it: admission-v1 license_rejected, and the legacy 400/404 bodies. */
 const DEVICE_REJECTION_STATUSES: ReadonlySet<number> = new Set([400, 401, 403, 404]);
 
-/**
- * A license read refused for a revoked or unknown device token names it in
- * the x-systemsculpt-error-code header, with or without admission-v1. The
- * header tells a revoked device, whose token can never work again, from a
- * revoked license, which renewal makes work again.
- */
 export function decodeDeviceTokenRejection(status: number, errorCode: string | null): DeviceTokenRejection | null {
   if (!DEVICE_REJECTION_STATUSES.has(status)) return null;
   const code = errorCode?.trim().toLowerCase();
@@ -119,11 +106,6 @@ export type LegacyLicenseProfile = Readonly<{
   displayName: string;
 }>;
 
-/**
- * The established success envelope of servers that predate admission-v1.
- * Only license validation accepts it, and only as proof of a valid license;
- * managed admission never treats it as `allowed`.
- */
 export function decodeLegacyLicenseProfile(status: number, value: unknown): LegacyLicenseProfile | null {
   if (status !== 200 || !value || typeof value !== "object" || Array.isArray(value)) return null;
   const envelope = value as Record<string, unknown>;

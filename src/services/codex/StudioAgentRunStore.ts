@@ -5,40 +5,22 @@ import type { App } from 'obsidian';
 import { deriveStudioAssetsDir } from '../../studio/paths';
 import { isRecord } from '../../utils/jsonRecord';
 
-/** `before` is the page's oldest run ID: pass it back to read the next older page. */
 export type AgentRunPage = { records: StudioAgentRun[]; before: string | null; olderRemaining: number };
 
-/** @internal Unit-tested directly. */
+/** @internal */
 export const agentRunFolder = (projectPath: string): string => `${deriveStudioAssetsDir(projectPath)}/agent-runs`;
-/**
- * Records read when a board opens; older pages load on request.
- * @internal Tests assert against this value.
- */
+/** @internal */
 export const AGENT_RUN_PAGE_SIZE = 50;
-/**
- * On-disk retention mirrors the in-memory cap, plus an age limit. Live runs are never removed.
- * @internal Tests assert against this value.
- */
+/** @internal */
 export const AGENT_RUN_RETAINED_RECORDS = 1000;
 const AGENT_RUN_RETAINED_DAYS = 90;
-/** Background retention yields to the host after this many records. */
 const RECORD_BATCH = 50;
 const INDEX_WRITE_DELAY_MS = 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const RECORD_FILE = /\/(agent_([0-9]+)_[a-f0-9-]+)\.json$/;
 const INDEX_SCHEMA = 'studio.agent-run-index.v1';
 
-/**
- * What the board needs to know about a record without reading it: whether it
- * is live, and how recently it changed. Records written by another machine
- * reach the index once this machine reads them.
- */
 type IndexEntry = { status: AgentRunStatus; day: string; workflowOpen?: true; workflowId?: string; parentRunId?: string };
-/**
- * `complete` means every record on disk was indexed at some point. An index
- * that is missing, damaged or incomplete is seeded from all records before it
- * decides which runs are live.
- */
 type RunIndex = { entries: Map<string, IndexEntry>; complete: boolean; seeding: Promise<void> | null; dirty: boolean; timer: number | null };
 
 const indexEntry = (record: StudioAgentRun): IndexEntry => ({
@@ -54,10 +36,6 @@ function readIndexEntry(value: unknown): IndexEntry | null {
   return { status: value.status as AgentRunStatus, day: value.day, ...(value.workflowOpen ? { workflowOpen: true as const } : {}), ...(typeof value.workflowId === 'string' ? { workflowId: value.workflowId } : {}), ...(typeof value.parentRunId === 'string' ? { parentRunId: value.parentRunId } : {}) };
 }
 
-/**
- * Runs that must stay loaded and on disk: active runs, open workflows and
- * their assignments, and the ancestry of each, as the in-memory prune keeps.
- */
 function liveRunIds(entries: ReadonlyMap<string, IndexEntry>, present: ReadonlySet<string>): Set<string> {
   const live = new Set<string>();
   for (const [id, entry] of entries) {
@@ -82,21 +60,14 @@ function parseRunRecord(raw: string, projectPath: string, projectId: string): St
   return record as StudioAgentRun;
 }
 
-/** Vault-side presentation records. Codex remains the authoritative thread store. */
 export class StudioAgentRunStore {
   private readonly writes = new Map<string, Promise<void>>();
   private readonly indexes = new Map<string, Promise<RunIndex>>();
   private readonly retention = new Map<string, Promise<number>>();
-  /** Run folders this session created or found, so each save doesn't re-check every folder level. */
   private readonly folders = new Set<string>();
   private closed = false;
   constructor(private readonly app: App) {}
 
-  /**
-   * The newest page of records older than `before` (a run ID), or the newest
-   * page overall. The first page also includes every run the index marks as
-   * live, however old, so open workflows recover after a reload.
-   */
   async list(projectPath: string, projectId: string, options: { before?: string; limit?: number } = {}): Promise<AgentRunPage> {
     const adapter = this.app.vault.adapter, folder = agentRunFolder(projectPath);
     if (!await adapter.exists(folder)) return { records: [], before: null, olderRemaining: 0 };
@@ -120,7 +91,6 @@ export class StudioAgentRunStore {
     for (const record of records) this.noteRecord(projectPath, index, record);
     return { records, before: page[0] ?? null, olderRemaining: older.length - page.length };
   }
-  /** One saved record as it is on disk now, or null when it is gone or unreadable. */
   async read(projectPath: string, projectId: string, id: string): Promise<StudioAgentRun | null> {
     const adapter = this.app.vault.adapter, path = `${agentRunFolder(projectPath)}/${id}.json`;
     try {
@@ -139,7 +109,6 @@ export class StudioAgentRunStore {
     const pending = previous.catch(() => {}).then(async () => {
       const adapter = this.app.vault.adapter, folder = agentRunFolder(record.projectPath);
       if (this.folders.has(folder)) {
-        // The folder may have been removed since; recreate it once.
         try { await adapter.write(path, snapshot); } catch { this.folders.delete(folder); }
       }
       if (!this.folders.has(folder)) {
@@ -153,12 +122,6 @@ export class StudioAgentRunStore {
     return pending;
   }
 
-  /**
-   * Remove records beyond the newest AGENT_RUN_RETAINED_RECORDS, or unchanged
-   * for AGENT_RUN_RETAINED_DAYS, unless they are live or listed in `keep`.
-   * Each candidate is re-read first, so a run another machine resumed since
-   * it was indexed is kept. Runs once per project per session.
-   */
   prune(projectPath: string, projectId: string, keep: ReadonlySet<string>, now = Date.now()): Promise<number> {
     const folder = agentRunFolder(projectPath);
     if (!this.retention.has(folder)) this.retention.set(folder, this.prunePass(projectPath, projectId, keep, now).catch(() => 0));
@@ -173,7 +136,6 @@ export class StudioAgentRunStore {
     }
     await Promise.all([...this.writes.values()].map(pending => pending.catch(() => {})));
   }
-  /** Stop retention early and save everything pending. */
   async close(): Promise<void> { this.closed = true; await this.flush(); }
 
   private async ensureFolder(folder: string): Promise<void> {
@@ -202,7 +164,7 @@ export class StudioAgentRunStore {
           for (const [id, value] of Object.entries(saved.runs)) { const entry = readIndexEntry(value); if (entry) entries.set(id, entry); }
           complete = saved.complete === true;
         }
-      } catch { /* A damaged index is seeded again from the records. */ }
+      } catch { /* empty */ }
       return { entries, complete, seeding: null, dirty: false, timer: null };
     })());
     return this.indexes.get(projectPath)!;
@@ -227,12 +189,6 @@ export class StudioAgentRunStore {
     });
     this.track(path, pending);
   }
-  /**
-   * One pass over every record the index lacks, four reads at a time, so an
-   * old open workflow is found even when the index was never written or was
-   * damaged. It runs once per project; unreadable records are skipped, as the
-   * board would refuse them anyway.
-   */
   private seedIndex(projectPath: string, projectId: string, index: RunIndex, ids: readonly string[]): Promise<void> {
     if (index.complete) return Promise.resolve();
     index.seeding ??= (async () => {
@@ -244,7 +200,7 @@ export class StudioAgentRunStore {
             const path = `${folder}/${id}.json`, stat = await adapter.stat(path);
             if (!stat || stat.size > AGENT_RUN_MAX_FILE_BYTES) return;
             index.entries.set(id, indexEntry(parseRunRecord(await adapter.read(path), projectPath, projectId)));
-          } catch { /* Left for the board to report when it reads the record. */ }
+          } catch { /* empty */ }
         }));
       }
       index.complete = true;
@@ -264,13 +220,11 @@ export class StudioAgentRunStore {
     for (const id of index.entries.keys()) if (!present.has(id)) { index.entries.delete(id); index.dirty = true; }
     const cutoff = new Date(now - AGENT_RUN_RETAINED_DAYS * DAY_MS).toISOString().slice(0, 10);
     const newest = new Set(ids.slice(-AGENT_RUN_RETAINED_RECORDS));
-    // A run changed no earlier than it was created, which its ID records.
     const created = (id: string): number => { const at = Number(RECORD_FILE.exec(`/${id}.json`)?.[2]); return Number.isFinite(at) && at <= now ? at : now; };
     const lastChanged = (id: string): string => index.entries.get(id)?.day ?? new Date(created(id)).toISOString().slice(0, 10);
     const live = liveRunIds(index.entries, present);
     const candidates = ids.filter(id => !keep.has(id) && !live.has(id) && (!newest.has(id) || lastChanged(id) < cutoff));
     let removed = 0;
-    // Drain the whole backlog in the background, yielding between batches.
     for (const [position, id] of candidates.entries()) {
       if (this.closed) break;
       if (position > 0 && position % RECORD_BATCH === 0) await this.yieldToHost();
@@ -280,7 +234,6 @@ export class StudioAgentRunStore {
       try { record = parseRunRecord(await adapter.read(path), projectPath, projectId); } catch { continue; }
       const entry = indexEntry(record);
       const root = record.workflowId ? index.entries.get(record.workflowId) : undefined;
-      // Unknown or open parents keep an assignment; a fresh edit keeps a recent record.
       if (isActiveAgentRun(entry.status) || entry.workflowOpen || root?.workflowOpen || (record.workflowId && !root && present.has(record.workflowId)) || (newest.has(id) && entry.day >= cutoff)) {
         if (!sameEntry(index.entries.get(id), entry)) { index.entries.set(id, entry); index.dirty = true; }
         continue;

@@ -1,6 +1,4 @@
-/** Narrow-layout contracts shared by Studio editor surfaces. */
 
-/* The docked image toolbar spans a narrow leaf and drops its prose hint. */
 @container ss-surface (max-width: 640px) {
   .ss-studio-image-board-toolbar.is-docked {
     bottom: var(--ss-space-2);
@@ -13,7 +11,6 @@
   }
 }
 
-/* Note selector stacks on narrow widths */
 @container ss-surface (max-width: 760px) {
   .ss-studio-note-selector-path-row {
     flex-direction: column;

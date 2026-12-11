@@ -7,7 +7,6 @@ import { LOCAL_AGENTS, type LocalAgentId, type TextExecutionBackend } from './Lo
 
 export type LocalAgentAvailability = Readonly<{
   installed: boolean;
-  /** Null means the probe ended before native sign-in status was known. */
   signedIn: boolean | null;
   recentSessionCount: number;
   lastUsed: number | null;
@@ -23,7 +22,6 @@ const unavailable = (): LocalAgentAvailability => ({ installed: false, signedIn:
 const cachedDetections = new Map<string | undefined, Promise<LocalAgentDetection>>();
 const listeners = new Map<string | undefined, Set<(detection: LocalAgentDetection) => void>>();
 
-/** Only sign-in state and aggregate timestamps/counts leave the probe; status output is never retained. */
 async function signedIn(agent: LocalAgentId, binary: string, environment: Record<string, string | undefined>, cwd: string, signal: AbortSignal): Promise<boolean | null> {
   const childProcess = await desktopHost.childProcess();
   const command = await resolveLocalAgentCommand(binary, agent === 'claude' ? ['auth', 'status', '--json'] : ['login', 'status'], environment, cwd);
@@ -45,7 +43,6 @@ async function signedIn(agent: LocalAgentId, binary: string, environment: Record
 
 type Usage = { recentSessionCount: number; lastUsed: number | null };
 
-/** Visits only primary session files, never contents, nested subagents, or symlinks. */
 async function sessionUsage(agent: LocalAgentId, home: string, deadline: number): Promise<Usage> {
   const [fs, path] = await Promise.all([desktopHost.fs(), desktopHost.path()]);
   const usage: Usage = { recentSessionCount: 0, lastUsed: null };
@@ -69,13 +66,10 @@ async function sessionUsage(agent: LocalAgentId, home: string, deadline: number)
     const root = path.join(home, 'projects');
     for (const entry of await list(root)) {
       if (Date.now() >= deadline) break;
-      // A project's mtime does not change when an existing session is updated.
       if (entry.isDirectory()) await sessions(path.join(root, entry.name));
     }
   } else {
     const root = path.join(home, 'sessions');
-    // Codex partitions primary sessions by start date. Inspect recent days and
-    // the newest older day for last-used evidence, rather than walking history.
     const newestDirectories = async (directory: string, pattern: RegExp) => (await list(directory))
       .filter(entry => entry.isDirectory() && pattern.test(entry.name)).map(entry => entry.name).sort().reverse();
     for (const year of await newestDirectories(root, /^\d{4}$/)) {
@@ -112,11 +106,9 @@ async function probe(agent: LocalAgentId, workingDirectory?: string, previous?: 
       const home = native?.codexHome ?? path.resolve(cwd, environment.CLAUDE_CONFIG_DIR || path.join(launch.home, '.claude'));
       await Promise.all([
         signedIn(agent, binary, environment, cwd, controller.signal).then(value => { state.signedIn = value; }),
-        // The retry resolves sign-in, not session usage already sampled for this cache.
         previous ? Promise.resolve() : sessionUsage(agent, home, deadline).then(value => { Object.assign(state, value); }),
       ]);
     } catch {
-      // A completed launch failure is distinct from a probe that ran out of time.
       if (!controller.signal.aborted) state.signedIn = false;
     }
   };
@@ -140,7 +132,6 @@ function preferredAgent(agents: LocalAgentDetection['agents']): TextExecutionBac
   return usable[0] ?? 'systemsculpt';
 }
 
-/** Cached per task directory for this Obsidian session; no polling or persistent usage data. */
 export function detectLocalAgents(options: { force?: boolean; workingDirectory?: string } = {}): Promise<LocalAgentDetection> {
   if (!hasHostCapability('local-cli')) return Promise.resolve({ preferred: 'systemsculpt', agents: { claude: unavailable(), codex: unavailable() } });
   if (options.force) invalidateLocalAgentDetection();
@@ -151,8 +142,6 @@ export function detectLocalAgents(options: { force?: boolean; workingDirectory?:
       const initial = { preferred: preferredAgent(agents), agents };
       if (cachedDetections.get(options.workingDirectory) === detection) notify(options.workingDirectory, initial);
       if (cachedDetections.get(options.workingDirectory) === detection && (claude.signedIn === null || codex.signedIn === null)) {
-        // Cold CLI startup is not a sign-out. Retry unknown probes once, without
-        // making the first caller wait or turning the session cache into polling.
         void Promise.all((['claude', 'codex'] as const).map(agent => agents[agent].signedIn === null
           ? probe(agent, options.workingDirectory, agents[agent]) : Promise.resolve(agents[agent]))).then(([claude, codex]) => {
           if (cachedDetections.get(options.workingDirectory) !== detection) return;
@@ -171,11 +160,10 @@ export function detectLocalAgents(options: { force?: boolean; workingDirectory?:
 
 function notify(workingDirectory: string | undefined, detection: LocalAgentDetection): void {
   for (const listener of listeners.get(workingDirectory) ?? []) {
-    try { listener(detection); } catch { /* A view must not interrupt detection. */ }
+    try { listener(detection); } catch { /* empty */ }
   }
 }
 
-/** Updates mounted views after detection or its retry, without switching an open chat's backend. */
 export function subscribeLocalAgentDetection(workingDirectory: string | undefined, listener: (detection: LocalAgentDetection) => void): () => void {
   let subscribers = listeners.get(workingDirectory);
   if (!subscribers) { subscribers = new Set(); listeners.set(workingDirectory, subscribers); }
@@ -186,7 +174,7 @@ export function subscribeLocalAgentDetection(workingDirectory: string | undefine
   };
 }
 
-/** @internal Unit-tested directly. */
+/** @internal */
 export function invalidateLocalAgentDetection(): void {
   cachedDetections.clear();
 }

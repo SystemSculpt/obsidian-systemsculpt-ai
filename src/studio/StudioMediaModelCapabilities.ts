@@ -3,11 +3,6 @@ import type { StudioNodeInstance } from "./types";
 
 export type StudioMediaModelKind = "video";
 
-/**
- * What the selected model can take, projected onto one node: ports it does
- * not accept are hidden, config fields it does not offer are hidden, and the
- * remaining ports carry the model's input requirements as help text.
- */
 export type StudioMediaNodeInputPlan = Readonly<{
   kind: StudioMediaModelKind;
   modelId: string;
@@ -46,11 +41,6 @@ function planStudioVideoNodeInputs(model: ManagedVideoModel | null, modelId = mo
   return { kind: "video", modelId, model, hiddenInputPortIds, inputPortNotes, hiddenFieldKeys };
 }
 
-/**
- * Plans a video node's inputs from whatever catalog snapshot is on hand. A
- * missing snapshot yields the model-agnostic plan so the card still renders;
- * the host re-renders once the catalog arrives.
- */
 export function planStudioMediaNodeInputs(
   node: Pick<StudioNodeInstance, "kind" | "config">,
   snapshots: { videos: ManagedVideoModelCatalogSnapshot | null },
@@ -61,7 +51,6 @@ export function planStudioMediaNodeInputs(
   return planStudioVideoNodeInputs(model, chosen);
 }
 
-/** A human summary of what a model takes, for picker tags. */
 export function describeStudioMediaModelInputs(model: ManagedVideoModel): string[] {
   const roles = model.supportedFrameRoles;
   const frames = roles.length === 0

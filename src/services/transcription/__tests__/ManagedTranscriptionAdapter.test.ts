@@ -140,7 +140,6 @@ describe("ManagedTranscriptionAdapter", () => {
       await jest.advanceTimersByTimeAsync(1);
       await finished;
       expect(send.mock.calls[1]).toEqual(send.mock.calls[0]);
-      // The create key remains the same even when its response was lost.
       expect(new Set(h.jobs.create.mock.calls.map((call) => call[1]))).toEqual(new Set(["transcription-op-1"]));
       expect(h.jobs.create).toHaveBeenCalledTimes(step === "create" ? 2 : 1);
       expect(h.createdJobs.size).toBe(1);
@@ -230,7 +229,6 @@ describe("ManagedTranscriptionAdapter", () => {
       expect(new Uint8Array(bytes).at(-1)).toBe(partNumber);
       await Promise.resolve();
       uploaded.push(partNumber);
-      // Do not let Jest retain every part and accidentally materialize the file.
       jobs.uploadPart.mockClear();
       return { partNumber, etag };
     });
@@ -337,7 +335,6 @@ describe("ManagedTranscriptionAdapter", () => {
     admission.acquireLease.mockImplementationOnce(((_operation: unknown, signal?: AbortSignal) => {
       received = signal;
       entered();
-      // Like ManagedAdmission over the platform client: settles only on abort.
       return new Promise((_resolve, reject) => {
         signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
       });

@@ -36,11 +36,6 @@ import { compactStudioNodeKind, expandStudioNodeKind } from './StudioNodeKinds';
 import { findBuiltInStudioNodeDefinition } from './StudioBuiltInNodes';
 import { resolveNodeDefinitionPorts } from "./StudioNodePortResolution";
 
-/**
- * Optional origin of the raw text being parsed. When the project path is
- * known, the v2 reader derives the policy path from it; without it the reader
- * falls back to a name-derived path (lint and previews have no file yet).
- */
 export type StudioProjectParseContext = {
   projectPath?: string;
 };
@@ -75,12 +70,6 @@ function readNodeSize(raw: unknown): { width: number; height?: number } | null {
   }
   const width = asNumber(raw.width);
   const height = asNumber(raw.height);
-  // Width is required; height is OPTIONAL — matching StudioNodeSize. Kinds
-  // with intrinsic height (text reflow) or aspect-driven height (image/video
-  // media cards) deliberately persist width only, so a width-only size must
-  // survive normalization instead of being dropped as "partial" (dropping it
-  // silently reset every resized image back to the default width on the next
-  // load). Only a size with no usable width is discarded.
   if (width === null) {
     return null;
   }
@@ -244,9 +233,6 @@ function readProjectV1(raw: Record<string, unknown>): StudioProjectV1 {
   const entryNodeIdsRaw = ensureArray<unknown>((graphRaw).entryNodeIds);
   const groupsRaw = ensureArray<unknown>((graphRaw).groups);
 
-  // Shapes are lifted out of the graph BEFORE edge validation: a project
-  // written by the build where shapes were still a node kind carries shape
-  // nodes and shape edges that no longer belong to the executable graph.
   const parsedNodes = nodesRaw.map(readNode);
   const parsedEdges = edgesRaw.map(readEdge);
   const lifted = convertLegacyShapeNodesToDiagram({ nodes: parsedNodes, edges: parsedEdges });
@@ -263,20 +249,12 @@ function readProjectV1(raw: Record<string, unknown>): StudioProjectV1 {
     }
   }
 
-  // Entry IDs are derived data (the canvas recomputes them and runs
-  // re-derive real entry points), so heal rather than reject: drop
-  // references to nodes that no longer exist. Kind-based filtering is
-  // deliberately absent — the executable/visual-only split changes across
-  // plugin versions, and pruning by kind here would fight files persisted
-  // by a newer build.
   const entryNodeIds = entryNodeIdsRaw
     .map((value) => asString(value).trim())
     .filter((value) => value.length > 0)
     .filter((value, index, arr) => arr.indexOf(value) === index)
     .filter((value) => nodeIdSet.has(value));
 
-  // A group frames nodes, shapes, or both, so it survives while either half
-  // still resolves.
   const groups = retainExistingGroupMembers(groupsRaw.map(readGroup), nodeIdSet, diagram);
 
   const permissionsRefRaw = isRecord(raw.permissionsRef) ? raw.permissionsRef : {};
@@ -420,8 +398,6 @@ function readEdgeV2(
   raw: unknown,
   nodesById: Map<string, StudioProjectV1["graph"]["nodes"][number]>
 ): StudioEdge {
-  // Object edges are accepted for compatibility with v1-styled hand edits;
-  // canonical v2 form is the arrow string.
   if (isRecord(raw)) {
     const edge = readEdge(raw);
     for (const nodeId of [edge.fromNodeId, edge.toNodeId]) {
@@ -461,10 +437,6 @@ function liftShapeV2(raw: unknown): unknown {
   };
 }
 
-/**
- * An unlabeled arrow is the string "a -> b"; a labeled one is the object
- * { from, to, label }, so a label never needs escaping inside the string form.
- */
 function liftArrowV2(raw: unknown): unknown {
   if (isRecord(raw)) {
     const from = asString(raw.from ?? raw.fromShapeId).trim();
@@ -503,13 +475,6 @@ function readGroupV2(raw: unknown): StudioNodeGroup {
   });
 }
 
-/**
- * The v2 document is pure canvas content. Identity travels as "id"; every
- * other v1 envelope field (timestamps, engine, permissions ref, settings,
- * migration history) is machine bookkeeping that lives in the project's
- * assets directory or is derived, so the reader synthesizes the in-memory
- * model's values here.
- */
 function readProjectV2(
   raw: Record<string, unknown>,
   context?: StudioProjectParseContext
@@ -561,8 +526,6 @@ function readProjectV2(
     graph: {
       nodes,
       edges,
-      // Derived data: the canvas recomputes entry points and runs re-derive
-      // them from executable-graph structure, so v2 never persists them.
       entryNodeIds: [],
       groups,
       ...(isRecord(canvas.layout) ? { layout: canvas.layout as unknown as StudioGraphLayout } : {}),
@@ -584,9 +547,6 @@ function readProjectV2(
     },
     migrations: {
       projectSchemaVersion: "1.0.0",
-      // v2 content is written in the current dialect by definition, so every
-      // known migration is stamped to keep the migration pass from rewriting
-      // freshly parsed projects.
       applied: ALL_STUDIO_GRAPH_MIGRATION_IDS.map((id) => ({ id, at: now })),
     },
   };
@@ -686,15 +646,6 @@ export function parseStudioProject(
   return readStudioProject(JSON.parse(rawText), context);
 }
 
-/**
- * Read a decoded project and bring an older dialect up to the current graph
- * before anything validates or compiles it. v1 files can still carry node
- * kinds that later releases renamed or retired (studio.label,
- * studio.http_request, studio.prompt_template, studio.resend_audience_sync);
- * only the graph migrations rewrite them, and the built-in registry no longer
- * defines them. v2 content is written in the current dialect by definition,
- * so it is returned as parsed.
- */
 export function readAndMigrateStudioProject(
   parsed: unknown,
   context?: StudioProjectParseContext
@@ -717,8 +668,6 @@ function readStudioProject(parsed: unknown, context?: StudioProjectParseContext)
 
   const schema = asString(parsed.schema).trim();
   if (schema === STUDIO_PROJECT_SCHEMA_V2) {
-    // A 6.10 file may still embed its former merge state in `document`. The
-    // readable canvas is the content; that state is history and is dropped.
     return restoreLegacyStudioPositions(readProjectV2(parsed, context), parsed);
   }
   if (schema !== STUDIO_PROJECT_SCHEMA_V1) {
@@ -750,13 +699,6 @@ function serializeNodeV2(node: StudioProjectV1["graph"]["nodes"][number]): Recor
   };
 }
 
-/**
- * Serialization always writes the v2 dialect: pure canvas content plus the
- * project identity and a pointer to the generated agent reference document.
- * Opening any older file and saving it upgrades it in place. A published file
- * also carries Studio's `merge` record last; without it, the text is the
- * canonical canvas whose SHA-256 is the agent revision.
- */
 export function serializeStudioProject(project: StudioProjectV1, merge?: object): string {
   const document = {
     schema: STUDIO_PROJECT_SCHEMA_V2,
@@ -839,9 +781,6 @@ export function createEmptyStudioProject(options: {
     },
     migrations: {
       projectSchemaVersion: "1.0.0",
-      // Fresh projects are born in the current dialect, so every known
-      // migration is stamped up front; otherwise the first load would treat
-      // their canonical kinds and configs as legacy input and rewrite them.
       applied: ALL_STUDIO_GRAPH_MIGRATION_IDS.map((id) => ({ id, at: now })),
     },
   };
@@ -891,9 +830,6 @@ export function parseStudioPolicy(rawText: string): StudioPermissionPolicyV1 {
           allowedCommandPatterns: ensureArray<unknown>(scope.allowedCommandPatterns)
             .map((entry) => asString(entry).trim())
             .filter(Boolean)
-            // SEC-03: a (syncable) policy must never grant arbitrary commands via
-            // a bare "*". Drop it here so a shared project still opens, just
-            // without the blanket grant; legitimate per-command patterns survive.
             .filter((pattern) => !isBlanketCliCommandPattern(pattern)),
         },
         grantedAt: asString(rawGrant.grantedAt).trim() || nowIso(),

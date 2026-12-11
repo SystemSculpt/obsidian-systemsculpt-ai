@@ -98,7 +98,6 @@ describe("StudioMediaModelPickerModal", () => {
     await Promise.resolve(); await Promise.resolve(); await Promise.resolve();
     expect(star.classList.contains("is-favorite")).toBe(true);
     expect(star.getAttribute("aria-label")).toBe("Remove favorite");
-    // The list does not reorder under the pointer; favorites settle on the next open.
     expect(cards().map(card => card.dataset.modelId)).toEqual(["maker/gamma", "maker/beta", "maker/alpha"]);
 
     cards()[2].click();

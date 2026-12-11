@@ -9,7 +9,7 @@ import { createDefaultWorkflowEngineSettings } from "./types/workflows";
 import { CURRENT_SCHEMA_VERSION } from "./core/settings/migrations/schemaVersion";
 
 export { LogLevel };
-/** @internal Tests import ToolCall beside the other chat message types. */
+/** @internal */
 export type { ToolCall };
 
 export type {
@@ -26,24 +26,10 @@ export interface PendingRecorderCapture {
   sizeBytes: number;
   stopReason: "manual" | "background-hidden" | "background-pagehide" | "interrupted" | "size-limit";
   destination: "note" | "chat";
-  /**
-   * Why transcription was admitted. Manual intent remains recoverable even
-   * when automatic transcription is disabled after an app restart.
-   * Missing values are legacy automatic entries.
-   */
   transcriptionIntent?: "automatic" | "manual";
   operationId?: string;
-  /** Automatic recovery is disabled when synced state names incompatible jobs. */
   recoveryBlocked?: "conflicting-operation-ids";
-  /**
-   * The recording is still streaming to this file. An entry that outlives its
-   * session marks audio from a capture that Obsidian quit or crashed during.
-   */
   captureInProgress?: true;
-  /**
-   * An abandoned fragment of a capture that fell back to memory. Recovery
-   * deletes the file and never treats it as a recording.
-   */
   discarded?: true;
 }
 
@@ -83,41 +69,18 @@ export interface SystemSculptSettings {
   codexThinkingLevel?: string;
   codexServiceTier?: string;
   textExecutionBackend?: "systemsculpt" | "codex" | "claude";
-  /** False until a person chooses; new desktop chats use session-local detection. */
   textExecutionBackendExplicit?: boolean;
   codexApprovalMode?: CodexApprovalMode;
-  /** Claude Code model alias; empty uses Claude Code's own default. */
   claudeModel?: string;
-  /** Claude Code permission mode for plugin turns; "settings" inherits Claude Code's configuration. */
   claudePermissionMode?: ClaudePermissionMode;
-  /**
-   * Stable identifier unique to this vault installation.
-   * Used to scope local IndexedDB storage per vault (prevents cross-vault collisions).
-   */
   vaultInstanceId?: string;
 
-  /**
-   * Stable opaque installation identity bound into thin-agent tickets.
-   * It is not authentication or execution authority.
-   */
   thinAgentClientId?: string;
 
-  /**
-   * When enabled, render a vim-style relative line number gutter in the markdown
-   * editor: the current line shows its absolute number, every other line shows
-   * its distance from the cursor.
-   */
   relativeLineNumbersEnabled?: boolean;
 
-  /**
-   * Persisted settings schema version, driving the versioned migration chain
-   * (see SettingsMigrator). Absent/0 means pre-versioning data, migrated on load.
-   */
   schemaVersion?: number;
 
-  /**
-   * Internal migration flags (not user-facing).
-   */
   embeddingsVectorFormatVersion?: number;
 
   licenseKey: string;
@@ -126,81 +89,35 @@ export interface SystemSculptSettings {
   displayName?: string;
   userEmail?: string;
   subscriptionStatus?: string;
-  /**
-   * Why the plugin signed itself out, shown on the Account row until another
-   * key or account is saved: "invalid" when the server no longer knows the
-   * stored key, such as one replaced from the dashboard; "device" when this
-   * device's sign-in token was revoked or is not recognized (TRL-507).
-   */
   licenseSignOutReason?: "invalid" | "device";
   chatsDirectory: string;
-  /**
-   * Every chats folder that has held transcripts: the folder configured when
-   * this list was first seeded and each folder a chat was created in since.
-   * A chat keeps its folder when chatsDirectory changes, and attachment
-   * cleanup scans every listed folder. The list only grows; updateSettings
-   * appends the entries it is given.
-   */
   knownChatsDirectories?: string[];
-  /**
-   * Retired: nothing writes here and the plugin no longer creates the folder.
-   * A value saved by an older version keeps that folder out of search.
-   */
   savedChatsDirectory?: string;
-  /** Session-local validation freshness; omitted from saved settings and backups. */
   lastValidated: number;
   recordingsDirectory: string;
-  /** Recorder audio saved before recorder-owned transcription fully committed. */
   pendingRecorderCaptures: PendingRecorderCapture[];
-  /** Vault-backed multipart uploads that can resume after a restart. */
   pendingAudioProcessorUploads?: PendingAudioProcessorUpload[];
   autoTranscribeRecordings: boolean;
   autoPasteTranscription: boolean;
   keepRecordingsAfterTranscription: boolean;
   postProcessingPrompt: string;
   postProcessingEnabled: boolean;
-  /**
-   * When enabled, transcription output will be clean text only without timestamps, titles, or metadata
-   */
   cleanTranscriptionOutput: boolean;
-  /**
-   * Output selected when Audio Processor opens. A modal selection applies to
-   * one new server job and becomes immutable once that job is created.
-   */
   audioProcessorOutputPreset: AudioProcessorOutputPreset;
-  /**
-   * When enabled, automatically submits the message (hits enter) after transcription/post-processing completes in chat views
-   */
   autoSubmitAfterTranscription: boolean;
-  /**
-   * Default output format when transcribing audio files.
-   * - "markdown": Save as a markdown note
-   * - "srt": Save as an SRT subtitle file
-   */
   transcriptionOutputFormat?: "markdown" | "srt";
-  /**
-   * Retired: nothing writes here and the plugin no longer creates the folder.
-   * A value saved by an older version keeps that folder out of search.
-   */
   attachmentsDirectory?: string;
   extractionsDirectory: string;
   workflowEngine: WorkflowEngineSettings;
-  /** Save captures from the SystemSculpt iPhone app into the vault. */
   phoneCapturesEnabled: boolean;
-  /** Vault folder for iPhone captures. Empty means SystemSculpt/Inbox. */
   phoneCapturesFolder: string;
-  /** Vault folder for iPhone meetings. Empty means SystemSculpt/Meetings. */
   phoneCapturesMeetingsFolder: string;
-  /** Ask before saving new iPhone captures. */
   phoneCapturesAskBeforeSaving: boolean;
-  /** The account has used the iPhone app; until then the inbox stays hidden and silent. */
   phoneCapturesLinked: boolean;
-  /** Skip only the handoff's Run click, never the selected agent's own approvals. */
   phoneHandoffsAutoRun: boolean;
 
   favoriteChats: string[];
   favoriteStudioSessions: string[];
-  /** Starred Studio generation models, per media kind (opaque catalog ids). */
   favoriteImageModels: string[];
   favoriteVideoModels: string[];
 
@@ -208,29 +125,16 @@ export interface SystemSculptSettings {
   logLevel: LogLevel;
   debugMode: boolean;
   
-  /**
-   * Optional tag applied to new chat history notes.
-   */
   defaultChatTag: string;
 
   chatFontSize: "small" | "medium" | "large";
 
-  /**
-   * Minimize chat animations even when the OS does not request reduced motion.
-   * The OS preference is always honored independently through CSS.
-   */
   reduceChatMotion: boolean;
 
-  /**
-   * Studio project defaults.
-   */
   studioDefaultProjectsFolder: string;
   studioRunRetentionMaxRuns: number;
   studioRunRetentionMaxArtifactsMb: number;
 
-  /**
-   * Managed semantic-index settings.
-  */
   embeddingsEnabled: boolean;
   embeddingsExclusions: {
     folders: string[];
@@ -238,20 +142,11 @@ export interface SystemSculptSettings {
     ignoreChatHistory: boolean;
     respectObsidianExclusions: boolean;
   };
-  /**
-   * When true (default), persist a portable copy of the embedding index into the
-   * vault folder (`.systemsculpt/embeddings/`) so file-level vault sync or a
-   * backup restores it on a new device instead of re-embedding the whole vault.
-   * Obsidian Sync skips dot-folders and does not carry it.
-   */
   embeddingsPortableIndex?: boolean;
   
-  /**
-   * Automatic backup settings
-   */
-  automaticBackupsEnabled: boolean; // Whether automatic backups are enabled
-  automaticBackupInterval: number; // Backup interval in hours (default 24)
-  automaticBackupRetentionDays: number; // How many days to keep automatic backups
+  automaticBackupsEnabled: boolean;
+  automaticBackupInterval: number;
+  automaticBackupRetentionDays: number;
 
 }
 
@@ -314,9 +209,6 @@ Please:
   studioRunRetentionMaxRuns: 100,
   studioRunRetentionMaxArtifactsMb: 1024,
 
-  /**
-   * Embeddings defaults
-  */
   embeddingsEnabled: false,
   embeddingsExclusions: {
     folders: [],
@@ -326,12 +218,9 @@ Please:
   },
   embeddingsPortableIndex: true,
   
-  /**
-   * Automatic backup defaults
-   */
-  automaticBackupsEnabled: true, // Enable automatic backups by default
-  automaticBackupInterval: 24, // Create backups every 24 hours
-  automaticBackupRetentionDays: 30, // Keep backups for 30 days
+  automaticBackupsEnabled: true,
+  automaticBackupInterval: 24,
+  automaticBackupRetentionDays: 30,
   
 };
 
@@ -358,7 +247,6 @@ export interface ChatAttachmentContentRef {
   byteLength: number;
 }
 
-/** Durable identity for a composer attachment represented by one content part. */
 export interface ChatAttachmentMetadata {
   id: string;
   name: string;
@@ -382,10 +270,6 @@ interface Annotation {
   url_citation?: UrlCitation;
 }
 
-/**
- * Represents one part of a multi-part message (e.g., text, tool call)
- * This supports the new sequential, interleaved format for assistant responses.
- */
 export type MessagePart =
   | {
       id: string;
@@ -410,41 +294,23 @@ export interface ChatMessage {
   role: ChatRole;
   content: string | MultiPartContent[] | null;
   message_id: string;
-  // Local presentation metadata for the completed assistant turn.
   responseDurationMs?: number;
-  /**
-   * Presentation/retry metadata only. Model transports intentionally read the
-   * content parts and never send this local descriptor.
-   */
   attachmentMetadata?: ChatAttachmentMetadata[];
   documentContext?: {
     documentIds: string[];
   };
   annotations?: Annotation[];
-  // Additional fields for tool messages
   tool_call_id?: string;
   name?: string;
-  // Tool calls from assistant messages
   tool_calls?: ToolCall[];
-  // Reasoning trace from assistant messages
   reasoning?: string;
-  // Structured reasoning blocks returned by the managed gateway.
   reasoning_details?: unknown[];
-  // Sequential message parts for interleaved reasoning and tool calls (2025 AI SDK pattern)
   messageParts?: MessagePart[];
-  // Indicates if this message is currently being streamed (not yet complete)
   streaming?: boolean;
-  // The run that produced this assistant message ended without finishing it.
-  // Additive presentation metadata: restored history uses it to keep the
-  // interrupted turn visibly terminal instead of silently complete.
   terminalOutcome?: "cancelled" | "failed";
-  // Local content-free diagnostics report. Unlike terminalIncidentId, this
-  // identifier is created by the plugin and remains usable after restart.
   terminalReportId?: string;
   terminalIncidentId?: string;
   terminalFailureCode?: string;
-  // Native error text for the same local-agent recovery presentation after reload.
-  // Managed failures retain only their content-free receipt identifiers.
   terminalFailureMessage?: string;
   terminalRetryable?: boolean;
   terminalServerRunId?: string;

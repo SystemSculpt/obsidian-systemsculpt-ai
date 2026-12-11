@@ -25,31 +25,9 @@ import {
 import { getStudioOwnerWindow } from "./StudioDomContext";
 import type { StudioCanvasGeometry } from "./canvas/StudioCanvasGeometry";
 
-/** @internal Tests type their fixtures with this. */
+/** @internal */
 export type StudioGraphSelectionResizePatchEntry = StudioSelectionResizePatchEntry;
 
-/**
- * Multi-select resize frame (tldraw parity): when two or more nodes are
- * selected, one selection bounds box renders around them with the same
- * 8-zone affordances as the per-node frame, and dragging any zone scales
- * the whole selection as a group.
- *
- * Seam: this is a canvas-level overlay controller owned by the interaction
- * engine, exactly like the group-frame layer — the frame element lives
- * inside the zoomed canvas (so canvas-space coordinates need no zoom
- * compensation to draw) and re-derives on the same notifications existing
- * overlays use: selection changes, node-position notifications, and full
- * workspace re-renders. While the frame is visible the canvas carries
- * `is-multi-select-active`, which hides the per-node resize zones via CSS.
- *
- * Gesture protocol (mirrors the single-node frame's #284 hardening):
- * pointer capture with window-listener fallback, rAF-batched application
- * with synchronous-rAF (jsdom) tolerance, one atomic multi-patch commit
- * per flushed frame in continuous mode with history captured on the FIRST
- * mutating frame only, and a discrete commit on release — so exactly one
- * undo step restores the whole pre-gesture layout. Escape aborts: the DOM
- * and project geometry revert to the gesture-start snapshot.
- */
 
 type StudioGraphSelectionResizeControllerHost = {
   isBusy: () => boolean;
@@ -58,7 +36,6 @@ type StudioGraphSelectionResizeControllerHost = {
   getSelectedNodeIds: () => string[];
   hasDiagramSelection: () => boolean;
   getNodeElement: (nodeId: string) => HTMLElement | null;
-  /** Atomic multi-node geometry commit: ONE project mutation per call. */
   onSelectionResize?: (
     patches: StudioGraphSelectionResizePatchEntry[],
     options?: StudioGraphNodeMutationOptions
@@ -127,8 +104,6 @@ export class StudioGraphSelectionResizeController {
   }
 
   clearRenderBindings(): void {
-    // A re-render mid-gesture finalizes at the last applied state, exactly
-    // like unmounting the single-node frame does.
     this.cancelPointerGesture?.();
     this.finishGesture("finalize");
     this.frameEl?.remove();
@@ -136,11 +111,6 @@ export class StudioGraphSelectionResizeController {
     this.canvasEl = null;
   }
 
-  /**
-   * Re-derives the frame from the current selection and cached card geometry.
-   * No-op while a gesture is in flight — the gesture drives the frame from
-   * its own transform math.
-   */
   refreshSelectionFrame(): void {
     if (this.gesture) {
       return;
@@ -170,19 +140,12 @@ export class StudioGraphSelectionResizeController {
     this.frameEl.style.height = `${bounds.height}px`;
   }
 
-  /**
-   * Snapshots the current multi-selection from the shared canvas geometry
-   * owner, plus per-node transform context.
-   * Returns null unless at least two selected nodes exist in the project.
-   */
   private snapshotSelection(): {
     bounds: StudioSelectionRect;
     snapshots: StudioSelectionResizeNodeSnapshot[];
     nodesById: Map<string, StudioNodeInstance>;
   } | null {
     const project = this.host.getCurrentProject();
-    // This frame transforms nodes only; never imply that it contains or resizes
-    // diagram items in a mixed selection. Their own handles remain available.
     if (!project || this.host.hasDiagramSelection()) {
       return null;
     }
@@ -251,7 +214,6 @@ export class StudioGraphSelectionResizeController {
       pendingDeltaX: 0,
       pendingDeltaY: 0,
       frameId: null,
-      // Seed with the zero-delta transform so no-op flushes never commit.
       lastSignature: this.computeSignature(
         resolveStudioSelectionResizePatches({
           zone,
@@ -361,8 +323,6 @@ export class StudioGraphSelectionResizeController {
         nodeEl.style.width = `${patch.size.width}px`;
       }
       if (patch.size?.height !== undefined) {
-        // Same DOM interpretation as the card renderer's applySize:
-        // explicit height for terminals, a min-height floor everywhere else.
         if (node.kind === "studio.terminal") {
           nodeEl.style.height = `${patch.size.height}px`;
         } else {
@@ -395,11 +355,6 @@ export class StudioGraphSelectionResizeController {
     this.host.onSelectionResize?.(patches, options);
   }
 
-  /**
-   * Revert patches restore exactly the fields the gesture touched, filled
-   * with gesture-start values — so an abort never introduces geometry
-   * writes the gesture itself would not have made.
-   */
   private buildRevertPatches(gesture: GestureState): StudioSelectionResizePatchEntry[] {
     const snapshotById = new Map(
       gesture.snapshots.map((snapshot) => [snapshot.nodeId, snapshot] as const)
@@ -444,7 +399,6 @@ export class StudioGraphSelectionResizeController {
       gesture.ownerWindow.cancelAnimationFrame(gesture.frameId);
       gesture.frameId = null;
       if (outcome === "finalize") {
-        // Fold the pending pointer travel into the final state.
         this.applyPendingFrame();
       }
     }

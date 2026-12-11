@@ -55,7 +55,6 @@ describe("search lexical signals", () => {
     it("retains exact phrase matching across metadata fields", () => {
       const [result] = refineSemanticSearchResults("co-op 東京", [candidate("Note.md", 0.6, "Co-op", "東京")]);
 
-      // ASCII token normalization makes co-op into coop; the phrase still matches.
       expect(result.metadata.lexicalScore).toBe(1);
     });
 

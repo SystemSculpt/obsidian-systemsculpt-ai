@@ -1,14 +1,5 @@
 import { requireApiVersion, type App } from "obsidian";
 
-/**
- * In-app copy A/B tests (T-5852). Each vault gets a sticky arm from a random,
- * device-local unit that never leaves the device. Obsidian bans client-side
- * telemetry, so the plugin reports nothing when an arm is shown: the arm rides
- * only on the systemsculpt.com links the person opens from that copy, as UTM
- * tags (utm_campaign = experiment key, utm_content = arm), and the website's
- * own analytics records the visit. Trellis registers and scores each test in
- * company/experiments.json (kind link_split).
- */
 export type CopyExperimentArm = Readonly<{ experiment: string; variant: string }>;
 
 type Variant = Readonly<{ key: string; weight?: number }>;
@@ -16,8 +7,7 @@ type Variant = Readonly<{ key: string; weight?: number }>;
 const UNIT_KEY = "systemsculpt-experiment-unit";
 const units = new WeakMap<object, string | null>();
 
-/** FNV-1a 32-bit over UTF-8; the same hash as @trellisbyte/analytics/experiment 0.5.0.
- * @internal Unit-tested directly. */
+/** @internal */
 export function fnv1a(text: string): number {
   let hash = 0x811c9dc5;
   for (const byte of new TextEncoder().encode(text)) {
@@ -27,8 +17,7 @@ export function fnv1a(text: string): number {
   return hash >>> 0;
 }
 
-/** Same key and unit always give the same arm; equal weights by default.
- * @internal Unit-tested directly. */
+/** @internal */
 export function variantFor(key: string, unit: string, variants: readonly Variant[]): string {
   const total = variants.reduce((sum, variant) => sum + (variant.weight ?? 1), 0);
   let point = (fnv1a(`${key}:${unit}`) / 2 ** 32) * total;
@@ -39,11 +28,6 @@ export function variantFor(key: string, unit: string, variants: readonly Variant
   return variants[variants.length - 1].key;
 }
 
-/**
- * The vault's experiment unit, kept in vault-scoped local storage (Obsidian
- * 1.8.7+, not synchronized). Null where that storage is missing: such hosts
- * stay on the control copy and outside every test, so no arm is ever unstable.
- */
 function experimentUnit(app: App): string | null {
   if (units.has(app)) return units.get(app) ?? null;
   let unit: string | null = null;
@@ -65,9 +49,7 @@ function experimentUnit(app: App): string | null {
   return unit;
 }
 
-/** The upgrade prompt's title and subtitle (UpgradePlanModal), control first; copy picked by CMO T-5831.
- * A no-break space keeps "SystemSculpt Pro" on one line.
- * @internal Tests assert against this value. */
+/** @internal */
 export const UPGRADE_PROMPT_EXPERIMENT = {
   key: "ss-plugin-upgrade-pro-2026-11",
   variants: [
@@ -78,7 +60,6 @@ export const UPGRADE_PROMPT_EXPERIMENT = {
 
 export type UpgradePromptCopy = Readonly<{ title: string; subtitle: string; arm: CopyExperimentArm | null }>;
 
-/** This vault's upgrade-prompt copy; the control without an arm where no stable unit exists. */
 export function upgradePromptCopy(app: App): UpgradePromptCopy {
   const { key, variants } = UPGRADE_PROMPT_EXPERIMENT;
   const unit = experimentUnit(app);
@@ -91,7 +72,6 @@ export function upgradePromptCopy(app: App): UpgradePromptCopy {
   };
 }
 
-/** Tags a systemsculpt.com link with the arm whose copy led to it; other hosts pass through. */
 export function withExperimentArm(href: string, arm: CopyExperimentArm | null): string {
   if (!arm) return href;
   try {

@@ -1,22 +1,5 @@
 /** @jest-environment jsdom */
 
-/**
- * Built-bundle unload contract. Obsidian unloads a plugin in place when the
- * user updates it or toggles it off and on, then evaluates main.js again
- * against the same App, window and document. Anything onload starts that
- * unload misses keeps the old bundle and its state alive until Obsidian
- * restarts, once per update.
- *
- * This suite evaluates the exact artifact the way Obsidian does, opens the
- * main surfaces, closes them, unloads, and requires every host-owned
- * registration to return to its count before load: window and document
- * listeners, pending timeouts and intervals, observers watching the live
- * document, workspace/vault/metadataCache event refs, and nodes left in the
- * document. Reloading must not grow any of them, and the first instance and
- * its bundle must become collectable.
- *
- * Run `npm run build` first (npm run test:integration does this for you).
- */
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { App, Modal, Platform, WorkspaceLeaf, requestUrl } from "obsidian";
@@ -25,13 +8,11 @@ const BUNDLE_PATH = path.resolve(__dirname, "..", "..", "main.js");
 const MANIFEST = JSON.parse(readFileSync(path.resolve(__dirname, "..", "..", "manifest.json"), "utf8"));
 const CHAT_VIEW_TYPE = "systemsculpt-chat-view";
 const EMBEDDINGS_VIEW_TYPE = "systemsculpt-embeddings-view";
-/** Host time for every deferred startup phase, and for unload to drain. */
 const SETTLE_MS = 120_000;
 
 type Registration = Readonly<{ label: string; source: string }>;
 type Snapshot = Record<string, Registration[]>;
 
-/** The first frames past this suite's own wrappers, so a leak names its source. */
 function callerFrames(): string {
   return (new Error().stack ?? "")
     .split("\n")
@@ -42,7 +23,6 @@ function callerFrames(): string {
     .join(" | ");
 }
 
-/** Wraps add/removeEventListener on one target and keeps the live set. */
 function trackListeners(target: EventTarget, name: string) {
   const nativeAdd = target.addEventListener;
   const nativeRemove = target.removeEventListener;
@@ -76,7 +56,6 @@ function trackListeners(target: EventTarget, name: string) {
     const entry: Entry = { type, listener, capture, label: `${name} ${type}`, source: callerFrames() };
     live.push(entry);
     if (typeof options === "object" && options.once) {
-      // Added after the listener, so it runs right after the listener's one call.
       entry.afterOnce = () => drop(entry);
       nativeAdd.call(this, type, entry.afterOnce, { capture, once: true });
     }
@@ -101,7 +80,6 @@ function trackListeners(target: EventTarget, name: string) {
   };
 }
 
-/** Records pending timeouts and intervals on top of Jest's fake clock. */
 function trackTimers() {
   const g = globalThis as any;
   const fake = {
@@ -137,7 +115,6 @@ function trackTimers() {
   return {
     timeouts: (): Registration[] => [...timeouts.values()],
     intervals: (): Registration[] => [...intervals.values()],
-    /** Jest uninstalls only its own fakes, so put them back first, once. */
     restore() {
       if (restored) return;
       restored = true;
@@ -146,11 +123,6 @@ function trackTimers() {
   };
 }
 
-/**
- * An observer keeps its callback alive only while it watches the live
- * document: one whose targets were all detached is collected with them, so
- * this record holds observers and targets weakly.
- */
 function trackObservers() {
   const g = globalThis as any;
   const names = ["MutationObserver", "ResizeObserver", "IntersectionObserver"] as const;
@@ -179,8 +151,6 @@ function trackObservers() {
       watches.get(this)?.targets.clear();
     }
   };
-  // jsdom lacks the Resize and Intersection observers Electron has, so stub
-  // them and the plugin takes its real desktop path.
   for (const name of names) g[name] = tracked(originals[name] ?? class {}, name);
   return {
     live: (): Registration[] => [...observers].flatMap((ref) => {
@@ -201,7 +171,6 @@ function trackObservers() {
   };
 }
 
-/** Obsidian's Events: on() returns a ref that offref() or a Component unload releases. */
 function trackEvents(target: any, name: string) {
   type Ref = Registration & { e: unknown; name: string; fn: (...args: unknown[]) => unknown; ctx?: unknown; unload(): void };
   const live = new Set<Ref>();
@@ -224,7 +193,6 @@ function trackEvents(target: any, name: string) {
   return { live: (): Registration[] => [...live] };
 }
 
-/** One Obsidian App, window and document that outlive every plugin instance. */
 function createHost() {
   const app = new App() as any;
   const leaves: any[] = [];
@@ -289,20 +257,14 @@ function createHost() {
     app,
     leaves,
     events,
-    /** Obsidian registers a plugin's views on load and unregisters them on unload. */
     useViewsOf(plugin: any) { views = plugin?._views ?? new Map(); },
   };
 }
 
-/**
- * Obsidian's module loader. The desktop has no agent CLI installed and no
- * browser to open; the phone loads no Node or Electron module at all.
- */
 function hostModules(host: "desktop" | "mobile", refused: string[]) {
   const missing = (target: unknown) =>
     Object.assign(new Error(`ENOENT: no such file or directory, '${String(target)}'`), { code: "ENOENT" });
   const fs = new Proxy({}, {
-    // Awaiting the module must not treat it as a thenable.
     get: (_target, key) => key === "then" || typeof key === "symbol"
       ? undefined
       : async (target: unknown) => { throw missing(target); },
@@ -325,7 +287,6 @@ function hostModules(host: "desktop" | "mobile", refused: string[]) {
   };
 }
 
-/** Evaluates main.js afresh, as Obsidian does on each enable or update. */
 function evaluateBundle(): any {
   const module = { exports: {} as any };
   const source = `${readFileSync(BUNDLE_PATH, "utf8")}\n//# sourceURL=plugin:${MANIFEST.id}\n`;
@@ -334,18 +295,12 @@ function evaluateBundle(): any {
   return module.exports.default ?? module.exports;
 }
 
-/**
- * jsdom's selector engines keep each selector's last results and context,
- * which can be detached plugin nodes; Chromium keeps no such cache. Clear
- * them before asking whether anything else still reaches the old instance.
- */
 function clearSelectorCaches(): void {
   const implSymbol = Object.getOwnPropertySymbols(document).find((symbol) => symbol.description === "impl");
   const impl = implSymbol ? (document as any)[implSymbol] : null;
   const engines = [impl?._nwsapi, impl?._nwsapiDontThrow].filter(Boolean);
   if (engines.length === 0) throw new Error("jsdom's selector engines were not found");
   for (const engine of engines) {
-    // The engine exports its first cache objects and swaps its own on reset.
     for (const cache of [engine.selectResolvers, engine.matchResolvers]) {
       for (const key of Object.keys(cache)) delete cache[key];
     }
@@ -354,7 +309,6 @@ function clearSelectorCaches(): void {
   }
 }
 
-/** Jest's own leak detector exposes gc the same way. */
 function exposeGc(): (() => void) | null {
   const g = globalThis as any;
   if (typeof g.gc === "function") return g.gc;
@@ -381,7 +335,6 @@ const HOSTS = {
   mobile: { isDesktop: false, isDesktopApp: false, isMobile: true, isMobileApp: true, isPhone: true, isAndroidApp: true },
 } as const;
 
-/** Each modal command a person can open from the palette or a ribbon. */
 const MODAL_COMMANDS = [
   "open-systemsculpt-search",
   "open-systemsculpt-history",
@@ -415,7 +368,6 @@ describe.each(["desktop", "mobile"] as const)("plugin unload in the built bundle
     };
   }
 
-  /** Every count that moved from the baseline, with what was added and where. */
   function changesSince(baseline: Snapshot): Record<string, string[]> {
     const changes: Record<string, string[]> = {};
     for (const [key, entries] of Object.entries(snapshot())) {
@@ -427,7 +379,6 @@ describe.each(["desktop", "mobile"] as const)("plugin unload in the built bundle
     return changes;
   }
 
-  /** Advances the fake clock until the work settles, as Obsidian's real clock would. */
   async function settle<T>(work: Promise<T> | T, step = 1_000): Promise<T> {
     let done = false;
     const result = Promise.resolve(work).finally(() => { done = true; });
@@ -462,15 +413,9 @@ describe.each(["desktop", "mobile"] as const)("plugin unload in the built bundle
     await jest.advanceTimersByTimeAsync(SETTLE_MS);
   }
 
-  /**
-   * A signed-in user opens Chat, Similar Notes, each modal and every settings
-   * tab, starts a browser sign-in and leaves it pending, then closes
-   * everything.
-   */
   async function openAndCloseSurfaces(plugin: any): Promise<void> {
     plugin.settings.licenseKey = "unload-suite-license";
     plugin.settings.licenseValid = true;
-    // Hosted execution, so Chat never starts a native agent turn.
     plugin.settings.textExecutionBackend = "systemsculpt";
     plugin.settings.textExecutionBackendExplicit = true;
 
@@ -507,7 +452,6 @@ describe.each(["desktop", "mobile"] as const)("plugin unload in the built bundle
     }
     await settle(plugin.getAccountConnectService().begin("sign-in"));
     expect(plugin.getAccountConnectService().hasPendingRequest()).toBe(true);
-    // Closing settings leaves the sign-in polling in the background.
     settingsTab.hide();
     settingsTab.containerEl.empty();
     settingsTab.containerEl.remove();
@@ -516,7 +460,6 @@ describe.each(["desktop", "mobile"] as const)("plugin unload in the built bundle
     for (const leaf of [...host.leaves]) await settle(leaf.detach());
   }
 
-  /** Its own frame, so no register of the test's frame still holds the instance. */
   async function firstCycle(): Promise<{ instance: WeakRef<object>; bundle: WeakRef<object> }> {
     const { plugin, PluginClass } = await load();
     await openAndCloseSurfaces(plugin);
@@ -528,7 +471,6 @@ describe.each(["desktop", "mobile"] as const)("plugin unload in the built bundle
     jest.useFakeTimers({ doNotFake: ["nextTick", "queueMicrotask"] });
     Object.assign(Platform, HOSTS[hostKind]);
     if (hostKind === "mobile") document.body.classList.add("is-mobile", "is-phone");
-    // jsdom's two selector engines add their own document listeners on first use.
     document.querySelector("*");
     window.getComputedStyle(document.documentElement);
     timers = trackTimers();
@@ -612,7 +554,6 @@ describe.each(["desktop", "mobile"] as const)("plugin unload in the built bundle
   it("returns every host registration to its count before load after the main surfaces open and close", async () => {
     const baseline = snapshot();
     const { plugin } = await load();
-    // The probes see what a running plugin holds, so a clean unload is not vacuous.
     expect(Object.keys(changesSince(baseline)).length).toBeGreaterThan(1);
 
     await openAndCloseSurfaces(plugin);
@@ -635,7 +576,6 @@ describe.each(["desktop", "mobile"] as const)("plugin unload in the built bundle
     }
     expect({ unexpectedRequests, refusedModules }).toEqual({ unexpectedRequests: [], refusedModules: [] });
 
-    // Mock call records would otherwise hold arguments the bundle passed.
     jest.clearAllMocks();
     clearSelectorCaches();
     jest.clearAllTimers();

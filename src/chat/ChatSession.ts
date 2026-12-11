@@ -42,7 +42,6 @@ export type ApprovalResponseOptions = Readonly<{
   answers?: Record<string, string[]>;
 }>;
 
-/** The presentation seam shared by managed and native execution owners. */
 export interface ChatSession {
   getSnapshot(): AgentConversationSnapshot;
   subscribe(listener: (snapshot: AgentConversationSnapshot) => void): () => void;
@@ -55,7 +54,6 @@ export interface ChatSession {
   respondToApproval(approvalId: string, approved: boolean, source?: "manual" | "policy", options?: ApprovalResponseOptions): boolean;
   recordLifecycle?(input: AgentLifecycleInput): void;
   recordClientRequestLifecycle?(input: AgentLifecycleInput): void;
-  // Rendering diagnostics are observational and only supplied by backends that own them.
   recordClientRenderMilestone?(code: ResponseRenderMilestone, requestId: string, observedAt: number): void;
   needsClientRenderMilestone?(code: ResponseRenderMilestone, requestId: string): boolean;
   recordClientToolRenderMilestone?(code: ToolRenderMilestone, requestId: string, toolCallId: string, observedAt: number): void;

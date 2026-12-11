@@ -4,7 +4,6 @@ type Options = {
   node: StudioNodeInstance;
 };
 
-/** Keep saved definitions readable without restoring their removed execution integration. */
 export function renderStudioWorkflow(root: HTMLElement, { node }: Options): () => void {
   const body = root.createDiv({ cls: 'ss-studio-workflow' });
   body.createEl('p', { text: String(node.config.description || '') });

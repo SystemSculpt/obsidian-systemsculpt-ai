@@ -1,8 +1,3 @@
-/**
- * Writes the format-3 single-file index that releases before the sharded
- * snapshot produced. Production code only reads that format; tests build it
- * here to prove migration and cross-device restore keep working.
- */
 
 import type { EmbeddingVector } from "../../types";
 import {

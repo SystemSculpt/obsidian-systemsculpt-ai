@@ -160,7 +160,6 @@ describe("ConversationProjection", () => {
     try {
       projection.observe(snapshot(deepFreeze([user(), assistant([{ type: "text", text: "Done" }])])), turn);
       const first = projection.history({ kind: "presentation", now: 1 })!;
-      // A full resynchronization delivers equal content as new objects.
       projection.observe(snapshot(deepFreeze([user(), assistant([{ type: "text", text: "Done" }])])), turn);
       const second = projection.history({ kind: "presentation", now: 2 })!;
       expect(second).toBe(first);
@@ -204,7 +203,6 @@ describe("ConversationProjection", () => {
     const stringify = jest.spyOn(JSON, "stringify");
     try {
       for (let frame = 0; frame < 5; frame += 1) projection.present(turn, presented);
-      // Neither the action key nor the canonical input text is rebuilt.
       expect(stringify.mock.calls.filter(([value]) => value === "paths"
         || (Array.isArray(value) && value[0] === "call-read"))).toEqual([]);
     } finally {

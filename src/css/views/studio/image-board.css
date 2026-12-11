@@ -1,30 +1,17 @@
-/* ------------------------------------------------------------------ *
- * Image board — an image node edited where it sits on the canvas.
- *
- * The stage takes the picture's place inside the media card, so it
- * zooms with the graph; the toolbar floats over the workspace, so it
- * keeps its size at any zoom. Geometry (box placement, aspect ratio,
- * text metrics, --ss-studio-board-ui-scale) is written by
- * StudioImageBoardStage.ts; this sheet owns appearance only.
- * ------------------------------------------------------------------ */
 .ss-studio-node-card.is-image-editing {
   box-shadow: var(--ss-ring);
   cursor: default;
 }
 
-/* Wiring is not part of editing a picture, and the pins sit on the edge
- * handles. Hidden rather than removed: cables anchor to each pin's box. */
 .ss-studio-node-card.is-image-editing .ss-studio-node-ports {
   visibility: hidden;
 }
 
 .ss-studio-image-board {
-  /* 1 / graph zoom: keeps handles a constant size on screen. */
   --ss-studio-board-ui-scale: 1;
 
   position: relative;
   width: 100%;
-  /* Transparent output reads as a checkerboard. */
   background-color: var(--ss-surface-sunken);
   background-image: conic-gradient(
     var(--ss-surface-2) 25%,
@@ -68,7 +55,6 @@
   border-radius: inherit;
 }
 
-/* The read-only render a card shows for an edited image with no flattened copy yet. */
 .ss-studio-image-board__canvas.is-preview {
   height: auto;
 }
@@ -101,7 +87,6 @@
   pointer-events: none;
 }
 
-/* Frames: selection, crop, and the box being drawn. */
 .ss-studio-image-board__selection,
 .ss-studio-image-board__crop,
 .ss-studio-image-board__draft {
@@ -133,8 +118,6 @@
   border-radius: var(--ss-radius-round);
 }
 
-/* The area the selected lens enlarges: drag it to magnify somewhere else,
- * or drag its handles to adjust exactly what is marked. */
 .ss-studio-image-board__lens-area {
   position: absolute;
   display: none;
@@ -153,10 +136,6 @@
   border-radius: var(--ss-radius-round);
 }
 
-/* Its corners are round dots, to tell them from the lens's own. Its edges
- * are grabbed anywhere along their length: each edge handle is an unseen
- * strip lying mostly outside the area, so even a sliver of an area keeps
- * its middle free for moving it. */
 .ss-studio-image-board__lens-area .ss-studio-image-board__handle {
   z-index: 1;
   border-radius: var(--ss-radius-round);
@@ -210,7 +189,6 @@
   right: var(--ss-studio-board-edge-out);
 }
 
-/* Alignment guides: the line a blur box has locked onto. */
 .ss-studio-image-board__guide {
   position: absolute;
   display: none;
@@ -235,7 +213,6 @@
   transform: translateY(-50%);
 }
 
-/* Handles */
 .ss-studio-image-board__handle,
 .ss-studio-image-board__rotate {
   position: absolute;
@@ -306,7 +283,6 @@
   cursor: grab;
 }
 
-/* Pictures and lenses resize from their corners only, so they never stretch by accident. */
 .ss-studio-image-board__selection[data-kind="magnify"] .ss-studio-image-board__handle.is-n,
 .ss-studio-image-board__selection[data-kind="magnify"] .ss-studio-image-board__handle.is-e,
 .ss-studio-image-board__selection[data-kind="magnify"] .ss-studio-image-board__handle.is-s,
@@ -347,17 +323,12 @@
   }
 }
 
-/* Text typed in place: a fill-text field (fill-text.css) laid over its layer. */
 .ss-studio-image-board .ss-studio-image-board__text-input {
   position: absolute;
   pointer-events: auto;
   user-select: text;
 }
 
-/* ------------------------------------------------------------------ *
- * Toolbar. In the card (no workspace) it sits under the image; docked,
- * it floats at the bottom of the Studio workspace.
- * ------------------------------------------------------------------ */
 .ss-studio-image-board-toolbar {
   position: relative;
   z-index: 7;
@@ -387,8 +358,6 @@
   bottom: calc(var(--ss-space-4) + var(--ss-mobile-bottom-clearance));
 }
 
-/* The same bar styles text typed on the canvas (StudioFillTextToolbar.ts).
- * Away from a workspace to dock in, it hangs under the text it styles. */
 .ss-studio-fill-text-card > .ss-studio-image-board-toolbar {
   position: absolute;
   top: calc(100% + var(--ss-space-2));
@@ -442,11 +411,6 @@
   color: var(--ss-ink);
 }
 
-/* The armed tool and the chosen option are feature state: restate the shared
- * selected grammar so the transparent tool chrome above cannot mask it. The
- * shared icon action clears its own fill with a five-class selector
- * (primitives/surface-primitives.css), so the icon form is spelled out to
- * sit just above it. */
 .ss-surface .ss-studio-image-board-toolbar .ss-studio-image-board-toolbar__tool.is-selected:not(.ss-button--primary):not(.ss-button--danger):not(.mod-warning),
 .ss-studio-image-board-toolbar__choice.is-selected {
   background-color: var(--ss-accent-tint-strong);
@@ -465,8 +429,6 @@
   text-align: center;
 }
 
-/* A swatch is an icon action whose fill is its meaning; see the note on the
- * armed tool for why the selector is this long. */
 .ss-surface .ss-studio-image-board-toolbar .ss-studio-image-board-toolbar__swatch:not(.ss-button--primary):not(.ss-button--danger):not(.mod-warning) {
   width: 22px;
   min-width: 22px;

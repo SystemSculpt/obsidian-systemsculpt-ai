@@ -5,12 +5,6 @@ export type PluginSurfaceKind = "view" | "modal" | "transient";
 const SURFACE_CLASS = "ss-surface";
 const SURFACE_ATTRIBUTE = "data-ss-surface";
 
-/**
- * Applies the shared visual contract to a feature-owned root.
- *
- * The feature keeps ownership of the element and its lifecycle. A root's host
- * kind is immutable so CSS adaptation stays predictable across rerenders.
- */
 export function applyPluginSurface(
   root: HTMLElement,
   kind: PluginSurfaceKind,

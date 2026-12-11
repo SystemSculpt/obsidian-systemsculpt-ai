@@ -240,7 +240,6 @@ describe("SystemSculptSearchEngine lexical mode", () => {
     const result = await engine.search("orange juice", { mode: "lexical", limit: 10 });
     const resultPaths = result.results.map(hit => hit.path);
     expect(resultPaths).toContain("notes/orange-juice.md");
-    // Only the results shown are read again, for their excerpts; a rebuild would read every note.
     const readPaths = (app.vault.cachedRead as jest.Mock).mock.calls.map(([file]) => file.path);
     expect(readPaths.length).toBeLessThanOrEqual(resultPaths.length);
     expect(resultPaths).toEqual(expect.arrayContaining(readPaths));
@@ -335,9 +334,6 @@ describe("SystemSculptSearchEngine lexical mode", () => {
 
     const engine = new SystemSculptSearchEngine(app as any, plugin);
 
-    // First warm the full content index via a lexical search so smart mode
-    // bypasses the metadata fast path (which never reaches the embeddings
-    // bootstrap) and runs the full search path where the bug lives.
     await engine.search("orange", { mode: "lexical", limit: 10 });
     await engine.search("orange", { mode: "smart", limit: 10 });
     expect(getOrCreateEmbeddingsManager).toHaveBeenCalled();
@@ -350,19 +346,16 @@ describe("SystemSculptSearchEngine lexical mode", () => {
 
     const target = files.find((f) => f.path === "notes/orange-juice.md")!;
 
-    // Warm the full content index so indexed.preview is populated.
     await engine.search("orange", { mode: "lexical", limit: 10 });
 
     const initial = await engine.getRecent(10);
     const initialExcerpt = initial.find((r) => r.path === target.path)?.excerpt ?? "";
     expect(initialExcerpt.toLowerCase()).toContain("orange");
 
-    // Simulate an external edit: update the mocked content and fire modify.
     (app.vault.cachedRead as jest.Mock).mockImplementation((file: any) => {
       if (file.path === target.path) {
         return Promise.resolve("Totally new body text about automation checklists.");
       }
-      // Defer to the original fixture mapping for other files.
       const defaults: Record<string, string> = {
         "notes/fresh-orange.md": "Orange harvest note with no juice details.",
         "notes/research.canvas": "",
@@ -393,13 +386,9 @@ describe("SystemSculptSearchEngine lexical mode", () => {
 
     const engine = new SystemSculptSearchEngine(app as any, plugin);
 
-    // First empty-query load populates the recent-hits cache via getRecent.
     const before = await engine.getRecent(10);
     expect(before.map((r) => r.path)).toContain("notes/orange-juice.md");
 
-    // User edits Obsidian's "Excluded files". Without eligibility refresh in
-    // getRecent, the cached recents would still include the excluded note
-    // until a non-empty search or vault event invalidates the cache.
     ignoreFilters = ["notes/orange-juice"];
 
     const after = await engine.getRecent(10);
@@ -444,7 +433,6 @@ describe("SystemSculptSearchEngine lexical mode", () => {
     ignoreFilters = ["notes/fresh-orange"];
     const afterSecond = await engine.search("orange", { mode: "lexical", limit: 10 });
     expect(afterSecond.results.map((r) => r.path)).not.toContain("notes/fresh-orange.md");
-    // Removing the previous filter should let orange-juice.md become searchable again.
     expect(afterSecond.results.map((r) => r.path)).toContain("notes/orange-juice.md");
   });
 
@@ -476,18 +464,12 @@ describe("SystemSculptSearchEngine lexical mode", () => {
     const engine = new SystemSculptSearchEngine(app as any, plugin);
     const clearSpy = jest.spyOn(engine as any, "clearIndexes");
 
-    // First smart search while the content index isn't ready yet → metadata fast path.
-    // Fake timers keep the scheduled background indexing from running.
     const first = await engine.search("orange", { mode: "smart", limit: 10 });
     expect(first.stats.metadataOnly).toBe(true);
     expect(clearSpy).not.toHaveBeenCalled();
 
-    // Simulate the user editing Obsidian's "Excluded files" between searches.
     ignoreFilters = ["/orange-juice/"];
 
-    // Second smart search, still cold → metadata fast path again. Without the
-    // refresh-before-metadata call, the signature would be updated silently and
-    // a later lexical pass would reuse the stale (pre-filter) content index.
     const second = await engine.search("orange", { mode: "smart", limit: 10 });
     expect(second.stats.metadataOnly).toBe(true);
     expect(second.results.map((r) => r.path)).not.toContain("notes/orange-juice.md");
@@ -588,12 +570,8 @@ describe("SystemSculptSearchEngine lexical mode", () => {
     const plugin = makePlugin(app);
     const engine = new SystemSculptSearchEngine(app as any, plugin);
 
-    // Warm the full content index so subsequent searches use the token path.
     await engine.search("orange", { mode: "lexical", limit: 10 });
 
-    // "fr" is ASCII and tokenizable at length 2, but prefix expansion starts
-    // at length 3 — without the short-term substring fallback, fresh-* notes
-    // would disappear once the content index is ready.
     const res = await engine.search("fr", { mode: "lexical", limit: 10 });
     const paths = res.results.map((r) => r.path);
     expect(paths).toContain("notes/fresh-orange.md");
@@ -601,12 +579,6 @@ describe("SystemSculptSearchEngine lexical mode", () => {
   });
 
   it("falls back to substring matching for punctuated query terms after indexing", async () => {
-    // Purpose-built fixture: the punctuated query "co-op" has no prefix of
-    // length >= 3 that exists as an indexed token ("co-o" and "co-" never
-    // survive the tokenizer), and "co"/"op" alone are below the 3-char
-    // prefix-expansion floor. Without the substring fallback trigger for
-    // punctuated terms, the note drops out of results entirely after the
-    // content index is ready.
     const app = new App();
     const files = [
       new TFile({ path: "notes/co-op.md", stat: { mtime: NOW - 500 } }),
@@ -624,7 +596,6 @@ describe("SystemSculptSearchEngine lexical mode", () => {
     const plugin = makePlugin(app);
     const engine = new SystemSculptSearchEngine(app as any, plugin);
 
-    // Warm the full content index so the next search uses the token path.
     await engine.search("co", { mode: "lexical", limit: 10 });
 
     const res = await engine.search("co-op", { mode: "lexical", limit: 10 });
@@ -637,9 +608,6 @@ describe("SystemSculptSearchEngine lexical mode", () => {
     const plugin = makePlugin(app);
     const engine = new SystemSculptSearchEngine(app as any, plugin);
 
-    // "orange" doesn't appear in emoji-launch.md at all; "🚀" has no tokenized
-    // form and the phrase "orange 🚀" never appears verbatim. The doc should
-    // still be returned because the non-tokenizable term matches its body.
     const res = await engine.search("orange 🚀", { mode: "lexical", limit: 10 });
 
     expect(res.results.map((r) => r.path)).toContain("notes/emoji-launch.md");

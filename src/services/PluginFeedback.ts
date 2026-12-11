@@ -1,7 +1,6 @@
 import { API_BASE_URL } from "../constants/api";
 import { PlatformRequestClient } from "./PlatformRequestClient";
 
-/** Explicit support submission only: never includes notes, chats or diagnostics. */
 export async function sendPluginFeedback(
   message: string,
   pluginVersion: string,

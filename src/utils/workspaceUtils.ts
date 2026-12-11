@@ -1,15 +1,6 @@
 import { App, normalizePath, WorkspaceLeaf, TFile } from 'obsidian';
 
-/**
- * Find an existing leaf for a file path across all windows and tabs.
- * This function iterates through all leaves and prioritizes returning a markdown view
- * if multiple leaves match the same file path (e.g., markdown view and outline view).
- *
- * @param app The application instance.
- * @param path The normalized path of the file to find.
- * @returns The WorkspaceLeaf if found, otherwise null.
- * @internal Unit-tested directly.
- */
+/** @internal */
 export function findLeafByPath(app: App, path: string): WorkspaceLeaf | null {
   const matchingLeaves: WorkspaceLeaf[] = [];
 
@@ -17,9 +8,6 @@ export function findLeafByPath(app: App, path: string): WorkspaceLeaf | null {
     const view = leaf.view as { file?: TFile };
     const state = leaf.getViewState();
 
-    // A leaf's file path can be in one of two places:
-    // 1. `view.file.path` for fully loaded/active leaves.
-    // 2. `state.state.file` for lazy-loaded leaves after a restart.
     const pathFromView = view.file ? normalizePath(view.file.path) : null;
     const pathFromState = (state.state && typeof state.state.file === 'string') ? normalizePath(state.state.file) : null;
     const leafPath = pathFromView || pathFromState;
@@ -33,26 +21,15 @@ export function findLeafByPath(app: App, path: string): WorkspaceLeaf | null {
     return null;
   }
 
-  // Prioritize the markdown view, which is the main editor content
   const markdownLeaf = matchingLeaves.find(leaf => leaf.getViewState().type === 'markdown');
   
   if (markdownLeaf) {
     return markdownLeaf;
   }
   
-  // Fallback to the first match if no markdown view is found
   return matchingLeaves[0];
 }
 
-/**
- * Opens a file in the main workspace area, avoiding sidebars.
- * It will first try to open in an existing pane. If no suitable pane exists,
- * it will create a new split intelligently.
- *
- * @param app The application instance.
- * @param filePath The path of the file to open.
- * @returns A promise that resolves with an object containing the leaf and the action taken.
- */
 export async function openFileInMainWorkspace(
   app: App,
   filePath: string
@@ -74,19 +51,16 @@ export async function openFileInMainWorkspace(
 
   const existingFileLeaf = findLeafByPath(app, normalizedPath);
 
-  // Case 1: File is open in the same tab group. Switch to it and give it focus.
   if (existingFileLeaf && currentLeaf && existingFileLeaf.parent === currentLeaf.parent) {
     app.workspace.setActiveLeaf(existingFileLeaf, { focus: true });
     return { leaf: existingFileLeaf, action: 'switched_in_pane' };
   }
 
-  // Case 2: File is open, but in a different pane/window. Focus it without keyboard focus.
   if (existingFileLeaf) {
     app.workspace.setActiveLeaf(existingFileLeaf, { focus: false });
     return { leaf: existingFileLeaf, action: 'focused_other_pane' };
   }
   
-  // Case 3: File is not open. Create a new leaf for it.
   else {
     let targetLeaf: WorkspaceLeaf | null = null;
 

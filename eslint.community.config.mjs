@@ -1,10 +1,6 @@
 import { defineConfig, globalIgnores } from "eslint/config";
 import obsidianmd from "eslint-plugin-obsidianmd";
 
-// Mirror the public community-directory source scan instead of applying the
-// repository's narrower edit-loop policy. The directory owns this ignore list.
-// eslint.config.mjs runs this exact scan inside the repository's lint pass, so
-// both share one TypeScript program.
 export const communityScanIgnores = [
   "**/node_modules/**",
   "**/dist/**",
@@ -49,8 +45,6 @@ export const communityScan = [
       },
     },
     rules: {
-      // The directory scan intentionally omits this high-noise family while
-      // retaining the rest of the type-checked recommended configuration.
       "@typescript-eslint/no-base-to-string": "off",
       "@typescript-eslint/no-unsafe-argument": "off",
       "@typescript-eslint/no-unsafe-assignment": "off",

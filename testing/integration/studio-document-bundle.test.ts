@@ -1,13 +1,4 @@
 /** @jest-environment jsdom */
-/**
- * Compiled Studio document round trip.
- *
- * Proves the shipped main.js can create, edit through the agent API, reopen
- * and merge one plain-JSON `.systemsculpt` file through an adapter without
- * desktop filesystem access, that it no longer ships a merge engine, and that
- * a project tab opens and survives a plugin reload while Studio's view code
- * loads only on first open.
- */
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
@@ -29,7 +20,6 @@ function createPlugin(bundleModule: any, app: any): any {
   return new PluginClass(app, JSON.parse(readFileSync(MANIFEST_PATH, "utf8")));
 }
 
-/** Onloads one evaluation of the bundle the way Obsidian starts a plugin. */
 async function startPlugin(plugin: any): Promise<void> {
   await plugin.onload();
   await plugin.criticalInitializationPromise;
@@ -70,7 +60,6 @@ describe("built bundle Studio document", () => {
   it("contains no embedded WebAssembly merge engine", () => {
     const bundle = readFileSync(BUNDLE_PATH, "utf8");
     expect(bundle).not.toMatch(/initializeBase64Wasm|__wbindgen/);
-    // A base64 WebAssembly module starts with "\0asm" = "AGFzbQ".
     expect(bundle).not.toContain("AGFzbQ");
   });
 
@@ -86,7 +75,6 @@ describe("built bundle Studio document", () => {
     app.vault.adapter = adapter;
     app.vault.getFiles = () => [...adapter.files.keys()].map((p) => ({ path: p }));
     const plugin = new PluginClass(app, manifest);
-    // The compiled plugin exposes settings behind a getter; seed the backing field the way onload does.
     plugin._internal_settings_systemsculpt_plugin = { studioRunRetentionMaxRuns: 10, studioRunRetentionMaxArtifactsMb: 10 };
     const studio = plugin.getStudioService();
 
@@ -95,7 +83,6 @@ describe("built bundle Studio document", () => {
     expect(Object.keys(JSON.parse(raw))).toEqual(["schema", "id", "name", "docs", "canvas"]);
     expect([...adapter.files.keys()].filter((f) => f.includes(".tmp"))).toEqual([]);
 
-    // The revision is the SHA-256 of the canonical file text.
     const read = await studio.readAgentDocument(created.path);
     expect(read.heads).toEqual([createHash("sha256").update(raw).digest("hex")]);
 
@@ -105,7 +92,6 @@ describe("built bundle Studio document", () => {
     expect(edited.entities["node:note"]).toMatchObject({ id: "note", kind: "text" });
     expect(edited.heads).not.toEqual(read.heads);
 
-    // Two independent edits from the same revision merge without conflict copies.
     const [left, right] = await Promise.all([
       studio.editAgentDocument(created.path, edited.heads, [{ kind: "set", entityId: "node:note", path: ["config", "value"], value: "Hello from the bundle, left" }]),
       studio.editAgentDocument(created.path, edited.heads, [{ kind: "set", entityId: "node:note", path: ["x"], value: 400 }]),
@@ -113,7 +99,6 @@ describe("built bundle Studio document", () => {
     expect(left.heads).toHaveLength(1);
     expect(right.heads).toHaveLength(1);
 
-    // A fresh plugin instance reopens the same bytes and observes both edits.
     const secondPlugin = new PluginClass(app, manifest);
     secondPlugin._internal_settings_systemsculpt_plugin = { studioRunRetentionMaxRuns: 10, studioRunRetentionMaxArtifactsMb: 10 };
     const reopened = secondPlugin.getStudioService();
@@ -158,7 +143,6 @@ describe("built bundle Studio document", () => {
     leaves.push(leaf);
     const created = await plugin.getStudioService().createProjectFile({ name: "Reload Tab", projectPath: "Studio/Reload Tab.systemsculpt" });
 
-    // The way Obsidian opens a .systemsculpt file or a restored layout tab.
     await leaf.setViewState({ type: STUDIO_VIEW_TYPE, state: { file: created.path } });
     await flushAsyncWork();
     const firstView = leaf.view as any;
@@ -167,9 +151,6 @@ describe("built bundle Studio document", () => {
     expect(firstView.getDisplayText()).toBe("Reload Tab.systemsculpt");
     expect(firstView.contentEl.querySelector(".ss-studio-view")).not.toBeNull();
 
-    // A plugin reload: the old evaluation hands the tab over, Obsidian empties
-    // the leaf, and a fresh evaluation with nothing loaded yet restores it.
-    // (Obsidian's unload runs onunload; the host mock's skips it after onload.)
     plugin.onunload();
     await plugin.unloadPromise;
     await leaf.open(null);
@@ -188,8 +169,6 @@ describe("built bundle Studio document", () => {
     expect(restored.getState()).toMatchObject({ file: created.path });
     expect(restored.contentEl.querySelector(".ss-studio-view")).not.toBeNull();
     expect(app.workspace.getLeaf).not.toHaveBeenCalled();
-    // Both evaluations opened the tab through the placeholder, and the edit
-    // handoff reached the real view rather than stopping at the placeholder.
     expect(opened).toEqual(["PendingStudioView", "SystemSculptStudioView", "PendingStudioView", "SystemSculptStudioView"]);
     expect(handedOver).toHaveLength(1);
     expect(handedOver[0]).toMatchObject({ project: { name: "Reload Tab" } });

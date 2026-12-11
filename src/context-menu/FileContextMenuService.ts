@@ -482,8 +482,6 @@ export class FileContextMenuService {
         filePath: file.path,
       });
 
-      // The progress panel owns the failure; a toast stands in only when the
-      // panel was hidden before the conversion ended.
       const shownInPanel = progressPanel?.markFailure({
         error,
         file,
@@ -564,8 +562,6 @@ export class FileContextMenuService {
     launchAudioTranscriptionPanel(this.app, {
       file,
       timestamped,
-      // A file-menu action belongs to the selected audio file, not whichever
-      // note happened to be active when the menu opened.
       targetEditor: null,
       plugin: this.plugin,
       openOnComplete: true,

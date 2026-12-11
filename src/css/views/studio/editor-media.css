@@ -1,6 +1,3 @@
-/* ------------------------------------------------------------------ *
- * Inline output preview + media
- * ------------------------------------------------------------------ */
 .ss-studio-node-inline-output-preview {
   padding: var(--ss-space-2);
   margin: 0 var(--ss-space-2) var(--ss-space-2);
@@ -45,7 +42,6 @@
   height: auto;
 }
 
-/* Pending skeleton */
 .ss-studio-node-pending-preview {
   display: flex;
   flex-direction: column;
@@ -53,8 +49,6 @@
   padding: var(--ss-space-2);
 }
 
-/* The title is words ("Generating image…"), not a skeleton bar: plain muted
- * text, steady so it keeps its contrast; the lines and frame below shimmer. */
 .ss-studio-node-pending-title {
   font-size: var(--ss-text-sm);
   line-height: var(--ss-leading-tight);
@@ -78,9 +72,6 @@
   border-radius: var(--ss-radius-sm);
 }
 
-/* ------------------------------------------------------------------ *
- * Studio modals (media preview)
- * ------------------------------------------------------------------ */
 .ss-studio-media-preview-modal-video {
   max-width: 100%;
   border-radius: var(--ss-radius-sm);

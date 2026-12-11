@@ -31,7 +31,6 @@ type StudioImageEditingDependencies = {
   render: () => void;
 };
 
-/** Owns the in-place image editor and the edited picture used by clipboard actions. */
 export class StudioImageEditingController {
   private imageEditNodeId: string | null = null;
   private imageEditor: StudioImageBoardEditorHandle | null = null;
@@ -50,7 +49,6 @@ export class StudioImageEditingController {
     return project.graph.nodes.find((node) => node.id === nodeId) || null;
   }
 
-  /** The pencil on an image node toggles editing that image right where it sits. */
   toggleImageEditForNode(node: StudioNodeInstance): void {
     if (node.kind !== "studio.media_ingest" || !this.dependencies.getProjectPath()) {
       return;
@@ -64,13 +62,11 @@ export class StudioImageEditingController {
         return;
       }
       this.imageEditNodeId = node.id;
-      // Canvas drawing tools would otherwise claim the drags meant for the image.
       this.dependencies.selectNodeForEditing(node.id);
       this.dependencies.render();
     });
   }
 
-  /** Saves the flattened image and returns the card to its normal state. */
   async finishImageEdit(): Promise<void> {
     const nodeId = this.imageEditNodeId;
     if (!nodeId) {
@@ -79,7 +75,6 @@ export class StudioImageEditingController {
     if (this.imageEditor) {
       await this.imageEditor.finish();
     }
-    // Ends the edit that was finished, not one begun while it was saving.
     this.endImageEdit(nodeId);
   }
 
@@ -112,12 +107,6 @@ export class StudioImageEditingController {
     };
   }
 
-  /**
-   * The picture an image node shows, as a project asset: its edits flattened
-   * when it has any, otherwise its own image. A node that has not run is
-   * staged from its source, as it is for editing. Null when that picture
-   * cannot be produced; an edited image is never stood in for by its source.
-   */
   async ensureRenderedImageAssetForNode(node: StudioNodeInstance): Promise<StudioAssetRef | null> {
     if (node.kind !== "studio.media_ingest" || !this.dependencies.getProjectPath()) {
       return null;
@@ -157,7 +146,6 @@ export class StudioImageEditingController {
         if (!targetNode || targetNode.kind !== "studio.media_ingest") {
           return false;
         }
-        // The node keeps whatever was done to it meanwhile; the picture is recorded as being of `board`.
         writeStudioImageBoard(
           targetNode,
           studioImageBoardWithRender(readStudioImageBoard(targetNode.config), board, sourceAsset.path, renderedAsset)
@@ -172,7 +160,6 @@ export class StudioImageEditingController {
     return renderedAsset;
   }
 
-  /** WebP is a storage format, not a portable ClipboardItem image type. */
   private async clipboardPicture(asset: StudioAssetRef): Promise<{ bytes: ArrayBuffer; mimeType: string } | null> {
     const { app, containerEl } = this.dependencies;
     const file = app.vault.getAbstractFileByPath(asset.path);
@@ -211,11 +198,6 @@ export class StudioImageEditingController {
     }
   }
 
-  /**
-   * Copying one image card copies the picture as it looks, edits included.
-   * Null when the node is not a picture; resolves to null when the picture
-   * could not be read or copied, so the node itself is copied instead.
-   */
   copyNodePictureToClipboard(nodeId: string): Promise<Blob | null> | null {
     const node = this.dependencies.getProject() ? this.findNode(this.dependencies.getProject()!, nodeId) : null;
     if (!node || node.kind !== "studio.media_ingest") {

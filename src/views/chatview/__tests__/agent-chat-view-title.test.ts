@@ -80,7 +80,6 @@ describe("AgentChatView header", () => {
       headerActionsAdded: false,
       newChat,
       openHistory,
-      // Obsidian's addAction prepends each action before the ones already there.
       addAction: (icon: string, title: string, run: () => void) => {
         const element = document.createElement("button");
         actions.unshift({ icon, title, element, run });
@@ -110,7 +109,6 @@ describe("AgentChatView header", () => {
     try {
       sync();
       expect(setHostHeaderHidden).toHaveBeenLastCalledWith(false);
-      // A sidebar, phone drawer or "Show tab title bar" off.
       header.style.display = "none";
       sync();
       expect(setHostHeaderHidden).toHaveBeenLastCalledWith(true);

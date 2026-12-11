@@ -18,8 +18,6 @@ it('creates native sessions for the selected backend and retains saved-chat rout
   expect(native.agent).toBeInstanceOf(CodexChatSession);
   expect(native.agent.forkHistory()).toEqual([]);
   native.pendingForkHistory = { prefix: [{ role: 'user', content: 'Earlier context', message_id: 'earlier' }] };
-  // A shared session must not read the creating pane's pending retry. The
-  // submitting turn supplies that prefix (covered by native-chat-lifetime).
   expect(native.agent.forkHistory()).toEqual([]);
   native.chatExecutionBackend = 'systemsculpt';
   expect(prototype.createAgentSession.call(native)).toBeInstanceOf(AgentChatSession);
@@ -53,7 +51,6 @@ it('redraws the run line for the backend that each replaced session runs on', as
   }
 });
 
-/** The balance the run line shows, from each chrome render. */
 const shownCredits = (current: any) => current.workspace.setChrome.mock.calls.map(([state]: any[]) => state.credits);
 
 function creditsView() {

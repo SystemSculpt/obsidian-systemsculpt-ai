@@ -1,11 +1,3 @@
-/**
- * The part of Obsidian's WorkspaceLeaf (1.14) that opening a view depends on.
- * setViewState creates a view only when the type changes, opens it, then hands
- * it the state, and ignores a nested call while the leaf is busy; open closes
- * the previous view before opening the next. The host mock's leaf only records
- * state, so bundle tests that open views through the registered factories use
- * this instead. The leaf is attached to the document, so views see it shown.
- */
 type HostView = {
   containerEl: HTMLElement;
   getViewType(): string;
@@ -24,14 +16,12 @@ export type ObsidianLeaf = {
   open(view: HostView | null): Promise<HostView | null>;
   setViewState(viewState: { type: string; state?: Record<string, unknown> }): Promise<void>;
   getViewState(): { type: string; state: Record<string, unknown> };
-  /** Closes the view and removes the leaf, as Obsidian's detach does. */
   detach(): Promise<void>;
 };
 
 export function createObsidianLeaf(
   host: { WorkspaceLeaf: new (app: unknown) => object },
   app: unknown,
-  /** Obsidian's view registry: the creator a plugin registered for a type. */
   creatorFor: (type: string) => ((leaf: ObsidianLeaf) => HostView) | undefined,
   prepare?: (view: HostView) => void,
 ): ObsidianLeaf {

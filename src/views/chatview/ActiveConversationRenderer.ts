@@ -40,7 +40,6 @@ type ActiveConversationRendererOptions = Readonly<{
   updateDisclosureOpen: (element: HTMLElement, open: boolean) => void;
 }>;
 
-/** Owns keyed live parts, progress, and the one-way handoff of their DOM to history. */
 export class ActiveConversationRenderer {
   private readonly activeNodes = new Map<string, HTMLElement>();
   private readonly activeOverflowNodes = new Map<string, HTMLButtonElement>();
@@ -54,7 +53,6 @@ export class ActiveConversationRenderer {
   private activeCompletedFoldBody: HTMLElement | null = null;
   private activeWorkingTimer: number | null = null;
   private activeWorkingWindow: Window | null = null;
-  /** The running tool the tail would name; its own row carries the live label instead. */
   private activeTailToolKey: string | null = null;
   private activeWorkingDuration: string | null = null;
   private activeLiveStep: HTMLElement | null = null;
@@ -166,7 +164,6 @@ export class ActiveConversationRenderer {
     if (!isCurrent()) return null;
     return {
       hasActivity,
-      // Keep live ownership until the history owner has mounted the row.
       commit: () => {
         if (isCurrent() && row?.parentElement !== this.root) this.releaseAdoptedActiveTurn();
       },
@@ -252,10 +249,6 @@ export class ActiveConversationRenderer {
       .sort((left, right) =>
         left.part.order - right.part.order || left.index - right.index)
       .map(({ part }) => part)
-      // History and the live run are sibling containers. Once a part's
-      // message is rendered in the committed transcript above, its live copy
-      // would show the same content twice; only parts history cannot carry
-      // (the terminal error and its Retry affordance) may stay.
       .filter((part) =>
         part.kind === "error" || !this.options.hasHistoryMessage(part.messageId))
       .filter((part) => part.kind !== "error" || !hasCommittedFailedProjection)
@@ -344,11 +337,8 @@ export class ActiveConversationRenderer {
       });
     }
 
-    // An unchanged receipt survives reconciliation, so a focused link keeps focus.
     const receipt = presentation.busy ? null
       : body.querySelector<HTMLElement>(":scope > .systemsculpt-agent-turn-changes");
-    // Generated media shows as soon as a tool saves it, above the working status;
-    // while the turn runs, each generation holds its place as a live placeholder.
     const toolParts = orderedParts.filter((part): part is AgentToolPart => part.kind === "tool");
     const media = this.options.renderTurnMediaBlock(
       body,
@@ -357,15 +347,12 @@ export class ActiveConversationRenderer {
       presentation.busy,
     );
     if (tailStatus) {
-      // A generation's live card already shows its label and time; the tail would say it twice.
       const latest = [...presentation.visibleParts].reverse().find((part) =>
         part.kind === "tool" ? isActiveAgentToolState(part.state)
           : (part.kind === "text" || part.kind === "reasoning") && part.state === "streaming");
       const placeholders = Array.from(media?.querySelectorAll<HTMLElement>("[data-pending-id][aria-busy]") ?? [])
         .map((tile) => (tile.dataset.pendingId ?? "").replace(/:[^:]*$/u, ""));
       const mediaOwnsStatus = presentation.phase === "acting" && latest?.kind === "tool" && placeholders.includes(latest.callId);
-      // A running step's own row already names it, so that row carries the live
-      // timer and the tail steps aside: one line per step (SS-131).
       const liveStep = mediaOwnsStatus ? null : this.liveStepRow(visibleLanes);
       tailStatus.hidden = mediaOwnsStatus || liveStep !== null;
       this.setLiveStep(liveStep);
@@ -374,8 +361,6 @@ export class ActiveConversationRenderer {
     }
     const laneNodes = visibleLanes.map((lane) => lane.node);
     if (media) {
-      // While the turn runs, media sits right after whatever came before the call that makes it, so the
-      // steps that follow (even once they fold into an activity group) land below it, never above.
       const source = presentation.busy && media.dataset.firstTool !== undefined ? toolParts[Number(media.dataset.firstTool)] : undefined;
       const sourceIndex = source ? orderedParts.indexOf(source) : -1;
       const partIndex = new Map(orderedParts.map((part, index) => [part.kind === "tool" ? toolPartKey(part.callId) : part.id, index]));
@@ -388,7 +373,6 @@ export class ActiveConversationRenderer {
           anchor += 1;
         }
       }
-      // A settled turn keeps that place too: its work folds into one row and the reply follows the media.
       const fold = visibleLanes.findIndex((lane) => lane.key === "turn-fold");
       if (!presentation.busy && fold >= 0) anchor = fold + 1;
       laneNodes.splice(anchor >= 0 ? anchor : tailStatus ? laneNodes.length - 1 : laneNodes.length, 0, media);
@@ -545,8 +529,6 @@ export class ActiveConversationRenderer {
         incomingToolFingerprint,
       )
       || suppressionChanged
-      // Frozen snapshots can reuse every part object. Lifecycle changes still
-      // need to pause/resume visuals without changing the authoritative parts.
       || this.activePartProgressStates.get(node) !== progressActive
     ) {
       const committed = await this.options.renderPart(
@@ -652,7 +634,6 @@ export class ActiveConversationRenderer {
     const activity = presentation.phase === "submitting"
       ? backend === "SystemSculpt" ? "Connecting…" : `Starting ${backend}…`
       : namesLatest
-        // The row adds its own elapsed time (spec 3.3: "Editing Plan.md · 12s").
         ? latestActivity.kind === "tool" ? presentAgentTool(latestActivity).label.replace(/…$/u, "")
           : latestActivity.kind === "text" ? "Writing" : "Thinking"
         : presentation.activityStatus;
@@ -688,8 +669,6 @@ export class ActiveConversationRenderer {
       icon.dataset.iconState = iconName;
     }
     icon?.classList.toggle("is-animated", timed);
-    // Error cards announce failures; all polite events use the workspace announcer.
-    // A failure without an error card still needs one alert (spec 6.3).
     const unannouncedFailure = presentation.phase === "failed"
       && !presentation.visibleParts.some((part) => part.kind === "error");
     if (unannouncedFailure) {
@@ -744,12 +723,10 @@ export class ActiveConversationRenderer {
     return rebasedElapsedMs;
   }
 
-  /** The running tool's row when the tail would only repeat it; never a row folded out of sight. */
   private liveStepRow(lanes: readonly Readonly<{ key: string; node: HTMLElement }>[]): HTMLElement | null {
     const node = this.activeTailToolKey ? this.activeNodes.get(this.activeTailToolKey) : undefined;
     const shell = node?.querySelector<HTMLElement>(":scope > .systemsculpt-agent-tool");
     if (!node || !shell || shell.hidden) return null;
-    // A lane itself, or shown inside an open activity group (the newest step of a group lives in its body).
     return lanes.some((lane) => lane.node === node || (lane.node === node.parentElement && !lane.node.hidden)) ? node : null;
   }
 
@@ -763,7 +740,6 @@ export class ActiveConversationRenderer {
     this.paintLiveStep();
   }
 
-  /** "Reading 2 notes · 4s" on the step's own row, ticking with the turn timer. */
   private paintLiveStep(): void {
     const row = this.activeLiveStep;
     if (!row) return;
@@ -822,9 +798,6 @@ export class ActiveConversationRenderer {
       for (const historical of row.querySelectorAll<HTMLElement>(
         ".systemsculpt-agent-part[data-part-key]",
       )) {
-        // The selector above guarantees the attribute exists. An empty value
-        // cannot match a canonical active-node key, so the map lookup already
-        // provides the same safe miss without a second lifecycle branch.
         const active = this.activeNodes.get(historical.dataset.partKey!);
         if (!active || active === historical) continue;
 

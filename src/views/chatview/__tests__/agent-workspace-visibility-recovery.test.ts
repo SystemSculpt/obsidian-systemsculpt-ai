@@ -193,8 +193,6 @@ describe("chat visibility recovery", () => {
     mount();
     const frame = document.body.createEl("iframe");
     const nextWindow = frame.contentWindow! as Window & typeof globalThis;
-    // Obsidian installs its DOM extensions in every pop-out; jsdom only patches
-    // the main realm in setup.ts. Copy those extensions, not browser methods.
     for (const type of ["Node", "HTMLElement", "DocumentFragment"] as const) {
       const target = nextWindow[type].prototype;
       for (const [name, descriptor] of Object.entries(Object.getOwnPropertyDescriptors(window[type].prototype))) {

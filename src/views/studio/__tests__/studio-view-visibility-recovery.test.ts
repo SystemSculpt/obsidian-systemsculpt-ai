@@ -88,7 +88,6 @@ describe("Studio visibility recovery", () => {
       rejectLoad(new Error("Temporary history failure"));
       await flush();
       expect(notice).toHaveBeenCalledWith("Notice: Temporary history failure");
-      // Another visible board recovers shared history while this board sleeps.
       f.runs.load.mockResolvedValue(undefined);
       f.records.push({ id: "recovered", projectId: "p", nodeId: "worker", title: "Recovered history", status: "completed", currentActivity: "Recovered result", messages: [], createdAt: AT, updatedAt: AT });
       await f.runs.load(); f.nativeChange();

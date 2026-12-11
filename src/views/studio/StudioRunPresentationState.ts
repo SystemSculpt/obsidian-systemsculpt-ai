@@ -8,7 +8,6 @@ type InternalNodeRunState = {
   message: string;
   updatedAt: string | null;
   outputs: StudioNodeOutputMap | null;
-  /** 0..1 while the node reports determinate progress. */
   progress: number | null;
   completeCounted: boolean;
 };
@@ -18,7 +17,6 @@ export type StudioNodeRunDisplayState = {
   message: string;
   updatedAt: string | null;
   outputs: StudioNodeOutputMap | null;
-  /** 0..1 while the node reports determinate progress; absent or null otherwise. */
   progress?: number | null;
 };
 

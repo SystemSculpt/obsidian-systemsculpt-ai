@@ -19,15 +19,10 @@ jest.mock("../../schema", () => {
 let now = Date.UTC(2026, 8, 25, 9);
 const tick = (ms = 1000) => { now += ms; };
 
-/**
- * One device's vault. Writes carry the device's time as their modification
- * time; `restart` gives a fresh adapter object, as a plugin reload does.
- */
 function vault(device = "aaaaaaaaaaaa") {
   const files = new Map<string, string>();
   const mtimes = new Map<string, number>();
   const dirs = new Set<string>();
-  /** Paths whose writes fail, as a blocked or read-only folder does. */
   const blocked = new Set<string>();
   let beforeProcess: (() => void) | undefined;
   const put = (path: string, data: string) => { files.set(path, data); mtimes.set(path, now); };
@@ -49,7 +44,6 @@ function vault(device = "aaaaaaaaaaaa") {
     stat: async (path: string) => files.has(path) ? { type: "file", ctime: 0, mtime: mtimes.get(path)!, size: files.get(path)!.length } : null,
   });
   const copies: StudioLegacyOriginalCopy[] = [];
-  /** Merge notices, as the user sees them. */
   const notices: string[] = [];
   const open = () => new StudioProjectStore({ vault: { adapter: adapter(), getFiles: () => [...files.keys()].map(path => ({ path })) } } as never, {
     deviceId: device, now: () => now, onLegacyOriginalCopied: copy => copies.push(copy), onMergeNotice: (_path, message) => notices.push(message),
@@ -61,7 +55,6 @@ type Vault = ReturnType<typeof vault>;
 const path = "Studio/Weekly.systemsculpt";
 const node = (id: string, value: string, x = 0) => ({ id, kind: "studio.text", version: "1.0.0", title: id, position: { x, y: 0 }, config: { value } });
 
-/** Synchronization delivers another device's project file with its modification time. */
 function deliver(from: Vault, to: Vault, bytes = from.files.get(path)!) {
   to.files.set(path, bytes);
   to.mtimes.set(path, from.mtimes.get(path)!);
@@ -72,7 +65,6 @@ async function project(store: StudioProjectStore, nodes: ReturnType<typeof node>
   return (await store.saveProject(path, { ...created.project, graph: { ...created.project.graph, nodes } })).project;
 }
 
-/** A user edit on one device: load, change, save against what was loaded. */
 async function edit(on: Vault, change: (draft: StudioProjectV1) => void): Promise<StudioProjectV1> {
   const opened = await on.store.loadProject(path);
   const draft = cloneStudioProjectSnapshot(opened);
@@ -80,7 +72,6 @@ async function edit(on: Vault, change: (draft: StudioProjectV1) => void): Promis
   return (await on.store.saveProject(path, draft, { baseProject: opened })).project;
 }
 
-/** What StudioService does for a watcher event: import the current file. */
 const receive = (on: Vault) => on.store.refreshDocument(path);
 
 function session(store: StudioProjectStore, opened: StudioProjectV1): StudioProjectSession {
@@ -90,7 +81,6 @@ function session(store: StudioProjectStore, opened: StudioProjectV1): StudioProj
   });
 }
 
-/** A file written on this device outside Studio's merge, then the open session's reconciliation. */
 async function arrive(on: Vault, live: StudioProjectSession, external: StudioProjectV1) {
   on.files.set(path, serializeStudioProject(external));
   on.mtimes.set(path, now);
@@ -98,7 +88,6 @@ async function arrive(on: Vault, live: StudioProjectSession, external: StudioPro
   await live.reconcileExternalProject(result.project, serializeStudioProject(result.project));
 }
 
-/** Edit the file's JSON as a text editor or an agent's file tools would. */
 function rewriteFile(on: Vault, change: (file: { canvas: { nodes: Array<{ id: string; config?: { value?: string } }> }; merge?: unknown }) => void) {
   const file = JSON.parse(on.files.get(path)!);
   change(file);
@@ -110,7 +99,6 @@ const find = (value: StudioProjectV1, id: string) => value.graph.nodes.find(item
 const values = (value: StudioProjectV1) => Object.fromEntries(value.graph.nodes.map(item => [item.id, item.config.value]));
 const block = (on: Vault) => readStudioMergeBlock(JSON.parse(on.files.get(path)!).merge)!;
 
-/** Device A creates the project with cards a and b, and device B opens A's file. */
 async function pair() {
   const a = vault("aaaaaaaaaaaa"), b = vault("bbbbbbbbbbbb");
   await project(a.store, [node("a", "Alpha"), node("b", "Beta")]);
@@ -170,14 +158,12 @@ describe("edits made on this device outside Studio's merge", () => {
     await project(device.store, [node("a", "Alpha"), node("b", "Beta")]);
     const published = block(device);
     tick();
-    // The agent's file tools keep the merge record and change the canvas.
     rewriteFile(device, file => {
       file.canvas.nodes = file.canvas.nodes.filter(item => item.id !== "b");
       file.canvas.nodes[0].config = { value: "Alpha, by the agent" };
     });
     const agentFile = device.files.get(path)!;
     expect(values((await receive(device)).project)).toEqual({ a: "Alpha, by the agent" });
-    // The file is not rewritten under the editor that wrote it.
     expect(device.files.get(path)).toBe(agentFile);
     expect(device.notices).toEqual([]);
 
@@ -203,7 +189,6 @@ describe("edits made on this device outside Studio's merge", () => {
 
   it("gives another device an edit made outside Studio's merge as that device's own edit", async () => {
     const { a, b } = await pair();
-    // An agent edits A's published file; B has accepted that same publication.
     rewriteFile(a, file => { file.canvas.nodes[1].config = { value: "Beta, by the agent" }; });
     tick();
     deliver(a, b);
@@ -290,7 +275,6 @@ describe("copies from another device", () => {
     await restarted.store.loadProject(path);
     deliver(b, restarted, staleCopy);
     expect(values((await receive(restarted)).project)).toEqual({ a: "Alpha", b: "Beta" });
-    // The merged publication reaches the other device and settles without a write loop.
     deliver(a, b);
     await receive(b);
     expect(b.files.get(path)).toBe(a.files.get(path));
@@ -318,7 +302,6 @@ describe("copies from another device", () => {
     const before = a.files.get(path)!;
     live.markAcceptedProjectText(before);
     tick();
-    // Same canvas, new publication: the session must still evaluate its merge information.
     await edit(b, () => {});
     deliver(b, a);
     expect(live.resolveProjectFileTextUpdate(a.files.get(path)!).decision).toEqual({ kind: "evaluate" });
@@ -346,17 +329,14 @@ describe("copies from another device", () => {
   it.each([["before", false], ["after", true]])("keep this device's newer edits and cards from an offline device and apply that device's edit (its edit %s this device's)", async (_order, otherEditsLast) => {
     const { a, b } = await pair();
     const onB = async () => { await edit(b, draft => { find(draft, "b")!.config.value = "Beta from B"; }); tick(); };
-    // B is offline while both devices edit.
     if (!otherEditsLast) await onB();
     await edit(a, draft => { find(draft, "a")!.config.value = "Alpha from A"; draft.graph.nodes.push(node("c", "Created on A")); });
     tick();
     if (otherEditsLast) await onB();
-    // B reconnects: its copy arrives.
     deliver(b, a);
     expect(values((await receive(a)).project)).toEqual({ a: "Alpha from A", b: "Beta from B", c: "Created on A" });
     expect(a.notices).toEqual([]);
 
-    // The merge is published, so B receives A's edits, and both files converge.
     tick();
     deliver(a, b);
     expect(values((await receive(b)).project)).toEqual({ a: "Alpha from A", b: "Beta from B", c: "Created on A" });
@@ -382,7 +362,6 @@ describe("copies from another device", () => {
     expect(find(merged, "a")!.position.x).toBe(200);
     expect(find(merged, "b")!.config.value).toBe("Please review: Beta. Include risks.");
 
-    // A newer change on this device wins over an older one from the other device.
     tick();
     await edit(b, draft => { find(draft, "a")!.position.x = 300; });
     tick();
@@ -411,15 +390,12 @@ describe("copies from another device", () => {
     const { a, b } = await pair();
     await edit(a, draft => { find(draft, "a")!.config.value = "one two three four"; });
     tick();
-    // B, offline, changes the original text.
     await edit(b, draft => { find(draft, "a")!.config.value = "one 2 three"; });
     tick();
-    // A restarts, so its next change starts from "one two three four".
     const restarted = { ...a, store: a.restart() };
     await edit(restarted, draft => { find(draft, "a")!.config.value = "zero one two three four"; });
     tick();
     deliver(b, restarted);
-    // Diff3 against "one two three four" would read B's text as removing " four". The newer change wins instead.
     expect(values((await receive(restarted)).project).a).toBe("zero one two three four");
   });
 
@@ -476,7 +452,6 @@ describe("copies from another device", () => {
     deliver(b, a);
     expect(read((await receive(a)).project)).toBe(expected);
     const published = JSON.parse(a.files.get(path)!).merge;
-    // Valid published entries must survive the actual file parser unchanged.
     expect(readStudioMergeBlock(published)!.stamps).toEqual(published.stamps);
     const reopened = { ...a, store: a.restart() };
     await reopened.store.loadProject(path);
@@ -525,7 +500,6 @@ describe("copies from another device", () => {
     expect(a.notices).toEqual(["Studio left out 1 deleted item that an older copy of this file still contained. Use Undo to bring back a deletion."]);
     expect(live.getProject().graph.nodes.map(item => item.id)).toEqual(["a"]);
 
-    // Undo is Studio's own restore: the card returns and its tombstone is cleared.
     tick();
     const restored = cloneStudioProjectSnapshot(live.getProject());
     restored.graph.nodes.push(node("b", "Beta"));
@@ -543,7 +517,6 @@ describe("copies from another device", () => {
     tick(10_000);
     await edit(a, draft => { draft.graph.nodes.push(node("b", "Beta")); });
     tick(30_000);
-    // B processes the deletion only after the Undo; its tombstone keeps the deletion's own time.
     deliver(a, b, deletion);
     expect(Object.keys(values((await receive(b)).project))).toEqual(["a"]);
     tick();
@@ -555,15 +528,12 @@ describe("copies from another device", () => {
     const { a, b } = await pair();
     await edit(a, draft => { draft.graph.nodes.push(node("c", "Created on A")); });
     tick();
-    // B, not synced yet, edits and publishes a copy without the card.
     await edit(b, draft => { find(draft, "b")!.config.value = "Beta from B"; });
     const olderCopy = b.files.get(path)!;
     tick();
-    // B then receives A's file and learns of the card.
     deliver(a, b);
     await receive(b);
     tick();
-    // A receives B's older copy.
     deliver(b, a, olderCopy);
     expect(values((await receive(a)).project)).toEqual({ a: "Alpha", b: "Beta from B", c: "Created on A" });
     expect(block(a).deleted).toEqual({});
@@ -594,7 +564,6 @@ describe("hybrid clock and merge records", () => {
     clock.observe(studioStamp(5000, 3, "bbbbbbbbbbbb"));
     time = 2000;
     expect(clock.now() > studioStamp(5000, 3, "bbbbbbbbbbbb")).toBe(true);
-    // A stamp from a clock far in the future is not followed.
     clock.observe(studioStamp(time + 2 * 24 * 60 * 60 * 1000));
     expect(clock.now() < studioStamp(time + 24 * 60 * 60 * 1000)).toBe(true);
   });
@@ -630,7 +599,6 @@ describe("6.10 files with embedded merge state", () => {
     const { files, store, copies, restart } = vault();
     files.set(path, fixture);
     const opened = await store.loadProject(path);
-    // Loading alone never rewrites the file.
     expect(files.get(path)).toBe(fixture);
     expect(opened.graph.nodes.map(item => item.id)).toEqual(["brief", "summary"]);
 
@@ -646,7 +614,6 @@ describe("6.10 files with embedded merge state", () => {
     expect(copies[0].copyPath).toMatch(/\.systemsculpt-assets\/legacy\/.+-document-state-original\.json$/);
     expect(files.get(copies[0].copyPath)).toBe(fixture);
 
-    // A 6.10 device writing its format again is read the same way, without another backup.
     files.set(path, fixture.replace("Review on Fridays", "Review on Mondays"));
     const again = restart();
     const reopened = await again.loadProject(path);
@@ -666,7 +633,6 @@ describe("text merge", () => {
     expect(mergeStudioText("one two three", "one 2 three", "one two 3")).toBe("one 2 3");
     expect(mergeStudioText("one two", "one 2", "one two!")).toBeNull();
     expect(mergeStudioText("one two", "one 2", "one TWO")).toBeNull();
-    // Never splits a surrogate pair.
     expect(mergeStudioText("a😀b", "a😁b", "a😀b!")).toBe("a😁b!");
   });
 });
@@ -696,7 +662,6 @@ describe("accepted document admission", () => {
     seed.graph.edges = [{id: "legacy-edge", fromNodeId: "a", fromPortId: "text", toNodeId: "b", toPortId: "text"}];
     seed.graph.layout = {mode: "manual", direction: "right", columnGap: 120};
     const readable = JSON.parse(serializeStudioProject(seed));
-    // Both explicit layout hints and an omitted layout have the same accepted form.
     delete readable.canvas.layout;
     delete readable.canvas.nodes[0].title;
     readable.canvas.edges = ["a -> b"];

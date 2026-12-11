@@ -194,7 +194,6 @@ describe("extractCanvasText", () => {
     });
 
     it("sets exhausted when remaining space equals separator length", () => {
-      // First entry is "abc" (3 chars), with maxChars 4, remaining is 1 which equals sep.length ("\n")
       const canvas = JSON.stringify({
         nodes: [{ text: "abc" }, { text: "def" }],
       });
@@ -203,7 +202,6 @@ describe("extractCanvasText", () => {
     });
 
     it("sets exhausted when remaining space is less than separator", () => {
-      // First entry is "abcd" (4 chars), with maxChars 4, remaining is 0
       const canvas = JSON.stringify({
         nodes: [{ text: "abcd" }, { text: "more" }],
       });
@@ -212,8 +210,6 @@ describe("extractCanvasText", () => {
     });
 
     it("slices content when it partially fits", () => {
-      // First is "Hi" (2 chars), remaining is 8, second "World!" (6 chars) + sep (1) = 7, fits
-      // Then third needs to be sliced
       const canvas = JSON.stringify({
         nodes: [{ text: "Hi" }, { text: "World!" }, { text: "Extra content" }],
       });
@@ -222,12 +218,9 @@ describe("extractCanvasText", () => {
     });
 
     it("handles slice resulting in empty trimmed string", () => {
-      // When slice results in only whitespace after trim, set exhausted
       const canvas = JSON.stringify({
-        nodes: [{ text: "Hello" }, { text: "   x" }], // After Hello (5) + \n (1), remaining is very small
+        nodes: [{ text: "Hello" }, { text: "   x" }],
       });
-      // maxChars 7 means after "Hello\n" (6 chars), only 1 char remaining
-      // Trying to add "   x" - sliceLen would be 1, sliced would be " ", trimmed is ""
       const result = extractCanvasText(canvas, { maxChars: 7 });
       expect(result.length).toBeLessThanOrEqual(7);
     });

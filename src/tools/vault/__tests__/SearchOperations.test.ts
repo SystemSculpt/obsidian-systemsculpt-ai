@@ -22,7 +22,6 @@ jest.mock("../utils", () => {
   };
 });
 
-// Mock searchScoring module
 jest.mock("../../../services/search/searchScoring", () => ({
   extractSearchTerms: jest.fn((query: string) => query.split(/\s+/).filter(Boolean)),
   calculateScore: jest.fn((path: string, _content: string, options: any) => ({
@@ -47,12 +46,10 @@ jest.mock("../../../services/search/searchScoring", () => ({
   })),
 }));
 
-// Mock tokenCounting
 jest.mock("../../../utils/tokenCounting", () => ({
   estimateTextTokens: jest.fn((text: string) => Math.ceil(text.length / 4)),
 }));
 
-// Search tools return untyped tool output; read it the way a tool caller does.
 function field(value: unknown, key: string): unknown {
   if (typeof value !== "object" || value === null) {
     throw new Error(`Expected an object with "${key}".`);
@@ -82,14 +79,12 @@ describe("SearchOperations", () => {
   beforeEach(() => {
     jest.clearAllMocks();
 
-    // Create mock files
     mockFiles = [
       new TFile({ path: "notes/test.md" }),
       new TFile({ path: "projects/code.md" }),
       new TFile({ path: "archive/old.md" }),
     ];
 
-    // Set up stats for files
     mockFiles.forEach((file, i) => {
       (file.stat as any) = {
         ctime: Date.now() - i * 86400000,
@@ -98,7 +93,6 @@ describe("SearchOperations", () => {
       };
     });
 
-    // Create mock folders
     mockFolders = [];
     const rootFolder = new TFolder({ path: "/" });
     const notesFolder = new TFolder({ path: "notes" });
@@ -131,7 +125,6 @@ describe("SearchOperations", () => {
     plugin.getSearchEngine = () => {
       if (!engine) {
         engine = new SystemSculptSearchEngine(app, plugin);
-        // Candidate/index integration has its own public-boundary suite.
         jest.spyOn(engine, "getContentCandidates").mockResolvedValue(null);
       }
       return engine;
@@ -235,7 +228,6 @@ describe("SearchOperations", () => {
 
       const result = await searchOps.findFiles({ patterns: ["conversation"] });
 
-      // The chat file should be excluded by shouldExcludeFromSearch
       expect(result).toBeDefined();
     });
 
@@ -571,7 +563,6 @@ Body content here`;
 
       const result = await searchOps.grepVault({ patterns: ["test"] });
 
-      // Should find notes/test.md by path match
       expect(result).toBeDefined();
     });
 
@@ -707,7 +698,6 @@ Body content here`;
       const result = await searchOps.grepVault({ patterns: ["test"] });
 
       expect(field(result, "page")).toBeDefined();
-      // First page may have next_cursor if there are more results
     });
 
     it("rejects malformed or mismatched cursors", async () => {
@@ -738,7 +728,6 @@ Body content here`;
 
       const result = await searchOps.grepVault({ patterns: ["test"] });
 
-      // Should not throw, just skip problematic files
       expect(result).toBeDefined();
     });
 
@@ -764,7 +753,6 @@ Body content here`;
     });
 
     it("tracks performance metrics", async () => {
-      // Simulate many files to trigger performance tracking
       const manyFiles = Array.from({ length: 50 }, (_, i) => {
         const file = new TFile({ path: `file${i}.md` });
         (file.stat as any) = { ctime: Date.now(), mtime: Date.now(), size: 100 };
@@ -813,7 +801,6 @@ Body content here`;
     });
 
     it("respects MAX_MATCHES_PER_FILE limit", async () => {
-      // Create content with many matches
       const manyMatches = "test ".repeat(100);
       (app.vault.cachedRead as jest.Mock).mockResolvedValue(manyMatches);
 
@@ -829,8 +816,6 @@ Body content here`;
         (file.stat as any) = { ctime: mtime, mtime, size };
         return file;
       };
-      // Sixty small notes that all mention the term: enough to fill the
-      // 25-file result budget many times over before a larger note is read.
       const smallNotes = (mtime: number) => Array.from({ length: 60 }, (_, index) =>
         note(`Daily/2026-${String(index).padStart(3, "0")}.md`, 120, mtime));
       const readPaths = () => (app.vault.cachedRead as jest.Mock).mock.calls.map(([file]) => file.path);
@@ -920,7 +905,6 @@ Body content here`;
           (globalThis as any).RegExp = NativeRegExp;
         }
 
-        // Two patterns, each with one path matcher and one scanner.
         expect(constructed).toBe(4);
       });
     });
@@ -1052,7 +1036,6 @@ Body content here`;
         expect(second.metaInfo).toEqual(expect.arrayContaining([
           expect.objectContaining({ file: "_new_search", notice: expect.stringContaining("new search") }),
         ]));
-        // The next page continues the new scan without another read.
         (app.vault.cachedRead as jest.Mock).mockClear();
         const third = await page(second.page.next_cursor);
         expect(app.vault.cachedRead).not.toHaveBeenCalled();

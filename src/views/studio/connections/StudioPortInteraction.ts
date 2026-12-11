@@ -81,7 +81,6 @@ export class StudioPortInteraction {
     private readonly callbacks: PortInteractionCallbacks
   ) {}
 
-  /** The scrolling graph viewport: an armed connection lives and ends inside it. */
   registerViewport(viewport: HTMLElement): void {
     this.viewportEl = viewport;
   }
@@ -243,9 +242,6 @@ export class StudioPortInteraction {
       const finished = this.drag;
       const snap = this.store.getDragState()?.snapTarget || null;
       const shouldAutoCreate = this.autoCreateHintVisible;
-      // Only suppress the synthetic click that follows a REAL drag-release. A
-      // plain click (never activated) must fall through to beginConnection so
-      // click-to-connect can arm.
       if (finished.active) {
         this.suppressedOutputClickKey = finished.sourceKey;
       }
@@ -254,16 +250,11 @@ export class StudioPortInteraction {
       this.autoCreateHintVisible = false;
       this.callbacks.onAutoCreateHint(false, null, 0, 0);
 
-      // A plain click (no drag past the activation threshold) commits nothing.
       if (!finished.active) {
         this.clearDragState();
         return;
       }
 
-      // A real drag landed on a snap target: commit BEFORE clearing this.drag,
-      // because commitConnectionFromSnap reads the source via
-      // getPendingConnectionSourceKey() -> this.drag.sourceKey. The commit path
-      // calls cancel() internally, which clears this.drag for us.
       if (snap) {
         this.callbacks.onConnectionCommit(snap);
         if (this.drag === finished) {
@@ -272,10 +263,6 @@ export class StudioPortInteraction {
         return;
       }
 
-      // Released anywhere over another node's card: connect to that node's
-      // first compatible input. Dropping ON a shape or card is the whole
-      // gesture for diagram arrows, and it makes port drags forgiving —
-      // the pin-radius snap above stays the precise path.
       const cardDrop = this.resolveCardDropTarget(event, finished);
       if (cardDrop) {
         this.callbacks.onConnectionCommit(cardDrop);
@@ -285,7 +272,6 @@ export class StudioPortInteraction {
         return;
       }
 
-      // Released over empty space with the auto-create hint showing.
       if (shouldAutoCreate) {
         const handled = this.callbacks.onAutoCreateRelease({
           fromNodeId: finished.fromNodeId,
@@ -394,11 +380,6 @@ export class StudioPortInteraction {
     }
   }
 
-  /**
-   * Resolves the node card under the release point into a connectable input.
-   * Self-drops and nodes with no compatible input return null so the caller
-   * falls through to its auto-create/cancel paths.
-   */
   private resolveCardDropTarget(event: PointerEvent, drag: InternalDrag): PortAnchor | null {
     const ownerDocument = this.canvasEl?.ownerDocument;
     if (!ownerDocument || typeof ownerDocument.elementFromPoint !== "function") {
@@ -435,7 +416,6 @@ export class StudioPortInteraction {
     const retiredNodeIds = new Set(this.host.getCurrentProject()?.graph.nodes
       .filter(node => isStudioRetiredNodeKind(node.kind)).map(node => node.id));
     for (const port of this.ports.values()) {
-      // Saved anchors still render their edges, but cannot attract a new drag.
       if (port.direction !== "in" || port.element.matches(":disabled") || retiredNodeIds.has(port.nodeId)) continue;
       const portType = this.host.getPortType(port.nodeId, "in", port.portId) || "";
       const ok = sourceType && portType && this.host.portTypeCompatible(sourceType, portType);
@@ -510,12 +490,10 @@ export class StudioPortInteraction {
   arm(fromNodeId: string, fromPortId: string): void {
     if (this.host.isBusy()) return;
     const key = portKey(fromNodeId, "out", fromPortId);
-    // Clicking the already-armed output again cancels (toggle off).
     if (this.armed?.sourceKey === key) {
       this.cancel();
       return;
     }
-    // Re-arming (or arming over a stale drag) starts clean.
     this.cancel();
 
     const { sourceType, candidates, compatible, incompatible } =
@@ -534,8 +512,6 @@ export class StudioPortInteraction {
       lastClientX: start.x,
       lastClientY: start.y,
     };
-    // The preview follows the cursor only over the graph, so a move anywhere
-    // else in Obsidian costs nothing; leaving the graph ends the connection.
     const surface = this.viewportEl ?? this.canvasEl;
     if (!surface) {
       this.cancel();
@@ -553,7 +529,6 @@ export class StudioPortInteraction {
       if (!this.armed) return;
       this.armed.lastClientX = event.clientX;
       this.armed.lastClientY = event.clientY;
-      // However many moves a frame brings, the snapshot is measured once.
       moveFrame ??= requestStudioAnimationFrame(surface, flushArmedMove);
     };
     const onArmedKey = (event: KeyboardEvent) => {
@@ -565,8 +540,6 @@ export class StudioPortInteraction {
     const onPressOutside = (event: PointerEvent) => {
       const target = event.target as Element | null;
       if (target && surface.contains(target)) return;
-      // This graph's zoom and fit controls float over its viewport, so zooming
-      // to find the target keeps the connection.
       const controls = target?.closest?.(".ss-studio-graph-workspace-controls");
       if (controls && controls.parentElement === surface.parentElement) return;
       this.cancel();

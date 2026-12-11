@@ -11,7 +11,6 @@ function isRecord(value: unknown): value is UnknownRecord {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** Extract authored canvas content without indexing the saved document's machinery. */
 export function extractStudioText(raw: string, options: { maxChars: number }): string {
   const maxChars = Math.floor(options.maxChars);
   if (typeof raw !== "string" || !raw || !Number.isFinite(maxChars) || maxChars <= 0) return "";
@@ -50,8 +49,6 @@ export function extractStudioText(raw: string, options: { maxChars: number }): s
     } else if (isRecord(value)) {
       for (const key in value) {
         if (exhausted()) break;
-        // Config is extensible, but internal presentation state and persisted
-        // execution records must not make unrelated searches match a project.
         if (key.startsWith("__studio_") || CONFIG_METADATA_KEYS.has(key)) {
           visited += 1;
           continue;
@@ -70,8 +67,6 @@ export function extractStudioText(raw: string, options: { maxChars: number }): s
   };
 
   append(document.name);
-  // These are the authored fields of the v1 model and v2 serializer. Do not
-  // fall back to walking the document: edges, IDs, policies and runs are noise.
   const canvas = document.schema === "studio.project.v2" ? document.canvas : document.graph;
   const diagram = document.schema === "studio.project.v2" ? document.canvas : document.diagram;
   if (isRecord(canvas)) {

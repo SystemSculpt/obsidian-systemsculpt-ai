@@ -91,7 +91,6 @@ function createHarness(options?: {
   let projectPath: string | null = project ? "Studio/Clipboard.systemsculpt" : null;
   let id = 0;
   const copyText = jest.fn(async () => true);
-  // A fake picture file carries its pixels as plain numbers.
   const pixelsOf = (image: Blob): number[] => (image as unknown as { looksLike?: number[] }).looksLike ?? [];
   const isSameImage = jest.fn(async (first: Blob, second: Blob) => isSameClipboardPixels(pixelsOf(first), pixelsOf(second)));
   let boundViewport: HTMLElement | null = null;
@@ -108,7 +107,6 @@ function createHarness(options?: {
     removeDiagramSelection: jest.fn(() => true),
     selectPastedShapes: jest.fn(),
     getGraphZoom: jest.fn(() => 1),
-    // Mirror the engine: world = scroll-box px / zoom (origin 0 here, zoom 1).
     graphPointFromClient: jest.fn((clientX: number, clientY: number) => {
       if (!boundViewport) return null;
       const rect = boundViewport.getBoundingClientRect();
@@ -329,7 +327,6 @@ describe("StudioClipboardAndDropController", () => {
     const settle = async (): Promise<void> => {
       for (let turn = 0; turn < 5; turn += 1) await Promise.resolve();
     };
-    // Pastes reach the controller through the window it is bound to.
     const pictureHarness = (options: Parameters<typeof createHarness>[0], ownerWindow: Window = window): Harness => {
       const harness = createHarness(options);
       harness.controller.bindOwnerWindow(ownerWindow);
@@ -400,7 +397,6 @@ describe("StudioClipboardAndDropController", () => {
       harness.controller.copySelectedGraphNodes();
       await settle();
 
-      // The clipboard re-encodes: the pasted file is the same picture, a shade off.
       await harness.controller.handlePaste(clipboardEvent({ files: [looksLike(12, 19, 31, 255)] }));
 
       const nodes = harness.getProject()?.graph.nodes ?? [];
@@ -489,7 +485,6 @@ describe("StudioClipboardAndDropController", () => {
       harness.controller.copySelectedGraphNodes();
       await settle();
 
-      // The same picture arriving now is just a picture: the copied node is the text one.
       await harness.controller.handlePaste(clipboardEvent({ files: [looksLike(10, 20, 30, 255)] }));
 
       expect(harness.host.storeAsset).toHaveBeenCalledTimes(1);
@@ -558,7 +553,6 @@ describe("StudioClipboardAndDropController", () => {
 
     const pastedShapes = harness.getProject()?.diagram?.shapes.slice(2) ?? [];
     expect(pastedShapes.map((shape) => shape.shape)).toEqual(["rectangle", "ellipse"]);
-    // The node was the top-left of the copied set, so it anchors the paste.
     expect(pastedShapes.map((shape) => shape.position)).toEqual([
       { x: 180, y: 240 },
       { x: 480, y: 240 },
@@ -571,7 +565,6 @@ describe("StudioClipboardAndDropController", () => {
     expect(harness.host.selectPastedShapes).toHaveBeenCalledWith(
       pastedShapes.map((shape) => shape.id),
     );
-    // The pasted items appear selected on the canvas; no notice.
     expect(noticeMessages()).toEqual([]);
   });
 
@@ -633,7 +626,6 @@ describe("StudioClipboardAndDropController", () => {
 
     harness.host.removeNodes.mockReturnValue(true);
     expect(harness.controller.cutSelectedGraphNodes()).toBe(true);
-    // A cut that worked is visible: the nodes are gone.
     expect(noticeMessages()).toHaveLength(1);
   });
 
@@ -822,7 +814,6 @@ describe("telling a pasted picture from the one that was copied", () => {
     expect(isSameClipboardPixels(copied, [10, 20, 60, 255, 200, 100, 0, 128])).toBe(false);
     expect(isSameClipboardPixels(copied, [10, 20, 30, 215, 200, 100, 0, 128])).toBe(false);
     expect(isSameClipboardPixels(copied, [10, 20, 30, 255])).toBe(false);
-    // Colour under no alpha is not part of the picture.
     expect(isSameClipboardPixels([255, 0, 0, 0], [0, 0, 255, 0])).toBe(true);
   });
 
@@ -835,7 +826,6 @@ describe("telling a pasted picture from the one that was copied", () => {
       close: jest.fn(),
     });
     const file = (decoded: FakeBitmap | null): Blob => ({ decoded }) as unknown as Blob;
-    // The window of the paste: pictures are decoded, drawn and paced there.
     const ownerWindow = {
       createImageBitmap: async (source: Blob) => {
         const decoded = (source as unknown as { decoded: FakeBitmap | null }).decoded;
@@ -848,7 +838,6 @@ describe("telling a pasted picture from the one that was copied", () => {
 
     beforeEach(() => {
       (yieldToEventLoop as jest.Mock).mockClear();
-      // A canvas that hands back the rows it was asked to draw.
       getContext = jest.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(() => {
         let drawn: Uint8ClampedArray = new Uint8ClampedArray(0);
         return {
@@ -876,7 +865,6 @@ describe("telling a pasted picture from the one that was copied", () => {
     });
 
     it("lets the canvas breathe between the bands of a large picture, and only then", async () => {
-      // Two bands: one pause between them, on the timer of the paste's own window.
       await isSameClipboardImage(file(bitmap(4096, 300)), file(bitmap(4096, 300)), ownerWindow);
       expect(yieldToEventLoop).toHaveBeenCalledTimes(1);
       expect(yieldToEventLoop).toHaveBeenCalledWith(0, ownerWindow);

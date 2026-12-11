@@ -20,12 +20,7 @@ import {
 } from "../tools/LocalToolOutcome";
 import { HostedCreditsClient } from "./credits/HostedCreditsClient";
 
-/**
- * First-party tools often return an honest structured result instead of throwing.
- * Translate those resolved failures into the same ToolCallResult failure channel
- * used for thrown errors, while retaining the full result for agent recovery.
- * @internal Unit-tested directly.
- */
+/** @internal */
 export function normalizeLocalToolOutcome(
   data: unknown,
   canonicalName?: string,
@@ -64,12 +59,6 @@ export function normalizeLocalToolOutcome(
   };
 }
 
-/**
- * Main service facade that delegates to specialized services.
- *
- * Settings are read from `plugin.settings` where they are used: the
- * SettingsManager installs a new settings object on every save.
- */
 export class SystemSculptService {
   private static instance: SystemSculptService | null = null;
   public readonly baseUrl: string;
@@ -82,7 +71,6 @@ export class SystemSculptService {
   private constructor(plugin: SystemSculptPlugin) {
     this.plugin = plugin;
 
-    // The endpoint is injected at build time; settings never own network routing.
     this.baseUrl = SystemSculptEnvironment.resolveBaseUrl();
     this.credits = new HostedCreditsClient({
       baseUrl: this.baseUrl,
@@ -94,22 +82,15 @@ export class SystemSculptService {
     this.toolService = new FirstPartyToolService(plugin, plugin.app);
   }
 
-  /**
-   * Get the singleton instance - use this instead of creating new instances
-   */
   public static getInstance(plugin: SystemSculptPlugin): SystemSculptService {
     SystemSculptService.instance ??= new SystemSculptService(plugin);
     return SystemSculptService.instance;
   }
 
-  /**
-   * Clear singleton instance for cleanup
-   */
   public static clearInstance(): void {
     SystemSculptService.instance = null;
   }
 
-  // DELEGATE TO LICENSE SERVICE
   async validateLicenseDetailed(options?: LicenseValidationOptions): Promise<LicenseValidationResult> {
     return this.licenseService.validateLicenseDetailed(options);
   }
@@ -182,11 +163,6 @@ export class SystemSculptService {
     }
   }
 
-  /**
-   * A Stripe billing portal link for this license key's account (T-5348), so
-   * a subscriber whose renewal failed can fix their card. The URL is a
-   * credential for the customer's billing: open it, never log or store it.
-   */
   public async createBillingPortalLink(): Promise<string> {
     const licenseKey = (this.plugin.settings.licenseKey || "").trim();
     if (!licenseKey) {

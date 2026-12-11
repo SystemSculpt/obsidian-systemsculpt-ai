@@ -12,13 +12,6 @@ export type ObsidianKeymapHarness = {
 
 const MODIFIER_KEYS = new Set(["Control", "Alt", "Shift", "Meta", "OS"]);
 
-/**
- * Test double for Obsidian's Keymap. One capture-phase window listener hands
- * every key to the top scope of the window stack. The base scope is the
- * workspace scope, which delegates to the active leaf's view scope and falls
- * back to app.scope. Modals push a parentless scope on top, so the view never
- * sees their keys. Returning false prevents and stops the event.
- */
 export function installObsidianKeymap(
   app: App,
   getActiveView: () => { scope: Scope | null } | null

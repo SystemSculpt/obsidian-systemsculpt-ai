@@ -26,7 +26,7 @@ export interface ManagedDocumentStagingTestSeam {
   digest?: (bytes: ArrayBuffer) => Promise<string>;
 }
 
-/** @internal Tests match this error class. */
+/** @internal */
 export class ManagedDocumentLocalStagingError extends Error {
   constructor(
     public readonly code: "local_staging_corrupt" | "invalid_staging_request",
@@ -37,7 +37,6 @@ export class ManagedDocumentLocalStagingError extends Error {
   }
 }
 
-/** Owns the historical document staging format and recovery metadata. */
 export class ManagedDocumentLocalStaging {
   private readonly storage: ManagedLocalStaging<ManagedDocumentStagingManifest>;
   private readonly digest: (bytes: ArrayBuffer) => Promise<string>;

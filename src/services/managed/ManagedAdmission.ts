@@ -8,42 +8,26 @@ type Options = {
   transport: Pick<HostedTransportAdapter, "getCatalog" | "getAdmission"> & Partial<Pick<HostedTransportAdapter, "onAuthorizationRejected">>;
   licenseKey: () => string;
   now?: () => number;
-  /** A license check for managed work refused the current key: license_rejected, or a revoked or unknown device token. */
   onLicenseRejected?: () => void;
 };
 type Cache = { catalog: ManagedCapabilityCatalogContract; licenseKey: string; fetchedAt: number };
 type AdmissionCache = { admission: HostedLicenseAdmission; licenseKey: string; checkedAt: number };
 const CATALOG_TTL_MS = 300_000;
-/** An allowed license admission is reused this long for the same license key. */
 const ADMISSION_TTL_MS = 60_000;
 
-/** A cancelled caller must see its own abort, not a temporarily_unavailable lease. */
 function throwIfAborted(signal: AbortSignal | undefined): void {
   if (signal?.aborted) throw new DOMException("Managed admission was cancelled.", "AbortError");
 }
 
-/**
- * The one source of license admission for managed work and license
- * validation (#386). A server-allowed admission is cached for a minute per
- * license key, so a run of managed operations makes one license round trip
- * instead of one each. The cache is dropped when the key changes, when any
- * managed endpoint answers 401 or 403, and whenever a read is not allowed.
- * Concurrent reads share one request in the transport.
- */
 export class ManagedAdmission {
   private cache: Cache | null = null;
   private admissionCache: AdmissionCache | null = null;
-  /**
-   * Bumped by invalidate(). A read that started under an older generation
-   * may still resolve as allowed, but it never refills the cache.
-   */
   private admissionGeneration = 0;
 
   constructor(private readonly options: Options) {
     options.transport.onAuthorizationRejected?.(() => this.invalidate());
   }
 
-  /** Forgets the cached admission, e.g. after a 401 or 403 from a job endpoint. */
   invalidate(): void {
     this.admissionGeneration += 1;
     this.admissionCache = null;
@@ -72,11 +56,6 @@ export class ManagedAdmission {
     throw new Error("Managed capability catalog unavailable");
   }
 
-  /**
-   * The license admission for the current key. `fresh` skips the cache (an
-   * explicit license validation) but still joins a read already in flight.
-   * Rejects when the read fails or the caller aborts.
-   */
   async checkLicense(signal?: AbortSignal, options: Readonly<{ fresh?: boolean }> = {}): Promise<HostedLicenseAdmission> {
     throwIfAborted(signal);
     const licenseKey = this.options.licenseKey().trim();
@@ -96,14 +75,13 @@ export class ManagedAdmission {
       this.admissionCache = admission.outcome === "allowed"
         ? { admission, licenseKey, checkedAt: (this.options.now ?? Date.now)() }
         : null;
-      // An explicit (fresh) validation applies its own answer.
       if ((admission.outcome === "license_rejected" || admission.deviceRejection) && !options.fresh) this.reportLicenseRejected();
     }
     return admission;
   }
 
   private reportLicenseRejected(): void {
-    try { this.options.onLicenseRejected?.(); } catch { /* A listener must not change the admission. */ }
+    try { this.options.onLicenseRejected?.(); } catch { /* empty */ }
   }
 
   async acquireLease(operation: ManagedOperation, signal?: AbortSignal): Promise<ManagedLease> {

@@ -1,12 +1,4 @@
-/**
- * SystemSculpt Motion
- *
- * The canonical animation set. Component sheets reference only these
- * keyframes — no per-component @keyframes. Durations and easings come from
- * tokens.css; everything respects prefers-reduced-motion.
- */
 
-/* Entrances */
 @keyframes ss-fade-in {
   from { opacity: 0; }
   to { opacity: 1; }
@@ -72,7 +64,6 @@
   }
 }
 
-/* Continuous */
 @keyframes ss-spin {
   to { transform: rotate(360deg); }
 }
@@ -89,7 +80,6 @@
   to { transform: translateX(200%); opacity: 0; }
 }
 
-/* Feedback */
 @keyframes ss-flash {
   0% { background-color: var(--ss-accent-tint-strong); }
   100% { background-color: transparent; }

@@ -64,7 +64,6 @@ export const SUPPORTED_DRIVER_ACTIONS = {
   "diagnostics.trashAttributedExport": { detachable: false },
 };
 
-/** The script verb belongs to the CLI, not to the in-plugin action engine. */
 export const DRIVER_CLI_COMMANDS = [
   ...Object.entries(SUPPORTED_DRIVER_ACTIONS).flatMap(([action, metadata]) =>
     metadata.verb ? [{ action, verb: metadata.verb, usage: metadata.usage ?? metadata.verb }] : [],

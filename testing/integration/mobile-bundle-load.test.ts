@@ -1,11 +1,4 @@
-/**
- * @jest-environment jsdom
- *
- * Mobile artifact smoke. The source policy test proves static compatibility;
- * this test evaluates and onloads the exact production bundle with every
- * desktop Node adapter made unavailable, then opens Studio through the host
- * interface Obsidian uses on phones and tablets.
- */
+/** @jest-environment jsdom */
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import {
@@ -188,8 +181,6 @@ describe("built bundle in Obsidian Mobile", () => {
     expect(document.body.classList.contains("ss-mobile-layout")).toBe(true);
     settingsTab.hide();
 
-    // Studio's view code is evaluated only when something first opens Studio:
-    // until then the factory returns a placeholder that opens the real view.
     const studioLeaf = createObsidianLeaf(host, plugin.app, (type) => plugin._views.get(type), (view: any) => {
       view.contentEl.onWindowMigrated = () => () => {};
     });

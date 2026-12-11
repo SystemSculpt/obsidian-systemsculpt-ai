@@ -9,17 +9,12 @@ import {
   STUDIO_TEXT_NODE_WIDTH_MODE_KEY,
 } from "../../../studio/StudioNodeGeometry";
 
-/** The one geometry-patch application shared by single and group resizes. */
 export function applyStudioNodeResizePatch(
   target: StudioNodeInstance,
   patch: StudioGraphNodeResizePatch
 ): boolean {
   let mutated = false;
   if (patch.size && (patch.size.width !== undefined || patch.size.height !== undefined)) {
-    // Geometry is first-class canvas data. Height is optional: text and
-    // aspect-driven media cards persist width only. Any lingering legacy
-    // config geometry is ignored by the resolvers (size wins) and
-    // stripped by the load migration on the next open.
     const nextWidth =
       patch.size.width !== undefined
         ? Math.max(1, Math.round(patch.size.width))
@@ -35,7 +30,6 @@ export function applyStudioNodeResizePatch(
       };
       mutated = true;
     }
-    // A dragged width ends a text card's auto sizing (tldraw parity).
     if (target.kind === "studio.text" && !isStudioFillTextNode(target) && patch.size.width !== undefined && target.config[STUDIO_TEXT_NODE_WIDTH_MODE_KEY] !== "fixed") {
       target.config[STUDIO_TEXT_NODE_WIDTH_MODE_KEY] = "fixed";
       mutated = true;

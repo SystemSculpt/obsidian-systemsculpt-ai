@@ -63,7 +63,6 @@ describe("EmbeddingsManager IndexedDB connection", () => {
   });
 
   it("reports a blocked open as a lifecycle error instead of initializing forever", async () => {
-    // An older build that never closes holds a lower version open.
     const blocker = await openDatabase(10, (db) => db.createObjectStore("embeddings", { keyPath: "id" }));
     const manager = managerFor();
 
@@ -79,7 +78,6 @@ describe("EmbeddingsManager IndexedDB connection", () => {
     expect(manager.isReady()).toBe(false);
     await expect(manager.awaitReady()).rejects.toBeInstanceOf(EmbeddingsStorageBlockedError);
 
-    // Once the older connection goes away, the next caller finishes initializing.
     blocker.close();
     await new Promise((resolve) => setTimeout(resolve, 0));
     await manager.awaitReady();

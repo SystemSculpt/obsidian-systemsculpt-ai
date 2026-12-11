@@ -20,7 +20,6 @@ export function displayBackupTabContent(containerEl: HTMLElement, tabInstance: S
       toggle
         .setValue(plugin.settings.automaticBackupsEnabled)
         .onChange(async (value) => {
-          // The settings manager arms or clears the backup timer on this change.
           await plugin.getSettingsManager().updateSettings({ automaticBackupsEnabled: value });
         });
     });
@@ -80,7 +79,7 @@ ${details}`
             try {
               await plugin.app.vault.createFolder(backupDir);
             } catch {
-              // folder already exists
+              // empty
             }
             const adapter = plugin.app.vault.adapter;
             const opened = adapter instanceof FileSystemAdapter

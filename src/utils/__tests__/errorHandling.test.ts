@@ -1,7 +1,6 @@
 /**
  * @jest-environment node
  */
-// Mock errorLogger
 jest.mock("../errorLogger", () => ({
   errorLogger: {
     error: jest.fn(),
@@ -33,7 +32,6 @@ import {
 describe("errorHandling", () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    // Reset log level
     setLogLevel(LogLevel.WARNING);
   });
 

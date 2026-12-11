@@ -13,16 +13,13 @@ describe("titleUtils", () => {
     it("generates a title with current date", () => {
       const now = new Date();
       const title = generateDefaultChatTitle();
-      // The date portion should be present in some locale format
       expect(title).toMatch(/Chat .+/);
       expect(title).toContain(now.toLocaleDateString());
     });
 
     it("generates unique titles when called at different times", () => {
       const title1 = generateDefaultChatTitle();
-      // Wait a bit to ensure time changes
       const title2 = generateDefaultChatTitle();
-      // May be the same if called in the same second, but format should match
       expect(title1).toMatch(/Chat .+/);
       expect(title2).toMatch(/Chat .+/);
     });

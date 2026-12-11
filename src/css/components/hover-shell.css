@@ -1,4 +1,3 @@
-/** Draggable transient shell shared by recorder-style floating tools. */
 
 .ss-hover-shell {
   position: fixed;
@@ -107,9 +106,6 @@
   border-radius: var(--ss-radius-full);
 }
 
-/* Compact shells must fit the visible mobile viewport after Obsidian's bottom
- * navigation, keyboard resize, and device safe areas are accounted for. The
- * middle scrolls while Stop/Retry actions remain reachable. */
 .ss-mobile-layout .ss-hover-shell {
   display: flex;
   flex-direction: column;

@@ -56,7 +56,6 @@ function indexNames(db: IDBDatabase): string[] {
   return ["by_path", "by_namespace", "by_mtime", "by_contentHash"].filter((name) => names.contains(name));
 }
 
-/** The version 11 schema every release through 6.14.0 created. */
 function createReleasedSchema(db: IDBDatabase): void {
   const store = db.createObjectStore("embeddings", { keyPath: "id" });
   store.createIndex("by_path", "path", { unique: false });
@@ -73,7 +72,6 @@ describe("EmbeddingsStorage schema", () => {
 
   it("opens a released version 11 database beside its never-closed connection, keeping every record", async () => {
     const name = "SystemSculptEmbeddings::released-v11";
-    // An in-app update unloads 6.14.0 without closing this connection.
     const previous = await openDatabase(name, 11, createReleasedSchema);
     const vectors = [record(V3, "A.md", 0), record(V3, "A.md", 1), record(V3, "B.md", 0)];
     const state = { version: 1, namespace: V3, committedAt: 42 };
@@ -147,8 +145,6 @@ describe("EmbeddingsStorage root loading", () => {
     ];
     await storage.storeVectors(records);
     const readValues: string[] = [];
-    // Observe deserialization, not just the final cache: a full value cursor
-    // would still produce the right roots while copying every chunk's vector.
     for (const [id, row] of fake.factory.rows(name, "embeddings")) {
       const vector = (row as EmbeddingVector).vector;
       Object.defineProperty(row, "vector", {
@@ -216,19 +212,15 @@ describe("EmbeddingsStorage connections", () => {
 
   it("settles a blocked open with a restart error and keeps the late connection once the blocker goes", async () => {
     const name = "SystemSculptEmbeddings::blocked";
-    // A build without a versionchange handler holds an older version open.
     const blocker = await openDatabase(name, 10, (db) => db.createObjectStore("embeddings", { keyPath: "id" }));
     const storage = new EmbeddingsStorage(name);
 
     const opening = storage.initialize();
     await expect(opening).rejects.toBeInstanceOf(EmbeddingsStorageBlockedError);
     await expect(opening).rejects.toThrow("Restart Obsidian to finish updating the semantic index.");
-    // A second open would queue behind the blocked open with no blocked
-    // event of its own; initialize settles with the same error instead.
     await expect(storage.initialize()).rejects.toBeInstanceOf(EmbeddingsStorageBlockedError);
     expect(storage.getDistinctPaths()).toEqual([]);
 
-    // When the blocker finally closes, the pending upgrade completes and its connection is kept.
     blocker.close();
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(fake.factory.databases.get(name)?.version).toBe(11);
@@ -283,7 +275,6 @@ describe("EmbeddingsStorage generation retention", () => {
       record(V3, "A.md", 0, 20), record(V3, "A.md", 1, 20),
       record(V4, "A.md", 0, 30),
       record(LEGACY, "A.md", 0, 5), record(LEGACY, "B.md", 0, 5),
-      // A chunk whose root is already gone must not survive either.
       record(V2, "Orphan.md", 3, 10),
       createLocalEmptyEmbeddingMarkerForRevision({ path: "Empty.md", basename: "Empty", mtime: 1 }, ""),
     ]);

@@ -10,9 +10,7 @@ export type OperationProgressState = "running" | "complete" | "error" | "warning
 
 export interface OperationProgressButton {
   label: string;
-  /** Stable `data-testid` identity, e.g. "audio.progress.cancel". */
   testId: string;
-  /** Receives the clicked button, e.g. to show "Copied" on it. */
   onClick: (button: HTMLButtonElement) => void;
   variant?: "primary" | "danger" | "default";
   disabled?: boolean;
@@ -46,7 +44,6 @@ export interface OperationProgressPanelOptions {
   metaIcon?: string;
   dismissLabel?: string;
   onDismiss?: () => void;
-  /** Called once when the panel closes, however it closes. */
   onClose?: () => void;
   className?: string;
   steps?: OperationProgressStepDefinition[];
@@ -226,7 +223,6 @@ export class OperationProgressPanel {
     this.applyState("running");
   }
 
-  /** Mounted host for owner-realm utilities such as clipboard access. */
   get element(): HTMLElement {
     return this.root;
   }

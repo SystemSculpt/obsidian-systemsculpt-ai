@@ -157,7 +157,6 @@ describe("running one node", () => {
 
   it("runs a cacheable node between the target and a never-cached boundary without crossing it", async () => {
     const { run, executed } = harness({ gen: entry("gen", "test.generate", { image: "kept" }) });
-    // gen is the boundary; seed sits beyond it and must not run.
     const summary = await run(["clip"]);
     expect(summary.status).toBe("success");
     expect(executed).toEqual(["clip"]);

@@ -36,11 +36,6 @@ import {
   waitForVisibilitySafely,
 } from "./snapshotsAndWaits";
 
-/**
- * Development-test chats. A run that begins with a marker owns one chat and
- * the vault folder named after that marker; approvals, mutations and the
- * final reset may touch only what that ownership covers.
- */
 
 const DEVELOPMENT_TEST_ROOT = "SystemSculpt/Development Tests";
 
@@ -196,11 +191,6 @@ function requireCurrentDevelopmentChatMarker(
   return { container, input };
 }
 
-/**
- * Send clears the composer synchronously, while the optimistic user turn may
- * enter the DOM on the next task. Bridge only that short, owned handoff. Once
- * the marker is visible again, the ordinary strict ownership check resumes.
- */
 async function waitForSubmittedDevelopmentChatMarker(
   ctx: ActionContext,
   ownership: DevelopmentChatOwnership,
@@ -271,7 +261,6 @@ const HOSTED_APPROVAL_MODE_LABELS: Readonly<Record<string, string>> = {
   "full-access": "Full access",
 };
 
-/** Chooses a hosted mode the way a person does: the run line's mode menu. */
 async function selectHostedApprovalMode(
   ctx: ActionContext,
   view: DevelopmentChatView,
@@ -340,8 +329,6 @@ async function openBlankDevelopmentChat(
   newChat: HTMLElement,
 ): Promise<void> {
   let loaded = false;
-  // The old composer can already look blank while New Chat is still awaiting
-  // session replacement. Its lifecycle event follows the final draft reset.
   const loadedRef = ctx.app.workspace.on("systemsculpt:chat-loaded", (chatId) => {
     if (chatId === "" && activeChatView(ctx) === view) loaded = true;
   });
@@ -654,11 +641,6 @@ async function waitForOwnedHistoryEntry(
   }
 }
 
-/**
- * Reopens the exact marker-owned chat by clicking its visible history row.
- * The history provider owns leaf selection and disk-backed resume behavior,
- * matching the path a person exercises from the history panel.
- */
 async function reopenOwnedDevelopmentHistory(
   ctx: ActionContext,
   params: Record<string, unknown>,
@@ -1364,12 +1346,6 @@ function ownedMutationPath(value: unknown, ownership: DevelopmentChatOwnership):
 
 function exactDevelopmentEdits(value: unknown): readonly DevelopmentExactEdit[] {
   return exactMutationArray(value).map((entry) => {
-    // Every optional FileEdit field may be echoed at its executor-resolved
-    // default (models do this): occurrence "first", mode "exact", isRegex
-    // false, preserveIndent true, and null flags/range are all byte-identical
-    // to the trimmed input. Any resolved value that could change the effect —
-    // another occurrence/mode, a truthy isRegex, real flags, a real range —
-    // is still refused.
     const edit = exactMutationRecord(
       entry,
       ["oldText", "newText"],
@@ -1458,7 +1434,6 @@ function planDevelopmentMutation(
   }
 
   if (toolName === "edit") {
-    // strict may be omitted or null: the vault executor resolves it to true.
     const record = exactMutationRecord(input, ["path", "edits"], ["strict"]);
     if ((record.strict ?? true) !== true) {
       throw new DriverActionError("Development edit approval requires strict mode.");
@@ -1553,12 +1528,6 @@ function planDevelopmentMutation(
   return { affectedPaths, directories, files, trashArtifacts };
 }
 
-/**
- * Plans the mutation the model actually requested from its captured canonical
- * input, or returns null when that input cannot be planned (malformed shape,
- * non-default semantics, an out-of-marker path, or an untracked file). A null
- * result must always refuse approval.
- */
 function developmentMutationPlanFromCanonicalInput(
   ownership: DevelopmentChatOwnership,
   toolName: DevelopmentMutationToolName,
@@ -1578,7 +1547,6 @@ function developmentMutationPlanFromCanonicalInput(
   }
 }
 
-/** Serializable summary of a plan for refusal evidence in error messages. */
 function describeDevelopmentPlan(plan: DevelopmentMutationPlan | null): unknown {
   if (!plan) return null;
   return {
@@ -1885,10 +1853,6 @@ async function approveDevelopmentMutationOnce(
       "The active pending mutation identity is unavailable or already decided.",
     );
   }
-  // Approval binds to the mutation's exact planned effect, not its raw input
-  // bytes: the model may legally omit fields whose executor defaults it relied
-  // on. Both inputs plan through the same marker-containment rules, and any
-  // path, resulting byte, or trash-artifact difference still refuses.
   const plan = planDevelopmentMutation(ownership, toolName, expected.input);
   const visible = developmentMutationPlanFromCanonicalInput(
     ownership,

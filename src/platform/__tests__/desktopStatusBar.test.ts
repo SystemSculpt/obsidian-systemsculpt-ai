@@ -30,7 +30,6 @@ describe("statusBarBottomOverlap", () => {
     expect(statusBarBottomOverlap(setup(null))).toBe(0);
     expect(statusBarBottomOverlap(setup(rect(0, 0, 0, 0)))).toBe(0);
     expect(statusBarBottomOverlap(setup(rect(660, 773, 364, 27), "static"))).toBe(0);
-    // A chat in the left half of the window sits beside the bar.
     expect(statusBarBottomOverlap(setup(rect(1100, 773, 300, 27)))).toBe(0);
   });
 });

@@ -28,7 +28,7 @@ import type {
   ManagedVideoDeliveryBody,
   ManagedMediaDeliveryAcknowledgment,
 } from "./ManagedMediaJobContract";
-/** @internal Compatibility export used by the managed media contract tests. */
+/** @internal */
 export { MANAGED_MEDIA_JOB_PROTOCOL } from "./ManagedMediaJobContract";
 export type {
   ManagedMediaKind,
@@ -46,8 +46,6 @@ export type {
   ManagedMediaDeliveryAcknowledgment,
 } from "./ManagedMediaJobContract";
 
-// Server-authored codes and messages are still untrusted input: only a small
-// character set and bounded length may reach users or logs.
 const SERVER_CODE_PATTERN = /^[a-z][a-z0-9_]{0,63}$/;
 const SERVER_MESSAGE_PATTERN = /^[\x20-\x7E]{1,240}$/;
 const JOB_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -162,7 +160,7 @@ export class ManagedMediaJobClient {
         && typeof value.message === "string" && SERVER_MESSAGE_PATTERN.test(value.message)
         && value.request_id === requestId
       ) envelope = { code: value.code, message: value.message };
-    } catch { /* fall back to the HTTP status taxonomy */ }
+    } catch { /* empty */ }
     const code = envelope?.code ?? classification.code ?? "managed_media_error";
     const message = envelope?.message ?? HTTP_FALLBACK_MESSAGES[status]
       ?? (classification.code === "temporarily_unavailable" ? "SystemSculpt processing is temporarily unavailable." : `Managed media request failed (${status}).`);
@@ -226,9 +224,6 @@ export class ManagedMediaJobClient {
     }
     const extension = (kind === "video" ? VIDEO_EXTENSIONS : IMAGE_EXTENSIONS)[validated.mime_type];
     const declaredLength = response.headers.get("content-length");
-    // A proxy may legitimately re-frame the fixed body as chunked; when a
-    // length is present it must agree with the verified metadata, and the
-    // exact byte count is enforced after reading either way.
     const validDeclaredLength = declaredLength === null
       || (/^(0|[1-9]\d*)$/.test(declaredLength) && Number(declaredLength) === validated.size_bytes);
     const required: Record<string, string> = {

@@ -1,11 +1,3 @@
-/**
- * The single implementation of `edit`/`multi_edit` text application.
- *
- * Both the executor (FileOperations) and the approval preview run this exact
- * code, so what the approval card shows is what approving actually does. A
- * preview that re-implements these rules drifts, and the drift is invisible:
- * it renders as an empty diff rather than as an error.
- */
 
 import { FileEdit, FileEditRange, SkippedEdit } from "./types";
 import { normalizeLineEndings } from "./utils";
@@ -16,18 +8,12 @@ export interface AppliedFileEdits {
   skipped: SkippedEdit[];
 }
 
-/** Strict planning fails atomically but retains the first unmatched edit for presentation. */
 export class FileEditApplicationError extends Error {
   constructor(public readonly index: number, cause: unknown) {
     super(cause instanceof Error ? cause.message : String(cause));
   }
 }
 
-/**
- * Apply every edit in order. Under `strict` a non-matching edit throws;
- * otherwise it is collected in `skipped` with its reason and the remaining
- * edits still run.
- */
 export function applyFileEdits(
   content: string,
   edits: readonly FileEdit[],
@@ -53,7 +39,6 @@ export function applyFileEdits(
   return { modifiedContent, appliedCount, skipped };
 }
 
-/** Apply one edit. Throws when the edit matches nothing. */
 function applySingleFileEdit(source: string, edit: FileEdit): string {
   const text = normalizeLineEndings(source);
   const oldText = normalizeLineEndings(edit.oldText ?? "");
@@ -96,10 +81,6 @@ function computeRange(
   const hasIndexRange = typeof range.startIndex === "number" || typeof range.endIndex === "number";
   const hasLineRange = typeof range.startLine === "number" || typeof range.endLine === "number";
 
-  // A non-empty character range is the most precise constraint. Some models
-  // populate every optional range field and emit startIndex/endIndex as 0
-  // alongside a valid line range; treat that degenerate pair as absent so it
-  // cannot mask the useful line constraint.
   if (hasIndexRange) {
     const startIndex = Math.max(0, Math.min(totalLength, range.startIndex ?? 0));
     const endIndex = Math.max(startIndex, Math.min(totalLength, range.endIndex ?? totalLength));
@@ -201,7 +182,6 @@ function replaceLoose(
     tgtLines.splice(pos, oldLines.length, ...newLines);
   };
   if (occurrence === "all") {
-    // Apply from last to first to keep indices stable
     for (let k = windows.length - 1; k >= 0; k--) replaceAt(windows[k]);
   } else {
     let indexToUse = 0;

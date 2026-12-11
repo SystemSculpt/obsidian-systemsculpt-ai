@@ -1,6 +1,3 @@
-/* ------------------------------------------------------------------ *
- * Context menus
- * ------------------------------------------------------------------ */
 .ss-studio-simple-context-menu {
   --ss-studio-simple-context-menu-scale: 1;
 
@@ -233,8 +230,6 @@ input.ss-studio-node-context-menu-search-input::placeholder {
   padding-block: var(--ss-space-2);
 }
 
-/* Portable node types remain easy to scan without a keyboard taking over the
- * graph viewport. Desktop keeps the fuzzy-search field and keyboard focus. */
 .ss-mobile-layout .ss-studio-node-context-menu-search-wrap {
   display: none;
 }

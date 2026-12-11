@@ -1,35 +1,25 @@
 import type { TFile } from "obsidian";
 import { containsNonAscii } from "../../utils/characterValidation";
 
-/** Field bits stored with every posting: which of a note's fields hold the token. */
 export const TITLE_FIELD = 1;
 export const PATH_FIELD = 2;
 export const BODY_FIELD = 4;
 const FIELD_BITS = 8;
 
-/** What the index keeps for one note. Note text is read again when needed. */
 export interface IndexedNote {
   file: TFile;
   path: string;
   title: string;
   lowerTitle: string;
   lowerPath: string;
-  /** Short list-view excerpt, copied so it doesn't keep the note text alive. */
   preview: string;
   mtime: number;
   size: number;
-  /** True only when body postings cover every character of the raw file. */
   completeRawText?: boolean;
 }
 
-/** A note's tokens, each with the field bits it appears in. */
 export type NoteTokens = Map<string, number>;
 
-/**
- * A copy that shares no memory with `value`. V8 slices and regex matches can
- * point into their source string, so one kept slice would keep the whole note
- * text alive; prepending a character forces a fresh flat copy.
- */
 export function copyFlat(value: string): string {
   return (" " + value).slice(1);
 }
@@ -49,20 +39,6 @@ class GrowableUint32 {
   }
 }
 
-/**
- * Inverted index over note titles, paths and bodies, kept as integer postings.
- *
- * Tokens form one sorted vocabulary. Each token's postings sit in one shared
- * Uint32Array as `docId * 8 + fieldBits`, in the order notes were added, so
- * candidates come out in the same order as the insertion-ordered sets this
- * replaced. Document ids follow insertion order too: an updated note keeps its
- * id, and its new postings move to the end of each token's list.
- *
- * Changes are staged with `remove` and `upsert`. `commit` writes the postings
- * in one pass into a new index and leaves this one readable unchanged, so a
- * search running against it keeps consistent document ids; stage further
- * changes on the index `commit` returns.
- */
 export class SearchTextIndex {
   private notes: Array<IndexedNote | null> = [];
   private idsByPath = new Map<string, number>();
@@ -70,10 +46,8 @@ export class SearchTextIndex {
   private tokens: string[] = [];
   private postingStart: Uint32Array = new Uint32Array(1);
   private postings: Uint32Array = new Uint32Array(0);
-  /** Token ids ordered by length, then alphabetically; `lengthStart[n]` is where length n begins. */
   private lengthOrder: Uint32Array = new Uint32Array(0);
   private lengthStart: Uint32Array = new Uint32Array(1);
-  /** Postings staged by `upsert` as (staged token id, entry) pairs, in arrival order. */
   private stagedIds = new Map<string, number>();
   private stagedTokens: string[] = [];
   private stagedTokenIds = new GrowableUint32();
@@ -81,12 +55,10 @@ export class SearchTextIndex {
   private replacedIds = new Set<number>();
   private hasRemovals = false;
 
-  /** Notes in the index. */
   get size(): number {
     return this.liveCount;
   }
 
-  /** One past the largest document id; masks indexed by document id use this length. */
   get docCount(): number {
     return this.notes.length;
   }
@@ -104,7 +76,6 @@ export class SearchTextIndex {
     return docId === undefined ? null : this.notes[docId];
   }
 
-  /** Live document ids, in insertion order. */
   *docIds(): Iterable<number> {
     for (let docId = 0; docId < this.notes.length; docId += 1) {
       if (this.notes[docId]) yield docId;
@@ -115,7 +86,6 @@ export class SearchTextIndex {
     return this.tokenId(token) !== -1;
   }
 
-  /** Up to `limit` tokens starting with `prefix`, alphabetically. */
   prefixTokens(prefix: string, limit: number): string[] {
     const matches: string[] = [];
     let index = this.lowerBound(prefix);
@@ -126,7 +96,6 @@ export class SearchTextIndex {
     return matches;
   }
 
-  /** Tokens whose length is within [min, max], shortest first, then alphabetically. */
   *tokensByLength(min: number, max: number): Iterable<string> {
     const last = Math.min(max, this.lengthStart.length - 2);
     if (min > last) return;
@@ -136,7 +105,6 @@ export class SearchTextIndex {
     }
   }
 
-  /** Calls `visit` for each note holding `token`, in posting order, with its field bits. */
   forEachPosting(token: string, visit: (docId: number, fields: number) => void): void {
     const tokenId = this.tokenId(token);
     if (tokenId === -1) return;
@@ -147,11 +115,6 @@ export class SearchTextIndex {
     }
   }
 
-  /**
-   * Marks each note whose body contains `word` anywhere, as `body.includes`
-   * would. `word` must be letters, digits and marks only: any occurrence then
-   * lies inside one body token, and single-character runs are indexed too.
-   */
   bodyContainsWord(word: string): Uint8Array {
     const mask = new Uint8Array(this.notes.length);
     if (!word) return mask;
@@ -168,15 +131,8 @@ export class SearchTextIndex {
     return mask;
   }
 
-  /**
-   * A conservative OR of literal substring queries against raw note text.
-   * Null means at least one pattern has no safe required word: scan all files.
-   * Notes without complete raw coverage must always be read by the caller.
-   */
   literalCandidates(patterns: readonly string[]): Set<string> | null {
     const words = patterns.map((pattern) => {
-      // /i is not Unicode case folding. Non-ASCII case mappings and punctuation
-      // need direct confirmation rather than a potentially lossy normalization.
       if (containsNonAscii(pattern)) return null;
       return (pattern.toLowerCase().match(/[a-z0-9]+/g) ?? [])
         .sort((left, right) => right.length - left.length)[0] ?? null;
@@ -192,7 +148,6 @@ export class SearchTextIndex {
     return paths;
   }
 
-  /** Drops a note now; its postings go at the next `commit`. */
   remove(path: string): void {
     const docId = this.idsByPath.get(path);
     if (docId === undefined) return;
@@ -202,11 +157,6 @@ export class SearchTextIndex {
     this.hasRemovals = true;
   }
 
-  /**
-   * Adds a note or replaces the note at the same path; postings change at the
-   * next `commit`. Each path is upserted at most once between commits. The
-   * tokens are staged as integers, so `tokens` isn't kept.
-   */
   upsert(note: IndexedNote, tokens: NoteTokens): void {
     let docId = this.idsByPath.get(note.path);
     if (docId === undefined) {
@@ -229,11 +179,9 @@ export class SearchTextIndex {
     }
   }
 
-  /** The index with staged changes applied, documents renumbered densely; this one if nothing is staged. */
   commit(): SearchTextIndex {
     if (this.stagedEntries.length === 0 && this.replacedIds.size === 0 && !this.hasRemovals) return this;
 
-    // New ids for live notes; replaced notes drop their old postings too.
     const oldCount = this.notes.length;
     const remap = new Int32Array(oldCount);
     let nextId = 0;
@@ -243,7 +191,6 @@ export class SearchTextIndex {
     const remapOld = remap.slice();
     for (const docId of this.replacedIds) remapOld[docId] = -1;
 
-    // Group staged entries by token, keeping arrival order within each token.
     const stagedCount = this.stagedTokens.length;
     const stagedLength = this.stagedEntries.length;
     const stagedTokenIds = this.stagedTokenIds.values;
@@ -285,7 +232,6 @@ export class SearchTextIndex {
         write(grouped, stagedStart[stagedId], stagedStart[stagedId + 1], remap);
         stagedIndex += 1;
       }
-      // A token no live note holds leaves the vocabulary.
       if (length > tokenStart) {
         starts[tokens.length] = tokenStart;
         tokens.push(token);

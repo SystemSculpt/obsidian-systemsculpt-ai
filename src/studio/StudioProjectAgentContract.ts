@@ -115,12 +115,6 @@ function renderNodeKindSection(definition: StudioNodeDefinition): string {
   return lines.join("\n");
 }
 
-/**
- * The complete generated agent documentation for .systemsculpt files: format
- * guide plus the node kind reference. Studio publishes it to
- * STUDIO_AGENT_DOCS_PATH; project files only point at it. Content is fully
- * derived from the registry, so a byte comparison detects staleness.
- */
 export function renderStudioAgentReferenceMarkdown(): string {
   const kinds = builtInStudioNodeRegistry
     .list()

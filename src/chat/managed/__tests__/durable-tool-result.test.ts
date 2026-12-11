@@ -26,12 +26,10 @@ describe("durableToolResult", () => {
     expect((bounded.data as { summary: string }).summary).toBe("Read 1 file");
     expect(file.path).toBe("Projects/Plan.md");
     expect(file.success).toBe(true);
-    // The marker counts toward the limit.
     const kept = DURABLE_TOOL_TEXT_LIMIT - marker(20_000).length;
     expect(file.content).toBe(`${"a".repeat(kept)}${marker(20_000 - kept)}`);
     expect(file.content).toHaveLength(DURABLE_TOOL_TEXT_LIMIT);
     expect(JSON.stringify(bounded).length).toBeLessThan(1_000);
-    // The live result is never modified.
     expect(result.data.files[0].content).toBe(content);
   });
 
@@ -90,7 +88,6 @@ describe("durableToolResult", () => {
 
   it("never splits a surrogate pair and leaves short values untouched", () => {
     const emoji = "\u{1F600}";
-    // The cut would fall between the two halves of the emoji.
     const head = DURABLE_TOOL_TEXT_LIMIT - marker(600).length - 1;
     const text = `${"b".repeat(head)}${emoji}${"t".repeat(600 - head - emoji.length)}`;
     expect(text).toHaveLength(600);
@@ -144,7 +141,6 @@ describe("withDurableToolResults", () => {
     expect(bounded.result).toEqual(durableToolResult(call.result!));
     expect(durable.messageParts![0].data).toBe(bounded);
     expect(durable.messageParts![1]).toBe(message.messageParts![1]);
-    // The loaded message is not modified.
     expect(call.result!.data).toEqual({ files: [{ path: "Plan.md", content: "p".repeat(5_000) }] });
     const plain: ChatMessage = { role: "user", message_id: "user-1", content: "Hi" };
     expect(withDurableToolResults(plain)).toBe(plain);

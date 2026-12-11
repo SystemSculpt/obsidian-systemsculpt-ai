@@ -15,7 +15,6 @@ jest.mock("../../platform/hostCapabilities", () => ({ hasHostCapability: () => f
 type Bytes = string | Uint8Array;
 const size = (value: Bytes) => typeof value === "string" ? new TextEncoder().encode(value).length : value.length;
 
-/** A vault adapter over a flat map of files; folders are the prefixes of file paths. */
 function memoryVault(files: Map<string, Bytes>, options: { failRmdir?: string } = {}) {
   const isFolder = (path: string) => [...files.keys()].some((file) => file.startsWith(`${path}/`));
   const adapter = {
@@ -62,7 +61,6 @@ function projectText(projectId: string, name: string): string {
   return serializeStudioProject({ ...project, projectId });
 }
 
-/** One PNG and one MP4, copied whole into every generation as Studio before 6.10 did. */
 const PNG = new Uint8Array(1_200_000).fill(7);
 const MP4 = new Uint8Array(2_400_000).fill(9);
 const PNG_PATH = `support/assets/sha256/07/${"7".repeat(64)}.png`;
@@ -91,11 +89,6 @@ const bytesUnder = (files: Map<string, Bytes>, folder: string) =>
 const snapshot = (files: Map<string, Bytes>) => new Map(files);
 const withoutCheck = (files: Map<string, Bytes>) => { const copy = snapshot(files); copy.delete(STUDIO_LEGACY_CHECK_PATH); return copy; };
 
-/**
- * A vault from before 6.10: Alpha (a single-file project) and Board (a
- * directory project) open now; Broken fails to open; proj_gone's project file
- * was deleted.
- */
 function legacyVault() {
   const files = new Map<string, Bytes>();
   const alpha = projectText("proj_alpha", "Alpha");
@@ -104,7 +97,6 @@ function legacyVault() {
   files.set(`SystemSculpt/Studio/Alpha.systemsculpt-assets/assets/sha256/07/${"7".repeat(64)}.png`, PNG);
   files.set("SystemSculpt/Studio/Board.systemsculpt", JSON.stringify({ schema: "studio.entry.v1", id: "proj_board", projection: "Board.studio/views/graph.systemsculpt" }));
   files.set("SystemSculpt/Studio/Board.studio/views/graph.systemsculpt", board);
-  // Valid JSON naming its project, but not a project Studio can open.
   files.set("SystemSculpt/Studio/Broken.systemsculpt", JSON.stringify({ schema: "studio.project.v2", id: "proj_broken", canvas: { nodes: "not a list" } }));
   files.set("Notes/Unrelated.md", "# Kept\n");
   addLegacyGenerations(files, "proj_alpha", 3, alpha);
@@ -125,7 +117,6 @@ describe("legacy Studio generations", () => {
 
     expect(ask).toHaveBeenCalledTimes(1);
     expect(ask.mock.calls[0][0]).toEqual({ folders: [folderOf("proj_alpha"), folderOf("proj_board")], bytes: expectedBytes });
-    // Five generations, each with its own copy of the same 3.6 MB of media.
     expect(expectedBytes).toBeGreaterThan(5 * (PNG.length + MP4.length));
     expect(studioLegacyGenerationsOfferMessage(ask.mock.calls[0][0])).toBe(
       "SystemSculpt Studio no longer uses the project history saved before version 6.10. Delete it to free 18 MB? Your projects stay as they are.",
@@ -136,7 +127,6 @@ describe("legacy Studio generations", () => {
     expect(bytesUnder(files, folderOf("proj_alpha"))).toBe(0);
     expect(bytesUnder(files, folderOf("proj_board"))).toBe(0);
     expect(vault.adapter.rmdir.mock.calls).toEqual([[folderOf("proj_alpha"), true], [folderOf("proj_board"), true]]);
-    // Everything else, the failing project's and the orphan's folders included, is byte for byte what it was.
     for (const [path, value] of before) {
       if (path.startsWith(`${folderOf("proj_alpha")}/`) || path.startsWith(`${folderOf("proj_board")}/`)) continue;
       expect(files.get(path)).toBe(value);
@@ -167,9 +157,7 @@ describe("legacy Studio generations", () => {
 
   it("leaves a project that fails to open untouched, even beside a copy that opens", async () => {
     const files = legacyVault();
-    // A second copy of Alpha with the same identity that no longer opens.
     files.set("Archive/Alpha copy.systemsculpt", JSON.stringify({ schema: "studio.project.v2", id: "proj_alpha", canvas: { nodes: 3 } }));
-    // A directory project whose canvas is missing.
     files.set("SystemSculpt/Studio/Board.studio/views/graph.systemsculpt", "{\"schema\":\"studio.project.v2\",");
     const before = snapshot(files), vault = memoryVault(files);
     const ask = jest.fn(async () => true);

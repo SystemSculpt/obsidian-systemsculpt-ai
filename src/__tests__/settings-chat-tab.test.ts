@@ -117,7 +117,6 @@ describe("Chat tab native layout", () => {
     toggle.click();
     expect(updateSettings).toHaveBeenLastCalledWith({ reduceChatMotion: false });
     await Promise.resolve();
-    // The toggle itself shows the change.
     expect(Notice).not.toHaveBeenCalled();
   });
 

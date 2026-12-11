@@ -2,40 +2,20 @@ import { MAX_BATCH_OPERATIONS } from "../../tools/vault/constants";
 import type { ChatMessage } from "../../types";
 import type { ToolCall, ToolCallResult } from "../../types/toolCalls";
 
-/*
- * Saved chats keep a bounded summary of each tool result; the server holds
- * the full result. History only presents a result's outcome, its error, item
- * outcomes and the paths behind artifact links, so structure, short values
- * and those paths are kept whole while other long text (a read note's whole
- * content, search snippets) is cut. Lists keep every entry a batch can produce, so history still counts
- * each item's outcome; only longer lists keep their head.
- *
- * Bounding is idempotent: a bounded result bounds to itself, so a result read
- * back from a saved chat compares equal to the server's bounded copy.
- */
-/** @internal Tests assert against this value. */
+/** @internal */
 export const DURABLE_TOOL_TEXT_LIMIT = 512;
-/**
- * Twice the most operations a vault batch tool accepts.
- * @internal Tests assert against this value.
- */
+/** @internal */
 export const DURABLE_TOOL_LIST_LIMIT = 2 * MAX_BATCH_OPERATIONS;
 const DURABLE_TOOL_DEPTH_LIMIT = 6;
 const OMITTED_VALUE = "[omitted]";
-/** The fields artifact links are rebuilt from; a cut path would link to nothing. */
 const ARTIFACT_PATH_KEYS = new Set(["path", "destination", "opened"]);
 
 function omittedMarker(omitted: number): string {
   return `… [${omitted} more characters]`;
 }
 
-/**
- * Long text keeps its head and says how much was cut. The marker counts
- * toward the limit, so bounded text is never cut again.
- */
 function boundedText(value: string): string {
   if (value.length <= DURABLE_TOOL_TEXT_LIMIT) return value;
-  // The marker for the whole length is at least as long as the final one.
   let end = DURABLE_TOOL_TEXT_LIMIT - omittedMarker(value.length).length;
   const last = value.charCodeAt(end - 1);
   if (last >= 0xd800 && last <= 0xdbff) end -= 1;
@@ -58,7 +38,6 @@ function boundedValue(value: unknown, depth: number, isPath = false): unknown {
   return bounded;
 }
 
-/** A new, bounded copy of a tool result for the saved chat transcript. */
 export function durableToolResult(result: ToolCallResult): ToolCallResult {
   return {
     success: result.success,
@@ -77,11 +56,6 @@ export function durableToolResult(result: ToolCallResult): ToolCallResult {
   };
 }
 
-/**
- * `message` with each tool result in its saved, bounded form. A message
- * without tool calls is returned as is, and a call listed both in
- * `tool_calls` and in a message part stays one shared object.
- */
 export function withDurableToolResults(message: ChatMessage): ChatMessage {
   const parts = message.messageParts;
   if (!message.tool_calls?.length && !parts?.some((part) => part.type === "tool_call")) {

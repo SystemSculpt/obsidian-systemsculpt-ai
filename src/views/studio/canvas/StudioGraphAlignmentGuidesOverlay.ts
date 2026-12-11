@@ -20,7 +20,6 @@ function mergeIntervals(intervals: Interval[]): Interval[] {
   return merged;
 }
 
-/** Only the exposed portions of a smart guide paint; transparent text cards stay readable. */
 function exposedGuideSegments(guide: StudioAlignmentGuideLine, occlusions: Occlusions, padding: number, endInset = 0): Interval[] {
   const blocked: Interval[] = [];
   for (const rect of rectangles(occlusions)) {
@@ -44,7 +43,6 @@ function exposedGuideSegments(guide: StudioAlignmentGuideLine, occlusions: Occlu
   return segments;
 }
 
-/** A paint mask keeps DOM size constant even when a guide crosses many cards. */
 function maskSegments(element: HTMLElement, guide: StudioAlignmentGuideLine, segments: Interval[], scale: number): void {
   const stops = segments.flatMap(segment => {
     const start = (segment.start - guide.start) * scale, end = (segment.end - guide.start) * scale;
@@ -54,7 +52,6 @@ function maskSegments(element: HTMLElement, guide: StudioAlignmentGuideLine, seg
   element.style.maskImage = `linear-gradient(to ${guide.axis === "x" ? "bottom" : "right"}, ${colors.join(", ")})`;
 }
 
-/** Find the nearest free point on one axis using cached world boxes, not peer DOM reads. */
 function nearestBadgeCoordinate(
   axis: "x" | "y", desired: StudioGuideRect, obstacles: readonly StudioGuideRect[], gap: number, bounds: Interval
 ): number | null {
@@ -82,7 +79,6 @@ function nearestBadgeCoordinate(
   return coordinate;
 }
 
-/** Search bounded axis projections before collision resolution; never clamp the result afterward. */
 function nearestBadgeRect(
   desired: StudioGuideRect, occlusions: Occlusions, placed: readonly StudioGuideRect[], gap: number,
   viewport: Readonly<StudioGuideRect> | null
@@ -106,7 +102,6 @@ function nearestBadgeRect(
   let best: StudioGuideRect | null = null;
   let distance = Infinity;
   const minDistance = (startX - desired.left) ** 2 + (startY - desired.top) ** 2;
-  // At most six camera-derived projections: interval merging stays O(N log N).
   for (const { axis, cross } of projections) {
     const row = axis === "x"
       ? { left: startX, top: cross, right: startX + width, bottom: cross + height }
@@ -126,10 +121,6 @@ function nearestBadgeRect(
   return best;
 }
 
-/**
- * Positions use scroll-box pixels: (world + origin) * zoom. Only each small
- * badge measures itself; cards and arrow labels come from the geometry owner.
- */
 export function renderStudioGraphAlignmentGuidesLayer(
   layer: HTMLElement,
   result: { guides: StudioAlignmentGuideLine[]; gaps: StudioDistanceBadge[] } | null,
@@ -145,7 +136,6 @@ export function renderStudioGraphAlignmentGuidesLayer(
   const placed: StudioGuideRect[] = [];
   const placeBadge = (badge: HTMLElement, anchor: { x: number; y: number }, kind: "x" | "y" | "offset"): void => {
     layer.appendChild(badge);
-    // offsetWidth/Height can round down fractional text boxes and clip an edge.
     const measured = badge.getBoundingClientRect();
     const width = Math.ceil(measured.width) / scale, height = Math.ceil(measured.height) / scale;
     if (!width || !height) return;
@@ -154,7 +144,6 @@ export function renderStudioGraphAlignmentGuidesLayer(
     const top = kind === "offset" ? anchor.y + gap : anchor.y - (kind === "x" ? height + gap : height / 2);
     const desired = { left, top, right: left + width, bottom: top + height };
     const resolved = nearestBadgeRect(desired, occlusions, placed, gap, viewport);
-    // Keep the guide/span when no clear bounded candidate is found for its label.
     if (!resolved) { badge.remove(); return; }
     placed.push(resolved);
     badge.classList.add("is-positioned");
@@ -208,7 +197,6 @@ export function renderStudioGraphAlignmentGuidesLayer(
     }
     if (length > 0) {
       const guide: StudioAlignmentGuideLine = { axis: gap.axis === "x" ? "y" : "x", position: gap.cross, start: gap.start, end: gap.end };
-      // Preserve the existing 3px end ticks; hide strokes behind interior labels.
       maskSegments(span, guide, exposedGuideSegments(guide, occlusions, 2 / scale, 3 / scale), scale);
     }
     const badge = layer.createDiv();

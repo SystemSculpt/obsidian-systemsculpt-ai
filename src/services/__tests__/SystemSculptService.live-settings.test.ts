@@ -44,7 +44,6 @@ describe("SystemSculptService settings", () => {
     });
     expect(request).not.toHaveBeenCalled();
 
-    // SettingsManager replaces the whole object rather than mutating it.
     plugin.settings = { ...plugin.settings, licenseKey: " license_after_save " };
 
     await expect(service.credits.readBalance()).resolves.toMatchObject({ totalRemaining: 5 });

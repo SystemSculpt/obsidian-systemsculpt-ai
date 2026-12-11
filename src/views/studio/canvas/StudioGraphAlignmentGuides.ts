@@ -1,4 +1,3 @@
-/** Alignment targets, gentle movement snapping, and measured spacing. */
 
 export type StudioGuideRect = {
   left: number;
@@ -8,24 +7,18 @@ export type StudioGuideRect = {
 };
 
 export type StudioAlignmentGuideLine = {
-  /** "x": vertical line at `position`; "y": horizontal line at `position`. */
   axis: "x" | "y";
   position: number;
-  /** Remaining canvas-space movement to align; absent for an exact match. */
   offset?: number;
   labelCross?: number;
-  /** Span along the perpendicular axis. */
   start: number;
   end: number;
 };
 
 export type StudioDistanceBadge = {
-  /** "x": gap measured horizontally; "y": vertically. */
   axis: "x" | "y";
-  /** Gap span along `axis`. */
   start: number;
   end: number;
-  /** Perpendicular coordinate the badge centers on. */
   cross: number;
   label: string;
 };
@@ -35,7 +28,6 @@ export type StudioAlignmentGuides = {
   gaps: StudioDistanceBadge[];
 };
 
-/** Guide radius in SCREEN pixels — divide by zoom for canvas-space use. */
 export const STUDIO_GUIDE_THRESHOLD_PX = 8;
 export const STUDIO_ALIGNMENT_SNAP_THRESHOLD_PX = 5;
 export type StudioMovementSnap = (delta: { x: number; y: number }) => { x: number; y: number };
@@ -112,7 +104,6 @@ function resolveAlignmentCandidate(
   return best;
 }
 
-/** Actual nearest gaps on either side, measured in canvas pixels at every zoom. */
 function measureGaps(moving: StudioGuideRect, others: StudioGuideRect[], axis: AxisName): StudioDistanceBadge[] {
   const span = axisSpan(moving, axis);
   const cross = crossSpan(moving, axis);
@@ -158,13 +149,10 @@ function buildAlignmentGuide(
   return { axis, position, start, end, ...(Math.abs(adjustment) > 0.01 ? { offset: adjustment, labelCross: perpendicular.max } : {}) };
 }
 
-/** Show alignment of the resized edges without adjusting their position. */
 export function resolveStudioResizeGuides(params: {
-  /** Candidate rect with the raw drag deltas already applied. */
   moving: StudioGuideRect;
   others: StudioGuideRect[];
   threshold: number;
-  /** Which edges the active zone drags: -1 = left/top, 1 = right/bottom. */
   edges: { x: -1 | 0 | 1; y: -1 | 0 | 1 };
 }): StudioAlignmentGuides {
   const empty: StudioAlignmentGuides = { guides: [], gaps: [] };
@@ -236,7 +224,6 @@ export function resolveStudioMovementGuides(params: {
   return { guides, gaps: [...measureGaps(moving, others, "x"), ...measureGaps(moving, others, "y")] };
 }
 
-/** Resolve from the unsnapped pointer delta every time, so dragging away releases the snap. */
 export function createStudioMovementSnap(params: {
   moving: StudioGuideRect;
   others: StudioGuideRect[];

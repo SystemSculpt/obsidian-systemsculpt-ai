@@ -43,9 +43,7 @@ export type ManagedAgentError = Readonly<{
   requestId?: string;
   retryable?: boolean;
   retryAfterSeconds?: number;
-  /** Plugin-created local diagnostics report id (report_<32 hex>). */
   reportId?: string;
-  /** Server-issued support id from the failed terminal (incident_<32 hex>). */
   incidentId?: string;
 }>;
 
@@ -78,10 +76,8 @@ type AgentReasoningPart = AgentPartBase & Readonly<{
 export type NativeToolMetadata = Readonly<{
   agent: "claude" | "codex";
   workingDirectory: string;
-  /** Presentation roots supplied by Chat, never native permission authority. */
   vaultRoot?: string;
   vaultRootAlias?: string;
-  /** Lets paths outside the vault read as ~/…; presentation only. */
   homeDirectory?: string;
   requestMethod?: string;
   requestId?: string | number;

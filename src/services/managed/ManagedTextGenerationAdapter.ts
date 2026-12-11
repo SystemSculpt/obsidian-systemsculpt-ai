@@ -3,10 +3,10 @@ import type { ManagedAdmissionOutcome, ManagedLease, ManagedTransportResult } fr
 import type { HostedTransportAdapter } from "./adapters/HostedTransportAdapter";
 
 type ManagedTextGenerationPurpose = "transcript_postprocess" | "workflow_automation";
-/** @internal Tests assert against this value. */
+/** @internal */
 export const MANAGED_TRANSCRIPT_POSTPROCESSING_CONTRACT_HEADER =
   "x-systemsculpt-transcript-postprocessing-contract" as const;
-/** @internal Tests assert against this value. */
+/** @internal */
 export const MANAGED_TRANSCRIPT_POSTPROCESSING_CONTRACT =
   "managed-transcript-postprocessing-v1" as const;
 type ManagedTextGenerationMessage = Readonly<{
@@ -61,7 +61,7 @@ type ManagedTextGenerationErrorOptions = Readonly<{
   abort?: boolean;
 }>;
 
-/** @internal Tests match this error class. */
+/** @internal */
 export class ManagedTextGenerationError extends Error {
   public readonly code: ManagedTextGenerationErrorCode;
   public readonly operationId: string;
@@ -93,11 +93,6 @@ type JsonRecord = { readonly [key: string]: unknown };
 
 const ROUTE_PATH = "/api/plugin/chat/completions" as const;
 const ROUTE_METHOD = "POST" as const;
-/**
- * The server generates the whole completion inside this one request, so the
- * ordinary JSON deadline would cut off long transcripts. This bound only ends
- * a stalled exchange; hitting it is still an ambiguous post-dispatch outcome.
- */
 const GENERATION_TIMEOUT_MS = 10 * 60_000;
 const IDEMPOTENCY_PATTERN = /^[A-Za-z0-9._:-]+$/;
 const REQUEST_ID_PATTERN = /^[A-Za-z0-9._:-]+$/;
@@ -106,8 +101,6 @@ const MAX_MESSAGE_BYTES = 524_288;
 const MAX_AGGREGATE_BYTES = 1_048_576;
 const MAX_ERROR_MESSAGE_LENGTH = 2_048;
 const PURPOSES: readonly ManagedTextGenerationPurpose[] = ["transcript_postprocess", "workflow_automation"];
-// This is the pinned text-generation wire contract, not HTTP fallback policy.
-// In particular, 500/502 cannot replay a completion whose result is not retained.
 const WIRE_ERROR_STATUSES: Readonly<Record<number, Readonly<{ code: ManagedTextGenerationErrorCode; retryable: boolean }>>> = Object.freeze({
   400: { code: "invalid_request", retryable: false },
   401: { code: "license_required", retryable: false },

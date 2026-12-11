@@ -25,8 +25,6 @@ function audio(path = "Inbox/audio.mp3"): TFile {
   return Object.assign(new TFile({ path, stat: { size: 1024 } }), { parent: { path: path.split("/").slice(0, -1).join("/") } });
 }
 
-// Drive the same vault events and modal callbacks as Obsidian. No test reaches
-// through the workflow's private queue, controller, classifier, or persistence.
 describe("InboxTranscriptionService through its host interface", () => {
   let app: App;
   let plugin: ReturnType<typeof createPlugin>;
@@ -119,7 +117,6 @@ describe("InboxTranscriptionService through its host interface", () => {
       recoveryVariant: "workflow-inbox-transcription-v2", signal: expect.any(AbortSignal),
     }), expect.any(Function));
     expect(app.vault.create).toHaveBeenCalledWith("Inbox/audio.md", expect.stringContaining("## Transcript\nTranscribed text"));
-    // The new transcript note is the receipt.
     expect(Notice).not.toHaveBeenCalled();
   });
 
@@ -145,7 +142,6 @@ describe("InboxTranscriptionService through its host interface", () => {
     expect(mockTranscribeFile).not.toHaveBeenCalled();
     await flushInbox();
     expect(mockTranscribeFile).not.toHaveBeenCalled();
-    // Obsidian's cached length/mtime must catch up before the reader opens it.
     file.stat[field] = stat[field];
     await flushInbox();
     expect(mockTranscribeFile).toHaveBeenCalledTimes(1);
@@ -435,7 +431,6 @@ describe("InboxTranscriptionService through its host interface", () => {
     expect(Notice).not.toHaveBeenCalled();
     expect(service.canResumeDeferredFiles()).toBe(true);
 
-    // The next arrival is handled on its own; the waiting files do not reopen the dialog.
     const next = audio("Inbox/next.mp3");
     emit("create", next);
     await flushInbox();
@@ -527,7 +522,6 @@ describe("InboxTranscriptionService through its host interface", () => {
     const files = [1, 2, 3, 4].map((index) => audio(`Inbox/${index}.mp3`));
     files.forEach((file) => emit("create", file));
     await flushInbox();
-    // An earlier skip keeps its file out of the batch.
     expect(confirmation().pendingFiles.map((pending) => pending.file)).toEqual([files[0], files[1], files[3]]);
     const vaultFiles = new Map([[files[0].path, files[0]], [files[3].path, files[3]]]);
     (app.vault.getAbstractFileByPath as jest.Mock).mockImplementation((path: string) => vaultFiles.get(path) ?? null);

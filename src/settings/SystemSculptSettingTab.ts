@@ -50,7 +50,6 @@ type SettingsSearchViewState = {
 
 export class SystemSculptSettingTab extends PluginSettingTab {
   plugin: SystemSculptPlugin;
-  /** The latest sign-in result, shown in Account until settings close or a new sign-in starts. */
   accountConnectOutcome: ConnectOutcome | null = null;
   private renderCleanups = new Map<() => void, HTMLElement | null>();
   private renderingSection: HTMLElement | null = null;
@@ -87,7 +86,6 @@ export class SystemSculptSettingTab extends PluginSettingTab {
     this.plugin = plugin;
   }
 
-  /** Registers work that must stop when settings rerender, hide, or unload. */
   registerRenderCleanup(cleanup: () => void): () => void {
     this.renderCleanups.set(cleanup, this.renderingSection);
     return () => this.renderCleanups.delete(cleanup);
@@ -106,34 +104,28 @@ export class SystemSculptSettingTab extends PluginSettingTab {
     const environmentInfo: string[] = [];
     const ownerWindow = getSurfaceOwnerWindow(this.containerEl);
 
-    // Plugin version - always available
     environmentInfo.push(
       `- SystemSculpt AI version: ${this.plugin.manifest.version}`,
     );
 
-    // Obsidian version
     const obsidianVersion = apiVersion;
     if (obsidianVersion) {
       environmentInfo.push(`- Obsidian version: ${obsidianVersion}`);
     }
 
-    // OS
     const os = getHostOperatingSystem();
     if (os !== "Unknown") {
       environmentInfo.push(`- OS: ${os}`);
     }
 
-    // Device type
     const deviceType = getHostDeviceType();
     if (deviceType !== "Unknown") {
       environmentInfo.push(`- Device type: ${deviceType}`);
     }
 
-    // Theme
     const isDarkTheme = ownerWindow.document.body.classList.contains("theme-dark");
     environmentInfo.push(`- Theme: ${isDarkTheme ? "Dark" : "Light"}`);
 
-    // Language/Locale
     if (ownerWindow.navigator.language) {
       environmentInfo.push(`- Language: ${ownerWindow.navigator.language}`);
     }
@@ -147,7 +139,6 @@ export class SystemSculptSettingTab extends PluginSettingTab {
     );
     environmentInfo.push("- Execution path: SystemSculpt");
 
-    // Vault Statistics (privacy-conscious)
     const files = this.app.vault.getFiles();
     const noteCount = files.filter((f) => f.extension === "md").length;
     let vaultSize = "";
@@ -157,7 +148,6 @@ export class SystemSculptSettingTab extends PluginSettingTab {
     else vaultSize = "Very Large (2000+ notes)";
     environmentInfo.push(`- Vault size: ${vaultSize}`);
 
-    // Enabled Features
     const enabledFeatures: string[] = ["Vault tools"];
     if (this.plugin.settings.embeddingsEnabled)
       enabledFeatures.push("Embeddings");
@@ -244,12 +234,11 @@ export class SystemSculptSettingTab extends PluginSettingTab {
       try {
         cleanup();
       } catch {
-        // Cleanup must never prevent the settings host from closing.
+        // empty
       }
     }
   }
 
-  /** Refresh one mounted section; hidden sections are invalidated, never rendered. */
   refreshSection(element: HTMLElement): void {
     const section = element.closest<HTMLElement>("[data-settings-section]");
     if (!section) return;
@@ -273,12 +262,10 @@ export class SystemSculptSettingTab extends PluginSettingTab {
     }
   }
 
-  /** A restore replaces settings across sections, but keeps the shell and selection. */
   refreshSettings(): void {
     for (const section of this.sectionRenderers.keys()) this.refreshSection(section);
   }
 
-  /** In-place row changes are indexed on the next search input, not by observing DOM. */
   invalidateSearchIndex(): void {
     this.searchIndexDirty = true;
   }
@@ -474,10 +461,6 @@ export class SystemSculptSettingTab extends PluginSettingTab {
     super.hide();
   }
 
-  /**
-   * Shows a sign-in result in the Account tab when it is the open settings
-   * tab; false otherwise, so the result is shown somewhere visible instead.
-   */
   showAccountConnectOutcome(outcome: ConnectOutcome): boolean {
     if (!this.containerEl?.isConnected || this.activeTabId !== "account" || this.searchState.query) return false;
     this.accountConnectOutcome = outcome;
@@ -492,11 +475,6 @@ export class SystemSculptSettingTab extends PluginSettingTab {
     if (account) this.refreshSection(account);
   }
 
-  /**
-   * Closing settings leaves a browser sign-in started here without its
-   * screen, so it polls at the slower background cadence (#359) until it
-   * completes or expires.
-   */
   private backgroundUnfinishedSignIn(): void {
     const plugin = this.plugin as Partial<Pick<SystemSculptPlugin, "getAccountConnectService">>;
     if (typeof plugin.getAccountConnectService !== "function") return;
@@ -521,9 +499,6 @@ export class SystemSculptSettingTab extends PluginSettingTab {
     }
   }
 
-  /**
-   * Build an index of all `.setting-item` elements across tabs for fast search
-   */
   private activateTab(tabId: string) {
     this.tabsHandle?.activate(tabId);
     this.renderSettingsPanel(tabId);
@@ -569,9 +544,6 @@ export class SystemSculptSettingTab extends PluginSettingTab {
     });
   }
 
-  /**
-   * Build an index of all `.setting-item` elements across tabs for fast search
-   */
   private buildSettingsIndex() {
     this.syncPhoneCaptureVisibility();
     this.allSettingsIndex = [];
@@ -602,9 +574,6 @@ export class SystemSculptSettingTab extends PluginSettingTab {
     this.searchIndexDirty = false;
   }
 
-  /**
-   * Handle search input
-   */
   private handleSearchInput() {
     if (!this.searchInputEl) return;
     const query = this.searchInputEl.value.trim();
@@ -618,9 +587,6 @@ export class SystemSculptSettingTab extends PluginSettingTab {
     this.refreshSearchResults(query, true);
   }
 
-  /**
-   * Recompute and render search results.
-   */
   private refreshSearchResults(query: string, resetSelection: boolean) {
     if (
       !this.tabContainerEl ||
@@ -667,9 +633,6 @@ export class SystemSculptSettingTab extends PluginSettingTab {
     }
   }
 
-  /**
-   * Exit search mode: show tabs and active content, hide results
-   */
   private exitSearchMode() {
     if (
       !this.tabContainerEl ||
@@ -687,9 +650,6 @@ export class SystemSculptSettingTab extends PluginSettingTab {
     this.syncSearchChrome();
   }
 
-  /**
-   * Clear the search shell and restore the normal tab view.
-   */
   private clearSearch(restoreFocus: boolean) {
     this.searchIndexDirty = true;
     this.searchHandle?.setValue("", { notify: false });
@@ -894,9 +854,6 @@ export class SystemSculptSettingTab extends PluginSettingTab {
     }
   }
 
-  /**
-   * Activate the tab and scroll to the target setting element
-   */
   private navigateToSetting(match: SettingsSearchMatch) {
     if (!this.tabContainerEl || !this.contentContainerEl) return;
 
@@ -908,7 +865,6 @@ export class SystemSculptSettingTab extends PluginSettingTab {
       : match.element ?? panel;
     if (!element) return;
 
-    // Scroll to element and highlight
     const ownerWindow = this.containerEl.ownerDocument.defaultView ?? window;
     ownerWindow.setTimeout(() => {
       try {
@@ -916,7 +872,7 @@ export class SystemSculptSettingTab extends PluginSettingTab {
         element.addClass("ss-search-highlight");
         ownerWindow.setTimeout(() => element.removeClass("ss-search-highlight"), 1200);
       } catch {
-        // If element no longer exists (mode switch), just ensure tab is visible
+        // empty
       }
     }, 50);
   }

@@ -1,12 +1,3 @@
-/**
- * Diagnostics capture for the E2E test driver.
- *
- * Records console output, window errors, unhandled rejections, and transient
- * Obsidian notices into bounded ring buffers so the CLI can read everything a
- * human would see in devtools or as toast notifications — including messages
- * that appeared and disappeared between commands. Console methods keep their
- * original behavior; capture is dev-build-only alongside the driver.
- */
 
 export interface DriverLogEntry {
   seq: number;

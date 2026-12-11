@@ -23,7 +23,6 @@ describe("openExternalUrl", () => {
     resolveElectron.mockReset();
     resolveElectron.mockReturnValue(undefined);
     clicks = [];
-    // jsdom cannot navigate; capture the anchor state instead of clicking.
     clickSpy = jest
       .spyOn(HTMLAnchorElement.prototype, "click")
       .mockImplementation(function (this: HTMLAnchorElement) {
@@ -85,7 +84,6 @@ describe("openExternalUrl", () => {
 
     await expect(openExternalUrl("https://systemsculpt.com/sign-in")).resolves.toBe(true);
 
-    // WKWebView refuses window.open with a features string, so exactly two args.
     expect(openSpy).toHaveBeenCalledTimes(1);
     expect(openSpy.mock.calls[0]).toEqual(["https://systemsculpt.com/sign-in", "_blank"]);
     expect(document.querySelector("a")).toBeNull();

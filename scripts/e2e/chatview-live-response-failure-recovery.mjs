@@ -1,8 +1,3 @@
-/**
- * Visible local-fixture acceptance for response failure, Retry, incident
- * report ID copying resolved to the persisted report, successful recovery,
- * and exact durability across reload.
- */
 
 import {
   LATEST_DURABLE_ASSISTANT_TEXT,

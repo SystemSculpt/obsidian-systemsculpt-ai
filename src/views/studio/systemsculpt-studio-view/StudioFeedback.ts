@@ -11,7 +11,6 @@ function updateStudioMessage(root: HTMLElement, className: string, text: string 
   if (!existing) root.prepend(element);
 }
 
-/** The view's one error line; announced when it appears or changes. */
 export function updateStudioError(root: HTMLElement, error: string | null): void {
   updateStudioMessage(root, "ss-studio-error", error);
   root.querySelector(":scope > .ss-studio-error")?.setAttribute("role", "alert");

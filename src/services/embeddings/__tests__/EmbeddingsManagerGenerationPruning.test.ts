@@ -179,7 +179,6 @@ describe("EmbeddingsManager superseded generation pruning (#324)", () => {
       searchNamespace: COMMITTED,
       gateway: {
         metadata: { generation: { id: "semantic-v1", indexSchemaVersion: 4, indexNamespaceTemplate: "" } },
-        // Hydrated from the most complete stored generation, which is stale.
         activeGeneration: { id: "semantic-v1", indexSchemaVersion: 3, indexNamespace: COMMITTED, dimensions: 2 },
       },
       storage: {

@@ -112,16 +112,10 @@ export function extractClipboardMediaFiles(event: ClipboardEvent): File[] {
   return files;
 }
 
-/** How far a channel may move through the clipboard: rounding, never an edit. */
 const PICTURE_TOLERANCE = 4;
-/** Pixels read back at a time: a large picture is never held twice over, nor compared in one go. */
 const PICTURE_BAND_PIXELS = 1 << 20;
 
-/**
- * Whether two rows of RGBA pixels show the same thing. Colour is weighed by
- * its alpha: what lies under near-zero alpha does not survive a round trip.
- * @internal Unit-tested directly.
- */
+/** @internal */
 export function isSameClipboardPixels(first: ArrayLike<number>, second: ArrayLike<number>): boolean {
   if (first.length !== second.length) {
     return false;
@@ -142,13 +136,6 @@ export function isSameClipboardPixels(first: ArrayLike<number>, second: ArrayLik
   return true;
 }
 
-/**
- * Whether two pictures are the same size and alike in every pixel. The system
- * clipboard re-encodes whatever is written to it, so bytes cannot tell whether
- * a pasted picture is one this view copied; its pixels can. All of them are
- * compared: a picture touched up elsewhere is another picture, however small
- * the change. The work is done in `ownerWindow`, the window of the paste.
- */
 export async function isSameClipboardImage(
   first: Blob,
   second: Blob,
@@ -185,7 +172,6 @@ export async function isSameClipboardImage(
     context.globalCompositeOperation = "copy";
     for (let top = 0; top < height; top += band) {
       if (top > 0) {
-        // A large picture is many bands; the canvas stays responsive between them.
         await yieldToEventLoop(0, ownerWindow);
       }
       const rows = Math.min(band, height - top);
@@ -241,10 +227,6 @@ function readDataTransferStringItem(item: DataTransferItem): Promise<string> {
   });
 }
 
-/**
- * Classifies every browser and Obsidian drag payload without mutating Studio.
- * The controller decides how each bucket should materialize in the graph.
- */
 export async function collectStudioDroppedItems(
   dataTransfer: DataTransfer,
   resolver: StudioDropDataResolver,
@@ -275,7 +257,7 @@ export async function collectStudioDroppedItems(
     try {
       pushPayload(dataTransfer.getData(preferredType));
     } catch {
-      // Continue through best-effort fallbacks.
+      // empty
     }
   }
   for (const type of Array.from(dataTransfer.types || [])) {
@@ -290,7 +272,7 @@ export async function collectStudioDroppedItems(
     try {
       pushPayload(dataTransfer.getData(type));
     } catch {
-      // Continue through best-effort fallbacks.
+      // empty
     }
   }
   for (const item of Array.from(dataTransfer.items || [])) {

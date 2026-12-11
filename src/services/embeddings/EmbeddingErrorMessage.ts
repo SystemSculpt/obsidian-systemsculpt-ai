@@ -10,7 +10,6 @@ function errorCandidate(value: unknown): string | null {
   return errorCandidate(record.error) ?? errorCandidate(record.failure);
 }
 
-/** Keep unexpected managed errors visible, short, and safe for compact UI. */
 export function readEmbeddingErrorMessage(
   value: unknown,
   fallback = "Embeddings failed. Try again.",

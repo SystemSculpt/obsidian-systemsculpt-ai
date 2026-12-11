@@ -44,7 +44,6 @@ describe("buildPastedTextNode", () => {
       const node = buildNode({ text: "hello world" });
 
       expect(node.config.layout).toBe("fill");
-      // 11 characters at a generous 0.6em, plus the padding, set at 24px.
       expect(node.size).toEqual({
         width: Math.ceil((11 * 0.6 + 0.24) * 24),
         height: Math.ceil((1.12 + 0.12) * 24),
@@ -84,7 +83,6 @@ describe("buildPastedTextNode", () => {
 
       expect(node.config.layout).toBeUndefined();
       expect(node.config.value).toBe(text);
-      // Width only: a Markdown card's height comes from its content.
       expect(node.size).toEqual({ width: STUDIO_GRAPH_DEFAULT_NODE_WIDTH });
       expect(node.config.width).toBeUndefined();
       expect(node.config.height).toBeUndefined();

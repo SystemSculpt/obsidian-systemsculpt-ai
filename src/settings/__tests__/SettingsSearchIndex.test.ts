@@ -118,12 +118,10 @@ describe("SettingsSearchIndex", () => {
       const container = document.createElement("div");
       const tabContent = createTabContent("general");
 
-      // Setting with no text
       const emptySetting = document.createElement("div");
       emptySetting.classList.add("setting-item");
       tabContent.appendChild(emptySetting);
 
-      // Setting with only whitespace
       const whitespaceSetting = document.createElement("div");
       whitespaceSetting.classList.add("setting-item");
       const nameEl = document.createElement("div");
@@ -187,7 +185,6 @@ describe("SettingsSearchIndex", () => {
       const container = document.createElement("div");
       const tabContent = document.createElement("div");
       tabContent.classList.add("systemsculpt-tab-content");
-      // No data-tab attribute
       tabContent.appendChild(createSettingItem("Setting", "Desc"));
       container.appendChild(tabContent);
 

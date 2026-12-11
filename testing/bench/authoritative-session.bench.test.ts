@@ -1,14 +1,3 @@
-/**
- * Client delta-pipeline micro-benchmark. Not part of the check gates; run
- * manually to compare streaming CPU cost before/after pipeline changes:
- *
- *   node scripts/jest.mjs --config jest.integration.config.cjs \
- *     --runTestsByPath testing/bench/authoritative-session.bench.test.ts
- *
- * Feeds one session snapshot, then DELTA_COUNT assistant_delta frames, then a
- * healing snapshot through AgentSession with a subscribed listener, mirroring
- * the streaming hot path. Reports wall-clock milliseconds as JSON on stdout.
- */
 import {
   AgentSession,
   type AgentConnectionPort,

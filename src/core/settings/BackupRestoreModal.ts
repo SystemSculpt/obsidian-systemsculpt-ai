@@ -120,8 +120,6 @@ export class BackupRestoreModal {
 
   async open(): Promise<string | null> {
     try {
-      // With no backups the list shows its empty state above the manual
-      // backup form, so the first backup can be made from here.
       const backups = await this.getAvailableBackups();
       const modal = new BackupSelectionModal(
         this.app,
@@ -195,7 +193,6 @@ export class BackupRestoreModal {
             modal.close();
             void this.open();
           })
-          // saveManualBackup already reports the actionable error.
           .catch(() => undefined)
           .finally(() => { button.disabled = false; });
       },

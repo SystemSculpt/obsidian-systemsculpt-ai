@@ -1,18 +1,3 @@
-/**
- * EmbeddingsIndexFile - reads/writes the portable embedding snapshot files
- * through Obsidian's `DataAdapter`: the `index.json` manifest (or an older
- * release's single-file index) plus the binary shard files beside it.
- *
- * Living in the vault (default `.systemsculpt/embeddings/`, alongside
- * `.systemsculpt/diagnostics`) is what lets file-level vault sync and backups
- * (iCloud, Dropbox, Syncthing, git) carry the index to another device, unlike
- * the per-device IndexedDB store. Obsidian Sync skips dot-folders, so it does
- * not. Every rewrite is uploaded by those tools, which is why writes are rare.
- *
- * Uses only the Obsidian `DataAdapter` (read/write/exists/mkdir), including
- * adapters without a Node base path; no `node:fs`, so this stays within the
- * no-eager-node-import boundary the embeddings tree relies on.
- */
 
 import type { DataAdapter } from "obsidian";
 
@@ -29,7 +14,6 @@ export interface EmbeddingsIndexFileOptions {
 export class EmbeddingsIndexFile {
   private readonly dir: string;
   private readonly filePath: string;
-  /** Last good snapshot parked here while a replace is in flight. */
   private readonly previousPath: string;
   private readonly shardDir: string;
 
@@ -44,17 +28,10 @@ export class EmbeddingsIndexFile {
     this.shardDir = `${this.dir}/${SHARD_DIR_NAME}`;
   }
 
-  /**
-   * Read and JSON-parse the snapshot. Falls back to the `.previous` checkpoint
-   * that an interrupted replace leaves behind. Returns null when neither is
-   * present or parseable (a partially-synced or hand-edited file must never
-   * crash startup).
-   */
   public async read(): Promise<Record<string, unknown> | null> {
     return (await this.readCandidate(this.filePath)) ?? this.readCandidate(this.previousPath);
   }
 
-  /** Byte size of `index.json`, or null when it is missing or unreadable. */
   public async size(): Promise<number | null> {
     try {
       const stat = await this.adapter.stat(this.filePath);
@@ -73,8 +50,6 @@ export class EmbeddingsIndexFile {
       if (!(await this.adapter.exists(path))) return null;
       text = await this.adapter.read(path);
     } catch (error) {
-      // Startup may fall back to a checkpoint on an unreadable file. A write
-      // must not mistake that uncertainty for corrupt bytes and delete it.
       if (options?.failOnReadError) throw error;
       return null;
     }
@@ -88,9 +63,6 @@ export class EmbeddingsIndexFile {
     }
   }
 
-  /**
-   * Write `index.json`, creating the directory if needed.
-   */
   public async write(value: object): Promise<void> {
     if (!(await this.adapter.exists(this.dir))) {
       await this.adapter.mkdir(this.dir);
@@ -111,7 +83,6 @@ export class EmbeddingsIndexFile {
         if (await this.adapter.exists(this.filePath)) {
           if (await this.readCandidate(backupPath, { failOnReadError: true })
             && !(await this.readCandidate(this.filePath, { failOnReadError: true }))) {
-            // Never rotate corrupt primary bytes over the only readable snapshot.
             await this.adapter.remove(this.filePath);
           } else {
             if (await this.adapter.exists(backupPath)) await this.adapter.remove(backupPath);
@@ -124,28 +95,21 @@ export class EmbeddingsIndexFile {
           await this.adapter.remove(backupPath);
         }
       } catch {
-        // Rollback is best effort: if it fails, the last good snapshot still
-        // sits at `.previous`, which read() falls back to. Never let a
-        // rollback failure replace the original error or skip temp cleanup.
         if (movedPrevious) {
           try {
             if (!(await this.adapter.exists(this.filePath))) {
               await this.adapter.rename(backupPath, this.filePath);
             }
-          } catch { /* the .previous checkpoint remains readable */ }
+          } catch { /* empty */ }
         }
         try {
           if (await this.adapter.exists(tempPath)) await this.adapter.remove(tempPath);
-        } catch { /* temporary cleanup is best effort */ }
+        } catch { /* empty */ }
         throw replaceError;
       }
     }
   }
 
-  /**
-   * An older release could leave its whole index parked at `.previous`. Once
-   * the current manifest is in place that copy is only dead weight.
-   */
   public async removeRecoveryCopy(): Promise<void> {
     if (await this.adapter.exists(this.previousPath)) await this.adapter.remove(this.previousPath);
   }
@@ -154,7 +118,6 @@ export class EmbeddingsIndexFile {
     return `${this.shardDir}/${String(shard).padStart(2, "0")}.bin`;
   }
 
-  /** Shard numbers present on disk. */
   public async listShards(): Promise<Set<number>> {
     const shards = new Set<number>();
     try {
@@ -165,12 +128,11 @@ export class EmbeddingsIndexFile {
         if (match) shards.add(Number(match[1]));
       }
     } catch {
-      // An unreadable directory is treated as holding no shards.
+      // empty
     }
     return shards;
   }
 
-  /** Size and modification time of one shard file, or null when it is missing. */
   public async shardStat(shard: number): Promise<{ size: number; mtime: number | null } | null> {
     try {
       const stat = await this.adapter.stat(this.shardPath(shard));
@@ -191,10 +153,6 @@ export class EmbeddingsIndexFile {
     }
   }
 
-  /**
-   * Replace one shard. The bytes land in a temporary file first, so a reader
-   * sees the previous shard or the next one, never a partial write.
-   */
   public async writeShard(shard: number, bytes: ArrayBuffer): Promise<void> {
     if (!(await this.adapter.exists(this.dir))) await this.adapter.mkdir(this.dir);
     if (!(await this.adapter.exists(this.shardDir))) await this.adapter.mkdir(this.shardDir);
@@ -205,7 +163,6 @@ export class EmbeddingsIndexFile {
       try {
         await this.adapter.rename(tempPath, path);
       } catch (renameError) {
-        // Some adapters refuse to rename over an existing file.
         if (!(await this.adapter.exists(path))) throw renameError;
         await this.adapter.remove(path);
         await this.adapter.rename(tempPath, path);
@@ -213,7 +170,7 @@ export class EmbeddingsIndexFile {
     } catch (error) {
       try {
         if (await this.adapter.exists(tempPath)) await this.adapter.remove(tempPath);
-      } catch { /* temporary cleanup is best effort */ }
+      } catch { /* empty */ }
       throw error;
     }
   }
@@ -226,7 +183,6 @@ export class EmbeddingsIndexFile {
   }
 
   public async remove(): Promise<void> {
-    // Recovery candidates must not resurrect a deliberately removed snapshot.
     for (const path of [this.previousPath, `${this.filePath}.next`, this.filePath]) {
       if (await this.adapter.exists(path)) await this.adapter.remove(path);
     }

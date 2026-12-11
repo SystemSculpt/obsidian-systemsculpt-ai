@@ -300,7 +300,6 @@ describe("StudioGraphGroupModel", () => {
 
     expect(created?.nodeIds).toEqual([]);
     expect(created?.shapeIds).toEqual(["s1", "s2"]);
-    // One shape is not a group, the same bar a lone node has to clear.
     expect(createGroupFromSelection(project, [], () => "group_single", ["s1"])).toBeNull();
   });
 

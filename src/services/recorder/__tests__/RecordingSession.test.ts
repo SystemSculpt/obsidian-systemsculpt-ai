@@ -765,7 +765,6 @@ describe("RecordingSession streaming to disk", () => {
     for (let turn = 0; turn < 10; turn += 1) await flushMicrotasks();
   }
 
-  /** An adapter that keeps files in memory and supports binary appends. */
   function streamingHarness(overrides: Partial<RecordingSessionOptions> = {}, vaultExtras: Record<string, unknown> = {}) {
     const files = new Map<string, number[]>();
     const folders = new Set<string>(["SystemSculpt", "SystemSculpt/Recordings"]);
@@ -790,7 +789,6 @@ describe("RecordingSession streaming to disk", () => {
         return current ? { type: "file", ctime: 0, mtime: 0, size: current.length } : null;
       }),
     };
-    /** Make the next append write only its first `count` bytes, then fail. */
     const failAfterWriting = (count: number) => {
       adapter.appendBinary.mockImplementationOnce(async (path: string, data: ArrayBuffer) => {
         files.set(path, [...(files.get(path) ?? []), ...bytesOf(data).slice(0, count)]);
@@ -841,7 +839,6 @@ describe("RecordingSession streaming to disk", () => {
       sizeBytes: 2,
     });
 
-    // Within the flush interval, later audio waits in a small buffer.
     emitBytes([3]);
     emitBytes([4]);
     await settleWrites();
@@ -853,7 +850,6 @@ describe("RecordingSession streaming to disk", () => {
     expect(harness.adapter.appendBinary).toHaveBeenCalledWith(hidden, expect.any(ArrayBuffer));
     expect(harness.files.get(hidden)).toEqual([1, 2, 3, 4, 5]);
 
-    // Nothing visible to the vault or Obsidian Sync changes while recording.
     expect(harness.createBinary).not.toHaveBeenCalled();
     expect(harness.files.has(started.filePath)).toBe(false);
     for (const [path] of [...harness.adapter.writeBinary.mock.calls, ...harness.adapter.appendBinary.mock.calls]) {
@@ -1024,7 +1020,6 @@ describe("RecordingSession streaming to disk", () => {
     await expect(harness.session.stop()).rejects.toThrow("Audio is still in memory, but it could not be saved: Storage is full");
     expect(harness.session.getPendingSaveResult()).toMatchObject({ sizeBytes: 2 });
 
-    // The tail lands, then the move fails: the next retry only moves.
     await expect(harness.session.retrySave()).rejects.toThrow("could not be moved");
     await expect(harness.session.retrySave()).resolves.toMatchObject({ sizeBytes: 2 });
     expect(harness.createBinary).not.toHaveBeenCalled();

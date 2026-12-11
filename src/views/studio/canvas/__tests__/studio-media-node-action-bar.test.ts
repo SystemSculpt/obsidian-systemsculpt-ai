@@ -90,8 +90,6 @@ function buttonFor(nodeEl: HTMLElement, label: string): HTMLButtonElement | null
 }
 
 function createPointerEvent(type: string, init: PointerEventInit = {}): Event {
-  // jsdom has no PointerEvent constructor; MouseEvent carries the fields
-  // the handlers read.
   const event = new MouseEvent(type, { bubbles: true, cancelable: true, ...init });
   Object.defineProperty(event, "pointerId", { value: init.pointerId ?? 1 });
   return event;
@@ -230,8 +228,6 @@ describe("renderStudioMediaNodeActionBar", () => {
     const buttons = Array.from(barEl?.querySelectorAll<HTMLButtonElement>("button") ?? []);
     expect(buttons.length).toBeGreaterThan(0);
     for (const button of buttons) {
-      // Disabled controls swallow pointer events inconsistently across
-      // engines; the bar must keep owning its gestures while locked.
       expect(button.disabled).toBe(false);
       expect(button.getAttribute("aria-disabled")).toBe("true");
     }

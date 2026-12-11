@@ -5,7 +5,6 @@ type RibbonHandle = HTMLElement;
 
 const AUDIO_PROCESSOR_UNAVAILABLE_NOTICE = "Audio Processor is temporarily unavailable.";
 
-/** Shared recorder action; opening views is not a prerequisite for recording. */
 export async function toggleAudioRecorder(plugin: Pick<SystemSculptPlugin, "hasRecorderService" | "getLogger" | "getRecorderService">): Promise<void> {
   const alreadyInitialized = plugin.hasRecorderService();
   const logger = plugin.getLogger();
@@ -36,12 +35,7 @@ export class RibbonManager {
     this.app = app;
   }
 
-  /**
-   * Initialize the ribbon manager and register all ribbon icons
-   */
   initialize() {
-    // Disabled means inert (#134/#214): a late lazy caller must not re-add
-    // icons to a plugin that is already tearing down.
     if (this.isDisposed || this.isInitialized || this.plugin?.isPluginUnloading?.()) {
       return;
     }
@@ -49,10 +43,6 @@ export class RibbonManager {
     this.registerRibbonIcons();
   }
 
-  /**
-   * Register the SystemSculpt ribbon actions without overriding Obsidian's
-   * native ribbon ordering behavior.
-   */
   private registerRibbonIcons() {
     this.registerRibbonIcon(
       "mic",
@@ -135,7 +125,7 @@ export class RibbonManager {
         ribbon.remove();
       }
     } catch {
-      // Best-effort cleanup; ignore failures.
+      // empty
     }
   }
 
@@ -148,9 +138,6 @@ export class RibbonManager {
     this.ribbons = [];
   }
 
-  /**
-   * Open the SystemSculpt History modal
-   */
   public openSystemSculptHistoryModal() {
     void import("../../views/history/SystemSculptHistoryModal").then(({ SystemSculptHistoryModal }) => {
       const modal = new SystemSculptHistoryModal(this.plugin);
@@ -160,9 +147,6 @@ export class RibbonManager {
     });
   }
 
-  /**
-   * Open the SystemSculpt Janitor modal
-   */
   public openJanitorModal() {
     void import("../../modals/JanitorModal").then(({ JanitorModal }) => {
       new JanitorModal(this.app, this.plugin).open();
@@ -171,10 +155,6 @@ export class RibbonManager {
     });
   }
 
-  /**
-   * Open Audio Processor through the same availability and recovery path used
-   * by the command palette entry.
-   */
   public async openAudioProcessor(initialTab: "audio" | "youtube" = "audio"): Promise<void> {
     const { requireActivePlan } = await import("../../modals/UpgradePlanModal");
     if (!requireActivePlan(this.plugin, "Audio processing")) return;
@@ -191,9 +171,6 @@ export class RibbonManager {
     new AudioProcessorModal(this.plugin, { initialTab }).open();
   }
 
-  /**
-   * Open the Similar Notes view in the right sidebar
-   */
   public async openSimilarNotesView() {
     await this.plugin.getViewManager().activateEmbeddingsView();
   }

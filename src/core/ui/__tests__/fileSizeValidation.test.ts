@@ -3,7 +3,6 @@
  */
 import type { App } from "obsidian";
 
-// Mock showPrompt
 jest.mock("../modals/PromptModal", () => ({
   showPrompt: jest.fn().mockResolvedValue({ confirmed: true }),
 }));

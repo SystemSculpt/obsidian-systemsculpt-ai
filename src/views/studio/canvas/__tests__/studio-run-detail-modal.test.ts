@@ -52,7 +52,6 @@ it('says a stale run went quiet on its machine and offers Mark stopped instead o
   const mark = f.modal.modalEl.querySelector<HTMLButtonElement>('[data-testid="studio.run.mark-stopped"]')!;
   expect(mark.getAttribute('title')).toContain('Only laptop.local can stop it.');
   mark.click(); expect(f.runs.markStopped).toHaveBeenCalledWith('run-1');
-  // This machine's own active run keeps Stop and never offers Mark stopped.
   Object.assign(f.runs, { canControl: () => true, isStale: () => false, canMarkStopped: () => false }); f.listener();
   expect(f.modal.modalEl.querySelector('[data-testid="studio.run.stop"]')).not.toBeNull();
   expect(f.modal.modalEl.querySelector('[data-testid="studio.run.mark-stopped"]')).toBeNull();

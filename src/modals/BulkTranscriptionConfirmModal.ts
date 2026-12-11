@@ -17,11 +17,9 @@ export interface BulkTranscriptionConfirmModalOptions {
   app: App;
   pendingFiles: PendingTranscriptionFile[];
   onConfirm: (files: PendingTranscriptionFile[]) => void;
-  /** Not now, Escape, or closing: the files stay waiting and nothing is recorded. */
   onDefer: () => void;
 }
 
-/** Asks once before a batch of inbox audio is uploaded for transcription. */
 export class BulkTranscriptionConfirmModal extends StandardModal {
   private readonly pendingFiles: PendingTranscriptionFile[];
   private readonly onConfirm: (files: PendingTranscriptionFile[]) => void;
@@ -80,7 +78,6 @@ export interface BulkTranscriptionProgressWidgetOptions {
   host?: HTMLElement;
 }
 
-/** Feature adapter over the one canonical long-running operation panel. */
 export class BulkTranscriptionProgressWidget {
   private readonly plugin: SystemSculptPlugin;
   private readonly totalFiles: number;
@@ -104,7 +101,6 @@ export class BulkTranscriptionProgressWidget {
       className: "systemsculpt-bulk-progress-widget",
       collapsible: true,
       host: options.host,
-      // Close and the auto-close after completion both end here.
       onClose: () => {
         this.destroyed = true;
         this.releaseUnload();

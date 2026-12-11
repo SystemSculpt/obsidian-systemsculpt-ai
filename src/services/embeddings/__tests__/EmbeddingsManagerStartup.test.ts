@@ -146,9 +146,6 @@ describe("EmbeddingsManager startup work (#343)", () => {
   });
 
   it("lists a note created 3 s after load at once, before any file event (#395)", async () => {
-    // Obsidian Sync often delivers notes in the first seconds after load. The
-    // vault's own list is the only source, so nothing waits for a 'create'
-    // event or a cache refresh before the note counts.
     jest.useFakeTimers({ doNotFake: ["queueMicrotask", "nextTick", "setImmediate"] });
     try {
       const files = [file()];
@@ -275,8 +272,6 @@ describe("EmbeddingsManager startup work (#343)", () => {
     gateway.index.mockImplementation(async ({ prepare }) => {
       const { markdown } = prepare();
       if (contention && markdown === "A.md") {
-        // A concurrent delete/rename waits for indexing, then owns the mutex
-        // before the queued run can request full-corpus reconciliation.
         void processingMutex.runExclusive(async () => {
           mutationStarted();
           await mutationHold;
@@ -309,8 +304,6 @@ describe("EmbeddingsManager startup work (#343)", () => {
     if (contention) {
       await mutationReady;
       await nextTask();
-      // Queued work now obtains metadata before dispatch; the full-corpus
-      // reconciliation still waits for the contending mutation to finish.
       expect(gateway.getMetadata).toHaveBeenCalledTimes(1);
       releaseMutation();
     }
@@ -401,8 +394,6 @@ describe("EmbeddingsManager startup work (#343)", () => {
     const hash = createHash("sha256").update(markdown).digest("hex");
     const key = `idx:${hash}`;
     const keys: string[] = [];
-    // Exceeds the generic managed-dispatch attempt count: index recovery must
-    // keep the paid work pending rather than abandon it after a few failures.
     const failures = 6;
     const request = jest.fn(async (input: { method: string; headers: Record<string, string>; body?: ArrayBuffer }) => {
       if (input.method === "GET") return jsonResponse({

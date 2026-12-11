@@ -20,30 +20,19 @@ import type { AccountConnectMode, ConnectOutcome } from "../services/AccountConn
 import { upgradePromptCopy, withExperimentArm, type UpgradePromptCopy } from "../services/CopyExperiments";
 
 export type UpgradePlanOptions = Readonly<{
-  /** Request context; all features share the same Pro positioning in this prompt. */
   feature?: string;
 }>;
 
-/** True when the vault has a license key to send with managed requests. */
 export function hasActivePlan(plugin: SystemSculptPlugin): boolean {
   return Boolean(plugin.settings?.licenseKey?.trim());
 }
 
-/**
- * Pre-flight plan gate for user-initiated AI actions. Returns true when the
- * action may proceed; otherwise opens the upgrade modal (once) and returns
- * false so the caller can abort silently — the modal is the feedback.
- */
 export function requireActivePlan(plugin: SystemSculptPlugin, feature: string): boolean {
   if (hasActivePlan(plugin)) return true;
   UpgradePlanModal.openOnce(plugin, { feature });
   return false;
 }
 
-/**
- * Shows a sign-in outcome once, in the account surface on screen: this modal,
- * else Account settings, else one notice when neither is open.
- */
 export function presentAccountConnectOutcome(plugin: SystemSculptPlugin, outcome: ConnectOutcome): void {
   if (UpgradePlanModal.showConnectOutcome(outcome)) return;
   if (plugin.settingsTab?.showAccountConnectOutcome(outcome)) return;
@@ -56,8 +45,6 @@ export function presentAccountConnectOutcome(plugin: SystemSculptPlugin, outcome
   const notice = hasChatAction
     ? showActionNotice(message, firstChatAction(plugin), { duration })
     : new Notice(message, duration);
-  // A browser handoff can finish long before the person returns. Start the
-  // notice's normal time on screen only when Obsidian regains focus.
   if (away) {
     ownerWindow.addEventListener("focus", () => {
       ownerWindow.setTimeout(() => notice.hide(), durationMs);
@@ -65,22 +52,12 @@ export function presentAccountConnectOutcome(plugin: SystemSculptPlugin, outcome
   }
 }
 
-/**
- * The one place a user lands when SystemSculpt AI needs a plan: signed-out
- * users get the sign-in/create-account path, signed-in free accounts get the
- * yearly/monthly purchase path, and both get a manual-code fallback so the
- * flow completes even when the browser cannot deep-link back into Obsidian
- * (common on iOS). A sign-in started here finishes here.
- */
 export class UpgradePlanModal extends StandardModal {
   private static current: UpgradePlanModal | null = null;
-  /** The browser handoff is on screen and its sign-in has not finished. */
   private awaitingSignIn = false;
   private connectMode: AccountConnectMode = "sign-in";
-  /** This vault's arm of the upgrade-prompt copy test; links it opens carry the arm. */
   private readonly copy: UpgradePromptCopy;
 
-  /** Opens the modal unless one is already on screen (gate calls can race). */
   static openOnce(plugin: SystemSculptPlugin, options: UpgradePlanOptions = {}): UpgradePlanModal {
     if (UpgradePlanModal.current) return UpgradePlanModal.current;
     const modal = new UpgradePlanModal(plugin, options);
@@ -88,7 +65,6 @@ export class UpgradePlanModal extends StandardModal {
     return modal;
   }
 
-  /** Opens straight into the browser sign-up or sign-in handoff, as the welcome's buttons do. */
   static openConnect(
     plugin: SystemSculptPlugin,
     mode: AccountConnectMode,
@@ -99,7 +75,6 @@ export class UpgradePlanModal extends StandardModal {
     return modal;
   }
 
-  /** Shows a sign-in outcome in the open instance; false when none is open. */
   static showConnectOutcome(outcome: ConnectOutcome): boolean {
     const current = UpgradePlanModal.current;
     if (!current) return false;
@@ -129,11 +104,6 @@ export class UpgradePlanModal extends StandardModal {
     super.onClose();
   }
 
-  /**
-   * Leaving the browser handoff without finishing slows sign-in polling to a
-   * background cadence (#359). The sign-in itself stays open: background
-   * polls, its deep link, a pasted code, or returning to Obsidian complete it.
-   */
   private abandonSignIn(): void {
     if (!this.awaitingSignIn) return;
     this.awaitingSignIn = false;
@@ -150,13 +120,8 @@ export class UpgradePlanModal extends StandardModal {
     }
   }
 
-  /**
-   * The result of the sign-in, in place of the handoff. A plan-less account
-   * continues to the plan choice; failures offer the one useful next step.
-   */
   private renderConnectOutcome(outcome: ConnectOutcome): void {
     const service = this.plugin.getAccountConnectService();
-    // A failed code can leave the same sign-in open; leaving then still backgrounds it.
     this.awaitingSignIn = outcome.kind === "error" && service.hasPendingRequest();
     if (outcome.kind === "no-license") {
       this.renderMain();
@@ -166,7 +131,6 @@ export class UpgradePlanModal extends StandardModal {
     if (outcome.kind === "signed-in" && canStartHostedChat(outcome)) {
       this.addTitle("You're in", creditsReadyLine(outcome) ?? signedInLine(outcome.email));
       this.renderTitleIcon("check-circle-2", "is-success");
-      // Title, credits line and actions read as one block: no empty body band.
       this.modalEl.addClass("is-compact");
       const first = firstChatAction(this.plugin);
       this.addActionButton("upgrade-plan.start-chat", first.label, () => {
@@ -226,8 +190,6 @@ export class UpgradePlanModal extends StandardModal {
       this.addDetail(`Signed in as ${email}.`);
     }
     this.addDetail("Claude Code and Codex stay free on desktop.");
-    // A key the server rejects may be a renewal whose card failed: Billing
-    // fixes it; a second subscription would bill twice (T-5348).
     const lapsed = hasActivePlan(this.plugin);
     if (lapsed) {
       this.addDetail("Your license isn't active. If a payment failed, update your card in Billing, then sync below.");
@@ -256,14 +218,11 @@ export class UpgradePlanModal extends StandardModal {
     });
   }
 
-  /** Opens checkout, then keeps guiding: purchase completes in the browser,
-   * so the modal switches to the "come back and activate" state. */
   private openPurchase(url: string): void {
     void openExternalUrl(this.attributed(url), getSurfaceOwnerWindow(this.modalEl));
     this.renderAfterPurchase();
   }
 
-  /** Plugin attribution plus this vault's copy-test arm, for pricing and checkout links. */
   private attributed(url: string): string {
     return withExperimentArm(withPluginAttribution(url, "modal"), this.copy.arm);
   }
@@ -288,11 +247,6 @@ export class UpgradePlanModal extends StandardModal {
     this.addActionButton("upgrade-plan.back", "Back", () => this.renderMain());
   }
 
-  /**
-   * Starts the browser sign-in and switches to the handoff state. The manual
-   * connection-code input stays visible the whole time so the flow still
-   * completes when the obsidian:// deep link never fires.
-   */
   private beginConnect(mode: AccountConnectMode): void {
     this.connectMode = mode;
     const status = this.renderHandoff(mode);
@@ -310,7 +264,6 @@ export class UpgradePlanModal extends StandardModal {
       });
   }
 
-  /** The browser handoff for the pending sign-in; returns its status line. */
   private renderHandoff(mode: AccountConnectMode): HTMLElement {
     this.resetSections();
     this.awaitingSignIn = true;
@@ -321,7 +274,6 @@ export class UpgradePlanModal extends StandardModal {
     const status = this.contentEl.createDiv({ cls: "ss-upgrade-plan__status" });
     status.createDiv({ cls: "ss-upgrade-plan__spinner", attr: { "aria-hidden": "true" } });
     status.createDiv({ cls: "ss-upgrade-plan__status-text", text: "Waiting for you to finish in the browser…" });
-    // The browser asks for this code, so a sign-in link someone else started can't connect.
     const userCode = this.addDetail("The sign-in page will ask for your code.");
     void this.plugin.getAccountConnectService().pendingUserCode().then((code) => {
       if (code && this.contentEl.contains(userCode)) {
@@ -360,7 +312,6 @@ export class UpgradePlanModal extends StandardModal {
     return status;
   }
 
-  /** Exchanges a pasted code; its outcome replaces this handoff when it arrives. */
   private completeManualCode(rawCode: string, status: HTMLElement): void {
     const code = rawCode.trim();
     if (!code) return;
@@ -401,7 +352,6 @@ export class UpgradePlanModal extends StandardModal {
     setIcon(iconEl, icon);
   }
 
-  /** A small status icon leading the title, in place of a body icon. */
   private renderTitleIcon(icon: string, toneClass: string): void {
     const titleEl = this.headerEl.querySelector(".ss-modal__title");
     const rowEl = titleEl?.parentElement;

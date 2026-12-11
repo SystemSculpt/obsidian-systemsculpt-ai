@@ -1,11 +1,3 @@
-/**
- * Guarded, visible ChatView acceptance journeys.
- *
- * Every factory owns a fresh development-test chat, keeps Ask Approval active,
- * and cleans only its exact marker root and saved chat. The default journey
- * keeps text, attachment, approval, and partial-read checks in one conversation
- * so follow-up behavior is exercised against real accumulated history.
- */
 
 import {
   LATEST_DURABLE_ASSISTANT_TEXT,
@@ -18,12 +10,6 @@ export { LATEST_DURABLE_ASSISTANT_TEXT } from "./chatview-development-state.mjs"
 const RUN_TIMEOUT_MS = 180000;
 const TOOL_SETTLEMENT_TIMEOUT_MS = 60000;
 
-/**
- * The unique run-scoped marker must be present in the latest durable assistant
- * text. Containment, not byte equality: the live model may legally wrap its
- * reply in benign prose, and every hard guarantee (file bytes, tool states,
- * settlement ordering, banners) is asserted separately and exactly.
- */
 function exactLatestAssistantStep(label, text) {
   return {
     label,

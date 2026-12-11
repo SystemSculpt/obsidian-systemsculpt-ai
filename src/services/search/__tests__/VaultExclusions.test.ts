@@ -106,7 +106,6 @@ describe("VaultExclusions", () => {
       });
       expect(exclusions.isExcluded("Archive/Chats/today.md")).toBe(true);
       expect(exclusions.isExcluded("Saved/export.md")).toBe(true);
-      // Transcripts left in SystemSculpt chat folders after a move stay excluded.
       expect(exclusions.isExcluded("SystemSculpt/Chats/old.md")).toBe(true);
       expect(exclusions.isExcluded("SystemSculpt/Saved Chats/old.md")).toBe(true);
       expect(exclusions.isExcluded("90 - system/systemsculpt-operations/Saved Chats/old.md")).toBe(true);
@@ -137,7 +136,6 @@ describe("VaultExclusions", () => {
       ]) {
         expect([folder, exclusions.isFolderExcluded(folder)]).toEqual([folder, false]);
       }
-      // A folder rule never widens file matching: the folder path alone is not a file.
       expect(exclusions.isExcluded("Daily")).toBe(false);
 
       const withChats = exclusionsFor(surface, { exclusions: { ignoreChatHistory: false } });
@@ -206,7 +204,6 @@ describe("VaultExclusions", () => {
     expect(search.isExcluded("SystemSculpt/Recordings/memo.md")).toBe(false);
     expect(search.isExcluded("SystemSculpt/Attachments/scan.md")).toBe(false);
     expect(search.isExcluded("SystemSculpt/Extractions/report.md")).toBe(false);
-    // The legacy system prompts folder is ordinary vault content now.
     expect(search.isExcluded("SystemSculpt/System Prompts/prompt.md")).toBe(false);
   });
 
@@ -357,7 +354,6 @@ describe("searchVaultExclusions for plugin settings", () => {
       },
     });
     const file = new TFile({ path: "notes/file.md" });
-    // An unbalanced bracket is a literal file name, never a broken regex.
     expect(excluded(file, plugin)).toBe(false);
     expect(excluded(new TFile({ path: "notes/[invalid" }), plugin)).toBe(true);
   });
@@ -386,7 +382,6 @@ describe("searchVaultExclusions for plugin settings", () => {
       },
     });
     const file = new TFile({ path: "SystemSculpt/Chats/chat.md" });
-    // Chat files should NOT be excluded when ignoreChatHistory is false
     expect(excluded(file, plugin)).toBe(false);
   });
 
@@ -402,7 +397,6 @@ describe("searchVaultExclusions for plugin settings", () => {
 
     expect(excluded(new TFile({ path: "templates/template.md" }), plugin)).toBe(true);
     expect(excluded(new TFile({ path: "Drawings/plan.excalidraw.md" }), plugin)).toBe(true);
-    // Plain entries are path prefixes, not substrings.
     expect(excluded(new TFile({ path: "Projects/Templates/x.md" }), plugin)).toBe(false);
   });
 
@@ -419,7 +413,6 @@ describe("searchVaultExclusions for plugin settings", () => {
     plugin.settings.embeddingsExclusions.respectObsidianExclusions = true;
 
     const file = new TFile({ path: "regular/file.md" });
-    // Should not throw, continue without native exclusions
     expect(excluded(file, plugin)).toBe(false);
   });
 
@@ -434,7 +427,6 @@ describe("searchVaultExclusions for plugin settings", () => {
     plugin.settings.embeddingsExclusions.respectObsidianExclusions = true;
 
     const file = new TFile({ path: "regular/file.md" });
-    // Should not throw, skip invalid pattern
     expect(excluded(file, plugin)).toBe(false);
   });
 

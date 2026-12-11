@@ -12,7 +12,6 @@ function host(options: { config?: unknown; spawnError?: string; script?: Script 
     stdout: Object.assign(new EventEmitter(), { setEncoding: jest.fn() }), stderr: Object.assign(new EventEmitter(), { setEncoding: jest.fn() }),
     stdin: Object.assign(new EventEmitter(), { write: jest.fn(), end: jest.fn() }), kill: jest.fn(),
   });
-  // Like the real CLI, closing stdin ends the process.
   child.stdin.end.mockImplementation(() => queueMicrotask(() => { child.emit('exit', 0); child.emit('close', 0); }));
   const messages: any[] = [];
   const send = (value: unknown) => child.stdout.emit('data', JSON.stringify(value) + '\n');
@@ -42,7 +41,6 @@ function host(options: { config?: unknown; spawnError?: string; script?: Script 
 }
 const callbacks = (allow = true) => ({ session: jest.fn(), log: jest.fn(), text: jest.fn(), permission: jest.fn(async (_request: ClaudePermissionRequest, _signal: AbortSignal) => allow) });
 const input = { prompt: 'Read note.md', workingDirectory: '/vault' };
-// window.crypto is shared by every test file in a worker, so the stub must not outlive this one.
 let uuid: jest.SpyInstance;
 beforeEach(() => {
   jest.clearAllMocks();
@@ -324,7 +322,6 @@ describe('background subagent lifetime', () => {
       send({ type: 'system', subtype: 'session_state_changed', state: 'idle', session_id: SESSION });
       await first;
       const running = transport.run({ ...input, prompt: 'Apply rows 1-3', sessionId: SESSION }, new AbortController().signal, cb).then(value => { finished = true; return value; });
-      // Resume writes to the retained process after awaiting its previous close barrier.
       await Promise.resolve();
       send({ type: 'system', subtype: 'session_state_changed', state: 'running', session_id: SESSION });
       send({ type: 'assistant', message: { content: [{ type: 'text', text: 'Still running.' }] } });
