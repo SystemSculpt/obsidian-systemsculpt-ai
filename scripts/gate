@@ -17,7 +17,7 @@ const lines = (s) => s.split("\n").filter(Boolean);
 const tail = (r, n = 12) => lines(r.stdout + r.stderr).filter((l) => /FAIL|fail|error|Error|✕|●/.test(l)).slice(0, n).join("\n    ");
 const linked = (f) => { try { return lstatSync(join(root, f)).isSymbolicLink(); } catch { return false; } };
 
-if (root !== repo && linked("node_modules")) {
+if (root !== repo && (linked("node_modules") || !existsSync(join(root, "node_modules")))) {
   for (const f of ["node_modules", "main.js", "styles.css", ".cache"]) if (linked(f)) unlinkSync(join(root, f));
   const i = run("npm", ["ci", "--no-audit", "--no-fund", "--prefer-offline"]);
   if (i.status !== 0) refuse("check", "npm ci failed in the commit's copy:\n    " + tail(i), "npm ci");
